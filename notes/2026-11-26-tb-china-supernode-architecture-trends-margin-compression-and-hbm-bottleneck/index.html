@@ -1,0 +1,254 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.11.26 | TB | Hardware | China Supernode Architecture Trends Margin Compression and HBM Bottleneck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.11.26 | TB | Hardware | China Supernode Architecture Trends Margin Compression and HBM Bottleneck</h1>
+<p class="orig">原标题：AI Compute Industry 2026 Series – Supernodes’ Development Trends (Conducted in Mandarin)</p>
+<p class="tags">#china #supernode #semis #optical #thermal #hbm</p>
+<p class="meta">Third Bridge · 2026-11-26</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>2026 年被视作国产 AI 超节点元年：华为 Atlas 384/1024 及海光/曙光已稳定承载生产业务，阿里磐久 128 交付数百柜并上云，昆仑芯 256/512 卡处爬坡期，寒武纪无自研超节点但供字节小批量自建 256 套。</li>
+<li>2026 年中国高性能 AI 芯片需求约 400 万颗而实际供给仅 260 万颗（缺口 150 万–160 万颗），核心卡点在于高端存储（HBM）配给不足而非制程本身；产能分配中华为占约一半，平头哥占 15%，昆仑芯与海光各占 10%，寒武纪占 8%。</li>
+<li>超节点在单卡功耗升至 700W–1,500W 及万亿 MoE 通信墙背景下成为刚需，相同卡数硬件成本比八卡风冷集群高 30% 以上，计入机房承重、液冷与运维改造后再增 10%–15%，但因有效吞吐提升其综合单位算力成本低 30%–35%，净 ROI 约为八卡集群的 1.3 倍。</li>
+<li>推理侧呈现架构分化：Prefill 端倾向 256–1,024 卡大规格超节点，Decode 端以 KV Cache 访存为主、对柜内超大互联依赖弱，更偏向中小集群或八卡机架。</li>
+<li>重要反差信号在于产业链利润严重承压：尽管价值量向高速交换芯片（博通 40–50 周交期成核心卡点、盛科次之）、高速光互连、铜缆及液冷转移，但配套厂陷入恶性价格战。</li>
+<li>液冷板块因良率低毛利率未达原预期的 50% 以上，铜缆毛利仅约 20%，ODM 整机毛利未达 10% 甚至不足 5%；叠加华为受高研发及存货增 45% 拖累净利负增长、海光毛利由 60.1% 降至 56%、寒武纪 Q3 现金流转负且存货超百亿元，行业呈现“增量不增利”特征。</li>
+</ol></section>
+<div class="body">
+<p>分析师主导 • 22 Nov 2026</p>
+<p>Companies: BABA US, BIDU US, 688256 CN, 603019 CN, 688041 CN</p>
+<p><b>专家</b> Head, Hardware Development at xFusion Digital Technologies Co Ltd</p>
+<p><b>Eric Shen (ES)</b> — Third Bridge Sector Analyst</p>
+<h3>Agenda</h3>
+<ul><li>国产超节点各家方案比较、客户选型与训练与推理场景下的需求与规模、预算分配</li><li>同等模型、精度与服务要求下超节点集群性能、稳定性与总成本，相对普通集群的投入增加与效率提升对比</li><li>超节点的软硬件销售、实施部署、系统license费用收取结构</li><li>超节点出货提升对AI芯片、服务器、网络互联、液冷等产业链的拉动效果，各环节价值量与受益程度</li></ul>
+<h3>Key Insights</h3>
+<ul><li>华为、海光、阿里磐久的超节点方案已稳定承载生产任务，昆仑芯尚在部署爬坡。寒武纪无自研超节点，依赖外部厂商和终端客户构建响应能力，当前仅字节跳动小批量用其芯片搭建。各家实际部署规模普遍低于对外展示预期。</li><li>2026年被视作国产AI超节点百花齐放的元年，行业预估高性能AI芯片需求约400万颗、供给仅260万颗，高端存储供给不足是核心供给瓶颈，并非制程约束。</li><li>超节点相比八卡集群硬件成本上浮20-30%，但算力利用率更高，计入机房、运维等额外投入后，ROI约为八卡集群的1.3倍。</li><li>超节点产业链价值正在向交换芯片、高速光互连、液冷等环节转移，但配套厂商陷入恶性竞争，营收随需求抬升，毛利不及预期，是行业重要的反差信号。</li></ul>
+<h3>Introduction</h3>
+<p><b>ES</b>: 欢迎参加高临 (Third Bridge) 关于AI算力行业2026年系列——聚焦超节点发展趋势的访谈。我是高临公司 (Third Bridge) 的行业分析师Eric Shen，将负责协调本次访谈。非常荣幸邀请到[专家]参与此次访谈，[专家]是前任华为技术有限公司IT产品线高级项目经理。</p>
+<p>专家]，您好。在我们开始今天的访谈前，请您就以下陈述表明我同意或我不同意：您知道保密信息的定义，并同意不会在访谈中透露任何此类信息或任何其他的保密信息。</p>
+<p><b>专家</b> [00:00:35]: 我同意。</p>
+<h3>Questions</h3>
+<h3>00:00:37] 请点评华为、阿里云磐久、海光、寒武纪以及百度昆仑芯的超节点方案，目前哪些已能稳定承载生产任务，哪些仍以测试或小批量部署为主，各家实际规模与对外展示规模有多大差距？</h3>
+<p><b>专家</b> [00:00:58]: 第一个问题是刚才问到的华为第一家，阿里第二家，海光、寒武纪、百度昆仑芯，这几家都有自己的AI芯片，主要还是聚焦有AI芯片的这几家整机方案。生产级的从当下来看，华为的方案有Atlas、384超节点和1,024超节点，它现在都已经商用了，而且现在的量应该从行业来看相对来说是比较多的。</p>
+<p>第二个是中科曙光，本质上是海光的芯片，不是中科曙光的芯片，曙光是做液冷超节点的，所以它跟海光有区别。我们就说海光，海光有自己的海光芯片BW1000，当前已经发货了几万卡，我记得是2万卡还是3万卡，也实际已经进入运营状态了。从当前来看，海光这两家相对来说成熟度总体要高一些，而且已经进入了稳定承载生产业务的状态。</p>
+<p>第三家，阿里做的是磐久128的液冷整机柜，当然芯片也是它自己的，真武M890芯片。它内部今年上半年发布之后，已经依托ODM厂家交付了几百柜，这几百柜从当前来看已经上网，而且已经上云了。当然现在外界的信息相对比较少，不到1,000柜的样子，这么个水平。这是三家已经上网的，刚才说的前两家，华为和海光的量相对来说稍微多一些，阿里当前还处于正在批量爬坡或者部署的状态。</p>
+<p>剩下的两家，一家是百度昆仑芯，32卡和64卡的超节点现在已经量产交付了，这是去年的事。256和512卡今年陆陆续续，我记得6月份已经上市了，256上市了，1,024卡应该是明年。从当前来看，昆仑芯处于爬坡阶段，因为它发布的时间相对比较晚，比前面三家都晚，所以它现在处于爬坡阶段。本质上，到底有没有上正式的业务线、有没有上生产业务现在还不太好判断，可以认为它就是在部署阶段。刚才还提到寒武纪。寒武纪自己不做超节点，它只卖芯片。所以刚才您的问题想问寒武纪的芯片用在别的客户上的超节点，还是说它自己的超节点？</p>
+<p><b>ES</b> [00:04:16]: 我之前有了解到一些用寒武纪的芯片做的超节点，但不太清楚是它自己做的还是外界的方案。</p>
+<p><b>专家</b> [00:04:26]: 据我了解，寒武纪当前没有做超节点整机柜，现在是字节有小批量地用寒武纪的芯片做自己的超节点，我了解是这样的。字节现在用的数量有一部分，590和690混在一起用，当前也就小几百套，不多，寒武纪自己是没有超节点的。</p>
+<p><b>ES</b> [00:05:06]: 除了前面提到的有芯片的超节点厂商，其他做整机超节点解决方案的厂商中，有哪些目前规模做得比较好、整体出货量增长比较快？</p>
+<p><b>专家</b> [00:05:20]: 超聚变我就不说了，因为从业界公开的信息查到，超聚变的超节点应该是最多的，整个行业里面液冷整机柜发货量最大，我就不多说了。华三、浪潮也都有自己的超节点，也都上线了，都有自己的产品。因为它自己的超节点不是自用，它是出售给客户用，基本上也都上生产线了。你刚才问的主要是那五家，我就重点讲那五家的情况。</p>
+<h3>00:06:01] 除了您提到的几家头部企业，我们观察到也有创业公司在做超节点方案，您觉得这波浪潮中有创业公司的机会吗，还是更多偏向市场宣传？</h3>
+<p><b>专家</b> [00:06:17]: 创业公司据我了解，有些公司一方面可能会做自己的卡，因为它是做芯片的，有些是做芯片的。有些是基于芯片做自己的卡，有些做自己的风冷盒子，还有一小部分可能在做自己的超节点。但是我建议创业公司，尤其是小型创业公司刚开始还是专心把自己的芯片做好，没有特别大的研发资源体量、特别大的投资的时候，超节点暂时还是先不要碰，因为它考虑的因素太多了。把超节点样机做出来是一回事，真正要能部署到客户的机房，能够长期稳定地运行是另外一回事。因为做超节点对整个研发团队的能力、研发人员的投入、运维经验、维保相关的要求实在太高了，跟芯片这个赛道完全不是一回事，没有几年的积累和发展，刚开始是很难把超节点做好的。</p>
+<h3>00:07:29] 结合各家当前超节点的体量以及后续出货与增长趋势，您怎么看超节点能为上述几家公司带来多少收入和盈利能力的提升？</h3>
+<p><b>专家</b> [00:07:49]: 我们先看一下当前刚才说的那几家超节点上线的量和未来的增长趋势，先说华为。华为今年上半年整个AI的出货是大约不到60万颗，份额也是最高的，占接近30%。整个超节点现网的存量，当然它还有前几代的芯片，超节点的存量大约是50万颗。这是华为当前的投入量，应该是最高的。</p>
+<p>第二个是阿里当前的磐久。磐久128系列之前还有上一代的芯片，这一代叫890，上一代叫810E还是叫啥。它这个超节点现网存量最多的还是810E，阿里真武810E加890这两代芯片在它云上的存量也是接近50万片左右，不会超过60万。它下一代有M900还是M910，它命名我忘了，我们叫PPU1.7，这一代次，也大约预估有60万片左右的规划，这是阿里的。海光2025年的出货大概是8万片左右，它的DCU，192卡互连的方案。</p>
+<p>寒武纪的老型号叫590，新型号叫690，它主要是字节的256超节点上大概发了[几百]套，累计加起来应该有10万张卡。当然，这应该是混配的，690因为发布时间也没多久，上得不多，还是以590为主。2026年690它预测是12万张，当然可能大部分集中在下半年，会更多一些。刚才说的还有昆仑芯，昆仑芯2025年的发货量大概是6万卡，2026年它可能翻得会比较多，大概有接近20万张卡这个水平。它的主力芯片是P800，当前据说腾讯也在用。</p>
+<p>所以从整体的趋势来看，在2026年以前，可能是华为、阿里、海光相对来说稍微多一些。从2026年来看，寒武纪和昆仑芯也迎头赶上了，包括其他的一些小厂、小的创业型公司陆陆续续也都有自己的量出来。所以我们定义整个2026年是百花齐放的一年，也可以认为是百花齐放的元年，原来都是几个寡头在竞争，从2026年开始，整个市场都有逐渐地出货。</p>
+<p>从2026年整个高性能AI芯片的市场需求来看，有400万颗左右，但实际的供给能力也就是260万左右，缺口还有150万-160万这个水平。这块的核心缺口不是制程的原因，制程可能也有一部分原因，但核心不是制程。主要还是高端存储的配给不足，它是一个瓶颈，所以导致整个芯片的出货量、产出受限。这是整个当前的投入量和今年的出货趋势。</p>
+<p>从当前整个中国行业的产能来看，250万-260万颗的产能分配，华为占了一半，阿里的平头哥刚才说的M890占了15%左右。昆仑芯大约有10%，海光有10%，寒武纪8%，其他的创业型小公司占比不到8%，总共加起来是100%这个水平。大头还是刚开始提到的华为、阿里、昆仑芯、海光、寒武纪这几家，头部五家。这五家刚才还问到一个问题是超节点能带来的收入和盈利能有多大提升，是吧？</p>
+<p><b>ES</b> [00:13:07]: 对，前面提到的是总出货量，但其中应该不全是超节点。超节点能否带来增量收益？各家超节点在其中的比例如何？推测华为占比最高，能否多展开介绍其他家？</p>
+<p><b>专家</b> [00:13:27]: 对，华为和阿里占比最高，因为阿里现在自研的真武系列芯片基本上也都是用于投入超节点，其他的可能有一部分是超节点，有一部分是非超节点的场景。但是寒武纪和昆仑芯到底有多少芯片用到了超节点上，有多少芯片没有用到超节点上，用到了八卡的集群上面，这块目前我手上还没有特别多的数据来做特别清晰的区分。</p>
+<p>再提到刚才说的盈利，我觉得首先我们看超节点可能同时还要看它的投入。华为上半年的信息比较多，从它的财报什么的，它上半年都公布了一些信息。华为1,024卡超节点一套的售价都卖到了上亿元人民币，单价还是比较高的。从它的财报来看，今年上半年它的收入增加了10%左右，但是它的净利润大幅下滑，整个公司的净利润大幅下滑。</p>
+<p>核心取决于两个原因，第一个是它的研发投入大幅增加。华为本质上是想在最关键的算力赛道上，在整个公司的赛道上押注算力的投入，这是研发投入，包括物料，这里面的研发投入包含人力、奖金、物料、技术等等的投资。还有一部分是存货，算力的存货不仅是华为，阿里、海光等等，包含没有芯片的整机超节点厂家，大家的存货占比都是非常高、非常吓人的。</p>
+<p>华为的存货从它的账面来看[增长]到了45%，所以整体华为你说它赚钱了吗？赚了，但是它的投入比赚的钱今年更多。所以今年华为的净利润增长是负的，这是华为的情况。不是说它不赚钱，是因为它把投资压到了未来，本质上是这样的。</p>
+<p>再回到刚才说的阿里，阿里的128卡今年下半年正式上线，云板块的收入有600多亿，相比去年同期有比较明显的增长，增长50%多。它的利润增长也比较快，所以从当前阿里的表现来看是比较好的。当然，现在阿里为了减少存货、资金占用、一次性投入，都在努力地把业务全部转为算力租赁的方式。原来可能把硬件投资压到了1-2年，大笔开销，相当于后面变成了细水长流，按年或者按月给租赁公司付款，这样它的现金压力会小一些。这是阿里的情况，整体来说盈利是不断地在努力抬升的。</p>
+<p>第三个是海光，海光本质上来说不销售整机，它是海光芯片。海光前三季度的收入增长也是比较快的，芯片收入增长比较快，150亿左右。毛利率比去年同期略有下调，去年的毛利率是60.1%，到今年前三季，它的毛利率变成了56%。它本质上来说在于以价换量，也就是通过降低售价来换取销售额，它是这个策略。不是说它不赚钱，它也挺赚钱的，但还是取决于公司的策略，把一部分利润贡献出去来换取更大的收入，这是海光的情况。</p>
+<p>寒武纪的情况也是不销售整机，超节点对它来说没有收入，它的全部收入来自于芯片和板卡。它今年芯片和板卡的收入相比去年也有比较大的提升，应该提升了106%，相比去年增加了49亿，净利润39%。但是它Q3的现金流很差，负的，存货也有100多亿。所以它整体也是赚钱的，基于超节点或者超节点的核心芯片和板卡，它是赚钱的，但是它的存货压力很大。</p>
+<p>最后一个是昆仑芯，昆仑芯2024年是亏损的，2025年盈亏平衡。2026年我们预测它实现正收益，净利润在15%以内，10-15%这个区间，具体多少可能年底或者明年初看到。昆仑芯还是想上量，第一个是想扭转历史的结局，它要上量。所以它整体的利润弹性相对来说可能还是为了销售额或者量，可能会采取折中、打折的方案，让它的净利润相比去年有显著的改变，但是不会有大幅的增加。</p>
+<p>所以回到刚才那个问题，超节点能带来的收入和盈利能力，超节点一定会带来收入，也一定会带来盈利，但是每家的情况都不一样。由于各自的公司实际情况，包括对未来的投资、以价换量也好，都会有不同的策略，会影响它的利润，整体是这个情况。</p>
+<p><b>ES</b> [00:20:25]: 总体上超节点能拉升收入，若其占比更高，中长期对收入增长和盈利能力改善的预期是否更强？短期策略上又是否会有变化？</p>
+<p><b>专家</b> [00:20:41]: 对，因为每家所处的现状不一样，对未来的规划也不一样，所以可能会通过别的方式去做长远投资。</p>
+<h3>00:20:57] 前面主要聊了主流AI芯片公司，二三线公司如壁仞、摩尔线程、天数智芯、燧原以及字节的SeedChip慢慢也在起量，您观察它们目前有做超节点的动作吗？部分宣传的万卡集群实际进展如何？哪些后面能走得更快？</h3>
+<p><b>专家</b> [00:21:24]: 这些公司、字节也在做，刚才你提到字节，我就讲一下字节。字节有自研芯片，你应该知道，最近的新闻也比较多，字节的自研芯片性能不及预期等等，类似这种传闻。字节的超节点叫大禹，大禹2.0、大禹3.0等等。它的超节点也是以自用为主，另外，它上线之后部署自己的豆包，类似这样的业务。</p>
+<p>从当下来看，字节对超节点的投入也是很坚定的，在BAT三家互联网客户里面整体来说投资是非常大的，而且很坚定。因为它这两年通过自己的短视频等等业务已经赚钱了，而且赚的钱也不少，所以它在这块的投资本质上来说也是投资未来。而且它的芯片规划也规划了好几代，虽然我当前看到的这一代可能性能弱一些，但是它的下一代包括下下一代当前都已经在往前走了，超节点它的架构也在演进。</p>
+<p>从整体来说，字节具体收入的量我没有去刻意了解，但是它超节点的路径和以后公司依托超节点给自己的大模型等等业务带来的规划是很深远的。其他小公司我接触不多，因为这些小公司实在太小了，或者说它们还是相对来说比较初级的状态。我觉得就如我刚才说的，它们做超节点还不如把钱和人力花在它的芯片上，把芯片好好做好，把生态、调优等等做好可能更实际一些。因为当前这一块的超节点整个行业已经很多了，我不建议它们过多地花精力在这，这一块的投入可能是个无底洞。</p>
+<h3>00:23:39] 芯片厂商通过合作伙伴补足CPU互连、整机架构与冷却板等能力，与全栈协同方案厂商相比，主要差距体现在成本端还是最终ROI？以目前近况来看，各家的能力差异如何？</h3>
+<p><b>专家</b> [00:24:20]: 我先理解一下全栈协同，全栈协同是不是指的一家主体，比如华为把芯片做了，把互连、机柜全部都做出来，包括调优等等，所有的配套解决方案全部做出，类似这样的叫全栈对吧？</p>
+<p><b>ES</b> [00:24:37]: 对的，阿里也偏向于这种，但它也有很多合作伙伴。</p>
+<p><b>专家</b> [00:24:41]: 阿里也偏向于，是的。阿里的方案是它自己出的，但是整个开发它还是通过伙伴去做的，比如液冷整机柜的方案它自己出了，甚至在出方案的时候也会连同整机伙伴一起讨论方案、优化方案，最后让伙伴把方案做出来，它在里面本质上来说是起到监控的作用，跟华为还是有些区别。华为是真正深度的全栈协同，阿里的协同程度、全栈程度没有华为那么深，这是它们两个的区别。</p>
+<p>回到刚才那个问题，芯片厂商联合合作伙伴能不能做到补足CPU互连和整机的能力，能不能做到像华为这样有竞争力的方案？本质上来说，从当前来看还是有区别的。尤其是华为这种从前到后，从芯片到整机柜、售后都是它自己在包，这种能力业界没有几家，它需要很深刻的端到端的技术积累，任何一个环节都不能弱，华为是有这个能力的。</p>
+<p>芯片厂商如果要找合作伙伴去补的话，有几个问题。对于八卡这种小的风冷架构来说可能难度要小一些，对于千卡以上的集群，在通信的线性扩展效率上，还有CPU，CPU是一家，自己做AI芯片，NPU是自己的，CPU又是另一家的，原生的内存协同要调整，调整起来还是比较麻烦的。华为有自己的昇腾、鲲鹏，协调起来非常高效，内部甚至在做芯片设计的时候已经考虑到这一块的问题了，所以这是华为全栈协同的优势。</p>
+<p>芯片厂商在过程中，芯片做出来了，找一家去补内存协同的问题，难度和投入是非常大的。还有一部分是软件和硬件的联合调优，多家芯片凑在一起跟用自家一整套芯片，在设计的时候全部都已经考虑到了协同调优的问题，包括内部多个团队坐在一起沟通协同的效率跟多家不同企业文化的厂商凑在一起做联合调优，效果和效率也就可想而知了，肯定是有差异的。</p>
+<p>还有一部分是统一的故障自愈管理能力，多家不同的版本组合在一起的兼容性问题，运维的复杂度会显著抬升。所以想把这一块运维出现故障之后它的自愈能力，能够快速地把它调好、设计好，难度是更深的，比大家表面上只看到硬件、互连的能力要难得多。我们叫RAS特性，这是更深层次的技术联合相关的问题。</p>
+<p>还有长期的架构演进和芯片的迭代规划，AI芯片厂家找CPU厂家去做一代芯片的联合调优、协同，相对来说可能花些时间能做出来。但是对方作为CPU厂家，未来架构演进的倾向性、企业利益怎么走，你是控制不了的。你想让它匹配你AI芯片的发展路径，它还想希望你的AI芯片匹配它的CPU发展路径，这里面会打架。而且本身是两个主体，两个主体之间要合作，谈的都是商业利益，在长期架构迭代、演进的问题上很难协调起来。</p>
+<p>所以从整体来看，全栈协同的优势在于我就一家，我说了算，或者说在公司内部遇到问题拉通、决策，总有一个CEO，大家朝哪个方向走，他很容易让大家步调一致往前走。多家去做，通过伙伴互相补充的时候会产生很多分歧和问题，这是最大的问题，从我的视角来看。</p>
+<h3>00:30:26] 据您观察，今年客户端选择超节点主要是在解决哪些普通八卡服务器集群难以满足的需求？超节点虽然前期投入较大，但整体回报更高、ROI有所提升，这种优势具体在哪些场景下比较明确，是后训练、微调还是推理？哪一类需求的占比最高，且能够形成持续性采购？</h3>
+<p><b>专家</b> [00:31:03]: 选择超节点，我觉得首先从整个硬件技术演进的趋势来看，因为现在的算力芯片的性能越来越高、功耗越来越大，原来一颗CPU的功耗就是200多瓦、300多瓦、400多瓦，到500W都已经很高了，现在的AI芯片动不动700多瓦、800W，甚至阿里的1,300W、1,500W，华为的芯片功耗也很高。现在这么高功耗的情况下，传统的风冷的盒子已经解决不了这么大功耗这种芯片的物理散热了，必须要通过液冷这种方式去解决它的散热问题。这是从硬件的视角去看。</p>
+<p>要通过液冷去解决散热问题，这个液冷的部署必须要通过液冷整机柜的方式去落地。这是从硬件演进的视角来看。超节点的液冷整机柜是当前和未来在芯片功耗越来越高的情况下发展的一个必然趋势，这是技术上的一个门槛。如果芯片功耗很小，100W、200W这种比较小的功耗下，一个风冷的盒子，我可以多装一些芯片，也是可以解决的，不一定要选择超节点的方式。这是我单从硬件的视角去看这个问题，这是一个前提。</p>
+<p>第二个，当前的超节点本质上来说，它是超越八卡的，就是大于八卡的集群的这种解决方案。传统的我们说的非超节点指的就是八卡以下这种集群。到16卡、32卡、64卡，包括阿里的128卡，这种大于八卡的超节点本质上有什么优势？它有几个场景，比如MoE专家并行的高频通信、超长上下文的KV cache、所需的柜内聚合显存池，还有千卡级的集群算力线性扩展效率，还有刚才说的液冷、供电统一的故障自愈的场景。还有一个需求就是AI4S科学仿真小报文、高频同步需求等等，普通的集群八卡是满足不了这种场景的，这一块就是需要超节点的解决方案，才能满足这种需求。</p>
+<p>当然，能不能用传统的八卡集群堆叠去满足？传统的八卡跨机堆叠之后，它最大的问题就是通信墙，通信效率、时延等等这些问题，就会导致它的利用率快速衰减。所以用八卡的集群去堆叠，堆叠成128卡，这种方案本质上来说不是最优的。它能用吗？能用，但是它没有效率，它的利用率是非常低的。所以这时候超节点就产生了它的价值，真正的从我刚才说的这两大点，超节点应运而生，去解决大家的问题。</p>
+<p><b>ES</b> [00:34:46]: 目前国产芯片在预训练上仍较困难，主要集中在后训练、微调和推理场景，而模型全阶段中推理的计算资源占比最高。在此背景下，当前超节点的主要应用场景与使用比例如何？其最大需求集中在哪个环节，是放在推理中还是后训练里？您观察后续超节点能否向预训练阶段推进？</p>
+<p><b>专家</b> [00:35:35]: 现在超节点，我觉得应该不是推理，推理的话用八卡集群就可以了，主要还是用于训练。</p>
+<h3>00:35:53] 在当前推理阶段明确向prefill（预填充）和decode（解码）分离演进，且英伟达等厂商已对这两部分进行计算资源区分的趋势下，国内头部厂商在超节点的计算资源分配与架构设计上有哪些差异，各自更侧重训练还是推理，哪些厂商的方案走得更靠前或更具优势，未来各家对超节点的需求与架构会如何演变？</h3>
+<p><b>专家</b> [00:37:01]: 怎么看大家对超节点的需求差异，是吧？我觉得这样看，比如选择八卡的这种场景，稠密小模型，那就不需要用超节点，用常规的八卡集群就能解决这类问题。如果它的总参数大约在小于1万亿MoE，这种就适合16到64卡的场景。如果它到1万亿-5万亿的总参，差不多就要到256卡。如果它大于5万亿的总参，整体来说就要上512甚至到1,024卡的超节点才能满足。再往上的话，scale-up的收益就递减了，那就要继续走scale-out这种网络去解决这种参数的需求问题。</p>
+<p>所以刚才您说的还有一个就是prefill侧，prefill侧还是倾向选择大规格的超节点，因为它的通信、显存压力更高，所以它倾向就用大规格的超节点，比如256、384或者1,024卡就可以了。如果是decode侧，它是以KV cache访存为主，单卡的独立性也更强，通信会少一些，所以这时候它不再强依赖于超大的柜内互连，所以更偏向于中小规格的集群或者八卡机架，这时候它对整个超节点的需求也会显著减弱，这是一个典型的场景。</p>
+<p>举个例子，阿里的超节点是直接搞到了128，阿里本质上来说有好几种产品，它有风冷的八卡集群，我们叫PPU box这种形态的风冷的，它就是为了适合稠密的小模型，跑这种业务。如果它要涉及到刚才说的prefill这块，对应的参数总参也比较大的这种场景，它就要上它的128，磐久的128的这种超节点，才能满足它的业务需求。整体是这样的。</p>
+<h3>00:40:04] 客户侧选择超节点时，相比原本资源投入为1的八卡服务器分散集群，超节点的增量投入会达到1.2至1.3，其ROI能达到多少，产出的tokens量能否达到原本分散集群的两倍？行业内是否已开始讨论并形成一套评估超节点对终端客户经济收益的算法？</h3>
+<p><b>专家</b> [00:40:37]: 就是使用超节点相比使用八卡集群的收益，这是第四个问题。超节点本身来说，相比原来的，比如相同卡数量的情况下，超节点花的钱比原来的普通集群、八卡集群凑起来的，假设我们用相同的卡，1,024卡，华为的可能一台超节点就满足了。但是如果要用华为的八卡或者16卡的集群服务器，它可能要乘以多少，有几十台或者几百台，凑起来。我们先显性地去对比两个硬件方案上面的差别。本质上来说，在相同卡数量的情况下，超节点花的钱是更多的，而且一次性花的钱可能比八卡集群这种方案，它多花30%以上的成本，是更花钱的。</p>
+<p>但是超节点有一个八卡集群难以比拟的优势，刚才咱们没提到，它有一个概念叫计算吞吐提升率。就是我用超节点，因为本身它里面走的是scale-up还有scale-out的这样一个网络，它比传统的集群网络的效率会更高一些。也就是说，我超节点用1,024卡，我用普通的八卡集群，等效可能都是1,500卡的这种水平，因为它整体的计算效率更高、有效产出更高，你可以这么理解。所以整体的单位成本，考虑这个因素之后，超节点的单位有效算力成本比八卡集群还要低，低30-35%左右这么个水平，整体的投资回报率ROI大约是八卡集群的1.5倍这么个水平。基本上行业也算过，我自己之前初步算过，也就一点几倍，不会超过两倍。</p>
+<p>我记得后面还有一个问题，把机房改造、液冷、软件适配和运维等等算进去，这时候又是多少。因为机房改造、软件适配、专项运维，这一块超节点相比八卡集群，它的投入也会更大，因为超节点的机房的承重、供电，包括它的液冷等等，这块它是非常复杂的，要求很高的，八卡集群的这种普通机房满足不了，它这块有巨大的投资。把这块投资再叠加上去，它的投资在上面的基础上再增加10-15%的样子。把这部分的投资再合进去，ROI区间相比八卡集群大约是在1.3倍左右，稍微降一些。但是整体来说比八卡集群还是有竞争优势。</p>
+<h3>00:44:47] 今年下半年至明年，是否可以预期超节点在国产芯片中的适配占比与出货占比会持续提升？</h3>
+<p><b>专家</b> [00:45:10]: 是的，占比会越来越高，从现在来看只会多不会少。而且第一个，通算这两年的投资大幅减少了，智算提升了。第二个，在智算里面又分集群和超节点，超节点的占比会显著提升。因为现在大家在算力领域，大家见面都会讲超节点，不会再讲超节点之外的事情，所以看到超节点这一块的发展势头是很猛的。当然，它是有原因的，刚才前面那个问题，我提到了一点，芯片的功耗越来越高了，大家都在拼性能，几百瓦的功耗不是传统的八卡集群能拿得下的，它必须要走超节点这种解决方案。</p>
+<p>第二个原因，刚才咱们也讲了八卡集群和超节点的应用场景来说，稠密的小模型用八卡，不需要用超节点。其他的更大的总参的情况下，这种场景还是蛮多的，八卡的集群就满足不了大于1万亿、1万亿以上的总参的需求，很多场景它是满足不了的。但是超节点可以向下覆盖，只是性价比差一些。比如我用超节点去做稠密模型、小模型，我的性价比可能稍微弱一些，但是我能覆盖它的需求。但是我用八卡的集群，它是往上覆盖不了的，这是一个问题。</p>
+<h3>00:47:28] 目前一套超节点从硬件到货、验收到正式承载任务大概需要多久？从产业链来看，最容易拖慢进度的是哪个环节和哪些物料？随着超节点占比不断提升，在PCB、光通信、交换芯片与冷却系统等物料中，您认为哪块最具成长潜力？</h3>
+<p><b>专家</b> [00:48:00]: 您刚才问的问题就是超节点从硬件到货到验收，是吧？就已经到客户的机房了，到验收、到正式承载业务，这段时间，是吧？不算前面的加工。</p>
+<p><b>ES</b> [00:48:16]: 如果您前面了解，也可以帮我们介绍一下，我们整体拉长看。</p>
+<p><b>专家</b> [00:48:23]: 前面的加工正常情况下，一套超节点从客户下单到产出，大概需要2-3个月的时间，才能到它的现场。这还是考虑到本身这些物料采购上没有什么太大的产能瓶颈的情况下，慢的话三个月，快的话极限两个月。如果超节点已经到客户的机房现场了，到投产，这个投产指的就是部署客户的生产业务，这个时候大约需要1-2个月的时间。如果是一个新规格的大的超节点，比如512、1,024这种比较大规模的，大概可能需要2-4个月这么个水平。</p>
+<p>这里面最大的一个，因为超节点过去之后，它还要做一些压力测试、集群联调，还要跑稳定性，这是在客户的机房里面，一般都是要做一些基础的验证才能上业务。如果不做这些基础的验证，直接上业务，它是很容易出现问题的。所以进度瓶颈，我觉得最重要的一个就是软件的集群的联调，这是一个瓶颈，这块差不多正常情况下需要两周，快的话两周，这还得是需要熟手，慢的话可能需要一个月。还有一个就是压力测试这一块是容易出问题的。一套超节点里面，既然是超节点，它里面有几百块单板，有100多颗AI芯片，在AI芯片之外，还有成千上万颗其他的一些大、中、小型芯片，包含CPU、内存条等等，这些集联起来是非常复杂的，这是芯片级。</p>
+<p>还有一个就是供电，这里面整个机房的电，从配电柜到整个机柜，到单板、节点，这里面的设计也是很复杂的，包含供电铜排，现在还涉及到了HVDC，400V或者800V的直流供电。还有液冷，液冷这两年本质上来说，国内也在快速发展，液冷这块的成熟度、可靠性现在本质上来说还是处于初级阶段，是容易出问题的。所以在整个压力测试和联调的过程中，一个是暴露芯片的问题、部件的问题、解决方案一些漏洞，这个时候是需要一些时间的。</p>
+<p>所以刚才我提的第一个就是软件的联调，第二个就是压力测试，容易暴露出来硬件的一些问题。把这些问题全部排除掉，因为发现问题之后还要分析、排除、解决，可能还需要一些时间，所以整体来说这块是需要一段时间，而且它是很容易带来瓶颈的，这是刚才那个进度瓶颈。另外，物料的卡点在什么核心物料？核心物料我觉得第一个就是，这个卡点指的就是在现场从到货验收到承载业务这段时间，卡点容易在哪个物料上，是吧？问题容易出现在哪个物料上，是吧？你说的是这个问题吗？</p>
+<p><b>ES</b> [00:52:10]: 不是，整体都看，包含芯片。</p>
+<p><b>专家</b> [00:52:19]: 整体我觉得这两年大家最痛的一个就是高速的交换芯片，业界现在基本上就是博通一家独大，还有一家就是盛科，大家都知道，博通的芯片是一个瓶颈。国产的芯片现在还不成熟，甚至很多还在在研中，这块是整个超节点我们快速上量和部署到生产的一个核心瓶颈，就是博通的芯片的产能有限，交期很长，动不动几十周，40周、50周，很正常，这是一块，这是芯片。</p>
+<p>另外一块就是高速光互连，这块现在也是一个瓶颈。高速光互连这一块，我们这两年也逐渐在演进，从之前的400G到800G。400G、800G光互连这一块，对外的scale-out光互连数量很多，这块也容易出问题，交付上。还有一个就是刚才说的液冷的冷板，质量问题、各种的产能问题，经常出现一些漏液的问题，很突出。所以我觉得物料的卡点本质上就这几个。</p>
+<h3>00:54:05] 针对当前市场波动较大及上周海外限制增多引发的行业热议，您认为我们还有哪些未涵盖的重点变化与市场机会值得观察？机会是否仍集中在上游设备和foundry晶圆代工，还是有其他您看好的板块，能够支撑相关公司实现中长期的收入与盈利能力增长？此外，若您对某些公司或细分赛道的良好成长性有独到的个人洞察，也可一并补充。</h3>
+<p><b>专家</b> [00:55:20]: 我想提几个洞察。从现在来看，超节点相比原来的八卡集群，它的价值量已经产生了巨大的迁移。比如八卡集群没有交换芯片，它不需要大规模的交换芯片，比如51.2T这种大规模的scale-up的交换芯片，它不需要，但是交换芯片在超节点上是必须要使用的，所以交换芯片的配比相比原来有显著的提升，好多倍。铜缆的价值量也出现了比较大的变化，cable box、cable tray，各个厂家也都有解决方案，而且也必配了，112G、224G这种方案，大家也都是标配。还有一个光模块，产生了巨大的需求量。</p>
+<p>整个价值量，我们在这两年从八卡、风冷到超节点，在2025-26年价值量迁移已经迁移完了，而且业界已经产生了非常多的配套厂家，液冷的厂家现在都有几十家，铜缆的厂家、高速连接器的厂家，现在大家也都陆陆续续、争先恐后往里挤，还有光模块、CPO、NPO等等，这块的光解决方案也都有了。价值量迁移产生了，但是整体的这些厂家的供应商的利润现在还没有迁移过来，这是一个值得深思的问题。我看到了一个现象，很多厂家都是为了给这挤，资本给这挤，挤进来之后形成了一个恶性循环、恶性竞争，大家都在努力地快速把自己的价格往下打，质量还没有提上来的时候，它的利润已经大幅下降了。</p>
+<p>我们原来认为超节点这个时代会给这些供应商带来巨大的价值，但实际上，现在的销售额是产生了，它们的进账是增加了，但是利润没有增加太多。你看现在液冷行业的利润，我们原来预估50%以上，现在没有，它们的良率非常低，它的能力提不上来、良率提不上来，它的利润就提不上来。铜缆的毛利现在也只有20%左右。ODM整机厂商，我们原来预估，在八卡集群阶段，毛利当时大家普遍在5%以下，在超节点阶段、超节点时代，大家认为可以到10%，但实际上现在没有到10%，甚至5%都没有。</p>
+<p>为什么？大家还是在恶性竞争。大家只有一家比一家更低，所以超节点这一块没有给整个行业带来非常高质量的毛利增长，这是一个问题，利润没有跟上来。而且客户这一块，它的兑现很多时候，之前可能有些客户侧，有些是亏的，现在逐渐转正、逐渐盈利，其实它的利润现在也没有太高。华为刚才说了投资很大，毛利还是负增长。这是看到的一个现象，跟当前生机勃勃的超节点行业的发展我认为是背道而驰的，核心是恶性竞争。</p>
+<p><b>ES</b> [00:59:37]: 非常感谢专家参与本次访谈。本次访谈结束了，再见！</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

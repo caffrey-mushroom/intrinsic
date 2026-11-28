@@ -1,0 +1,257 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.11.27 | TB | Hardware | Sanmina ZT Systems Integration and Memory Bottleneck in AI Racks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.11.27 | TB | Hardware | Sanmina ZT Systems Integration and Memory Bottleneck in AI Racks</h1>
+<p class="orig">原标题：Sanmina – Scaling AI Infrastructure Through Supply Chain Execution</p>
+<p class="tags">#hardware #datacenter #memory #supply-chain #amd</p>
+<p class="meta">Third Bridge · 2026-11-27</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>前 Sanmina 供应链系统及资产管理副总裁指出，公司将 FY27 营收指引大幅上调至 175 亿–195 亿美元（其中云与 AI 系统 75 亿–90 亿美元，27H2 随 AMD Helios 平台放量加速），核心增长完全绑定全球 AI 基建节奏。</li>
+<li>2025 年 10 月收购 ZT Systems 后已实现营收体量翻倍，预计 ZT 仍将沿用原 ERP 系统至少 6–9 个月以防业务中断；由于产品集中于服务器整机而非复杂医疗设备，供应链与 BOM 整合风险总体可控。</li>
+<li>在扩张 AI 产能过程中，厂房与 SMT 产线并非主要瓶颈（墨西哥瓜达拉哈拉与东南亚园区扩线空间充足），真正的硬卡点将是内存（Memory）等核心半导体元器件的全球配给短缺。</li>
+<li>Sanmina 的核心差异化在于全球统一 Oracle ERP 系统及覆盖超 50% 直接采购额的供应商管理库存（VMI）项目，在需求变动时可向 TI、NXP 等大厂争取数周至一季度的交货递延与上行弹性。</li>
+<li>然而并非所有客户都愿签署呆滞库存兜底协议（如 Broadcom 等强势客户议价极硬），且 ZT、AMD 等新平台导入初期往往伴随营运资金占用上升。</li>
+<li>投资者应紧盯 Sanmina 的存货周转率与毛利率变化：一旦周转率持续恶化，往往是下游客户推迟拉货（push-out）或供应链执行受阻的最早领先信号。</li>
+</ol></section>
+<div class="body">
+<p>Analyst-led • 11 Nov 2026</p>
+<p>Companies: SANM US, MSI US, NXPI US, PLXS US, CLS CA, TXN US, FLEX US, 517544 IN</p>
+<p><b>Andrew John Kinney Jr (AJKJ)</b> Independent Consultant</p>
+<p><b>Colin Duncan (CD)</b> — Third Bridge Sector Analyst</p>
+<h3>Agenda</h3>
+<ul><li>Sanmina's (NASDAQ: SANM) ZT Systems integration and AI infrastructure growth</li><li>Component availability, supplier relationships and manufacturing capacity</li><li>Centralised procurement and competitive positioning against EMS (electronics manufacturing services) peers</li><li>Inventory management, working capital and regional manufacturing strategy</li></ul>
+<h3>Key Insights</h3>
+<ul><li>Expert expects memory availability to be the biggest bottleneck as Sanmina ramps AI infrastructure production. Long-standing supplier relationships could help it secure components during shortages</li><li>Expert sees ZT Systems' integration as manageable and expects its existing systems to remain in use for at least another 6-9 months to minimise disruption. A move to Sanmina's common enterprise resource planning would give procurement teams direct visibility into component demand and approved suppliers</li><li>Vendor-managed inventory programmes historically covered more than half of Sanmina's direct spend, giving it flexibility to defer component deliveries and limit working-capital needs. Customer protections vary, so declining inventory turns could signal order delays or supply-chain execution problems</li></ul>
+<h3>Introduction</h3>
+<p><b>CD</b> [00:00:01]: Welcome to Third Bridge's Interview entitled Sanmina – Scaling AI Infrastructure Through Supply Chain Execution. I'm Colin Duncan, and I'll be facilitating today's Interview with Mr Andrew John Kinney Jr, former VP, Supply Chain Systems and Asset Management at Sanmina.</p>
+<p>John, before we start today's Interview, please state I agree or I disagree to the following statement: You understand the definition of material non-public information and agree not to disclose any such information, or any other information which is confidential, during this Interview.</p>
+<p><b>AJKJ</b> [00:00:32]: I agree.</p>
+<p><b>CD</b> [00:00:35]: Could you start with a brief introduction to your background?</p>
+<p><b>AJKJ</b> [00:00:42]: I've been working in the contract manufacturing services space since 1989. Most of my experience at Sanmina, my most recent employer, has been with setting up supply chain programmes, what are broadly called VMI programmes, with the purpose of reducing inventory and increasing flexibility. I've had other responsibilities in that, of course, over the years, but the last 10 years, that was my focus. We had a good amount of success with that, got over 50% of the direct spend of the company onto those programmes. Working closely with the supply chain management, it goes by different names, but commodity management people and also what we call the customer supply chain folks to bring the customers in as allies in that effort.</p>
+<h3>Questions</h3>
+<h3>00:01:57] In its full-year FY26 financial results, Sanmina raised its FY27 revenue outlook to USD 17.5bn-19.5bn, supported by accelerating AI infrastructure demand and new manufacturing programmes. How would you assess the company's growth opportunities over the next 2-3 years?</h3>
+<p><b>AJKJ</b> [00:02:30]: There's been organic growth over the years in the non-ZT Systems, the prior to ZT Systems, which has been really pretty good over time. Obviously, the acquisition of ZT pretty much doubles the revenue of the company or close to that. The growth opportunity is really dependent on the bigger world of AI and how that grows. Assuming there is continued growth with AI infrastructure, then there's nothing to say that Sanmina can't do approximately what it's saying it thinks it can do.</p>
+<p><b>CD</b> [00:03:22]: In terms of bigger risks to executing the outlook, you're saying it's fully dependent on the pace of AI infrastructure growth.</p>
+<p><b>AJKJ</b> [00:03:33]: I don't know that it's fully dependent on that. You can always do worse. If the integration of the former ZT Systems facilities is not executed smoothly, obviously, things could go south, but I would say that Sanmina's history in integrating acquisitions is pretty strong, and I've been involved in a couple of those. I don't see a lot of risk from the execution side by Sanmina, not to say that they can't do something wrong there, but I would say, yes, more generally, it's dependent on what happens with AI globally.</p>
+<h3>00:04:32] Sanmina's management indicated that ZT Systems integration is largely complete following the acquisition in October 2025. What are the more important challenges associated with integrating this large manufacturing business into the company's existing supply chain infrastructure and operating process?</h3>
+<p><b>AJKJ</b> [00:04:53]: Let me just explain how we typically have done integrations. You acquire multiple facilities from usually a customer. Obviously, they are almost always on different ERP systems or they're on different systems anyway. You have to take generally about one year to assess that and then decide, "Okay, what is the level of integration that we're going to have to Sanmina's ERP and other systems?" Sanmina is a little different than most of the EMS companies. We have traditionally, except for one small division, been on the same version of the same ERP system everywhere in the world. It's the only EMS I've ever worked for, except, I guess, Texas Instruments, where that was true. I don't know with ZT if the plan is to put them onto the Oracle ERP that the rest of the company is on or if it's to allow them to continue to operate on whatever their ERP system is and then do integration at a high level, but I would say that almost regardless of that, at least for another 6-9 months, they would continue to operate on whatever systems they were using when we acquired them to minimise disruption. That's a typical approach.</p>
+<p><b>CD</b> [00:06:31]: Aside from integrating ERP [enterprise resource planning] systems, what are the other challenges in integrating a large manufacturing business into Sanmina's existing supply chain infrastructure?</p>
+<p><b>AJKJ</b> [00:06:48]: Because you're not on the same systems initially, you don't have a direct view of demand at the component level. It's a multistep process then to get the data from the acquired entity and then understand, "Okay, what is the demand for the components, who are the approved suppliers?" You have to get all that information. It's not rocket science, but it is an extra step or two in the process whenever we're going out to the supply base and doing quotes and awarding business. Again, not a killer for commodity management, for supply chain management, but it does require a little bit of extra effort, whereas when we get an acquired entity onto our ERP system, we can do everything that we would do with any other part of the company. It's just easier once you've achieved that.</p>
+<h3>00:08:04] How important is migrating ZT onto Sanmina's centralised ERP [enterprise resource planning] system for achieving integration efficiencies? What are the operational risks if the two businesses continue operating on separate systems?</h3>
+<p><b>AJKJ</b> [00:08:24]: We did this with Motorola. Motorola, I don't remember what their ERP was. I think it was a home-grown kind of thing, but anyway, what you end up with is you are depending on employees who came with the acquisition to tell you, name your subject, who are the approved suppliers at a component level. I guess I'm stuttering a little here, but what you do is you come in and you quickly assess the team and you say, "All right, here are the people who appear to be responsible and reliable." You end up going to the same people to get this kind of information, but until you have them on your own ERP system, there are some things you don't necessarily know. I did an acquisition a long time ago where we brought on a part of IBM. I didn't realise what they were doing with bills of material until I started checking line by line, and we had some problems there. It's one of those things where you don't know what you don't know.</p>
+<p>I think, though, from what I heard about this and learned about it while I was still at Sanmina, it's not a tremendously complicated set of assemblies that they're building. In other words, they're servers. I'm sure they've got multiple different kinds of servers, but it's not like a medical devices company where you've got 250 different assemblies and they all have different functions and they all have different functional testers and all that kind of stuff. My impression is it's a more manageable thing to handle than it might otherwise be. Motorola was actually, one of the divisions was quite complicated in that respect.</p>
+<h3>00:10:43] Are there any lessons on organisational alignment, supplier relationships or manufacturing execution from Sanmina's 2016 acquisition of Motorola's manufacturing operations in Penang, Malaysia that you feel are most relevant to ZT?</h3>
+<p><b>AJKJ</b> [00:11:00]: One of the things I did was I got on board with the Motorola people early on, and we did three-way calls with the suppliers to say, "Okay, Mr Supplier, I'm from Sanmina. We have your Motorola contact on the phone here. What we want to do is we want to extend the same agreement terms that you had with Motorola to Sanmina, and Motorola is sitting here at the call saying, "Yes, that is what we want you to do. I'm going to e-mail you or I have e-mailed you the contract, and we would ask that you please go ahead and, if not sign it and send it back, at least give us a review and tell us if there are any parts of this that we need to talk about further and come to agreement on."</p>
+<p>That kind of thing is extremely helpful. That's facilitated, by the way, in Sanmina by this team that we call the customer supply chain group. I know the guy who is doing this quite well, Christian Di Genova, and he is very, very competent. I would think, unless there's something here that's unknown to me, that that would go fairly smoothly. It would be similar to what we did with Motorola, but there were two groups, by the way. One was in Malaysia with Motorola. The other one was in Reynosa, Mexico. The Reynosa one was, frankly, simpler than the Malaysia one, but it went smoothly in both cases.</p>
+<h3>00:12:45] Sanmina expects cloud and AI systems revenue of USD 7.5bn-9bn in FY27, with growth accelerating in H2 2027 as AMD's Helios platform ramps. What are the bigger operational challenges in scaling the production of complex AI infrastructure systems at this pace?</h3>
+<p><b>AJKJ</b> [00:13:12]: Obviously, manufacturing capacity is one, but more to the point, I think, is going to be component availability. The big lift for the commodity guys is going to be understanding where do we have constraints, who are those suppliers? Do we have alternatives? Can we leverage our relationships with, name your subject, Texas Instruments, ON Semiconductor, NXP, whoever, in order to smooth out the constraints that we can see? I suspect that's going to be the gate, component availability. Even when I was still at Sanmina, this was not a tremendously bad problem, but it was there, and we had to deal with it.</p>
+<h3>00:14:20] What specific component categories would you expect to be the most-constrained as AI infrastructure manufacturing ramps? Do you think Sanmina has the flexibility to source alternatives?</h3>
+<p><b>AJKJ</b> [00:14:32]: I don't want to get too far out of my depth on this because I was handling more of the VMI programmes, although I worked with Troy Hiner, who is now effectively the Chief Procurement Officer.* At the time when I was there, he was in charge of all semiconductor and I forget what other commodities, but semiconductor was a big one. Where I suspect the constraints will be, no big surprise, is memory because that's a constraint for everybody. Now we have our own memory division. I don't know how much we can leverage that. We have, in the past, had good relations with Micron and other memory guys, but everybody wants the same thing. I guess where Sanmina would have an advantage would be that the commodity management team is very experienced, and they have been in place for a long time. A lot of those people who are managing these kind of suppliers have been in the job for 15 years and more. That helps a lot. A guy like Troy, he can call the CEO of NXP or of TI, if that's necessary, or Micron. That's worth something. It's more about the global constraints that everyone is seeing.</p>
+<p>*Troy Hiner's official designation is SVP, Global Supply Chain Management at Sanmina.]</p>
+<p><b>CD</b> [00:16:21]: Having that tenured leadership is a key differentiator.</p>
+<p><b>AJKJ</b> [00:16:27]: I believe it is. I think it is because I've never worked at another contract manufacturer that had that degree of tenure and depth of experience. Part of the reason they had that was Bob Cusick, who retired about one month before I did, was just an extraordinary CPO*, and people tended to stay because they liked working for Bob and they liked the way Bob did things.</p>
+<p>*Bob Cusick has been documented as an EVP with Sanmina in 2022.]</p>
+<p><b>CD</b> [00:17:02]: Do you expect that to change now that he's gone?</p>
+<p><b>AJKJ</b> [00:17:05]: Troy was always Bob's right-hand man. I would strongly suspect that Troy is continuing the same kind of management approaches that Bob used. The thing about Bob was he had, I can't remember, it was five or seven things, but he says, "All you need to worry about are these five things. As long as you're contributing to one of these deliverables, great. Do your job and contribute to that. If you're working on something that doesn't contribute to one of those, call me and let's have a conversation about whether you should be doing that." He was very, very straightforward, and it was a very good working environment. Troy is cut from the same cloth, I would say.</p>
+<h3>00:18:01] Sanmina has secured programmes on a second AI platform beyond AMD and is pursuing a third platform not yet included in FY27 guidance. How well-positioned is the company to support multiple large-scale AI infrastructure programmes simultaneously? What could limit its ability to execute that?</h3>
+<p><b>AJKJ</b> [00:18:27]: The thing that would limit the ability to execute is the same thing that, when I worked years ago at Solectron, limited their ability to execute. They took on too much, and they did two things that didn't turn out well. I would say they took on too much, but also they were trying to hire the management team that was going to manage that huge growth. They brought in a lot of people from GE and other places. You had a management team that was, frankly, new to Solectron and you had this very large growth that they were attempting through acquisition. That was a bad combination. Where Sanmina is different is, again, the depth of experience that they have, but any time you take on one big or two big acquisitions, it's a challenge, and you're going to be stressing people. What you try to do is you try to leverage the team that comes with the acquisition to the maximum extent possible.</p>
+<p>Like I was saying, you try and let them continue to operate semi-independently or at least, unless there's a reason to change things drastically, you do that integration relatively slowly if that's possible. Without knowing more about who they're looking at or who they're thinking of acquiring at this point, it's hard for me to comment. If it's a fairly simple thing, like ZT appeared to me to be, then maybe not a big deal. If it's a lot of assemblies and a lot of complexity, that's different.</p>
+<p><b>CD</b> [00:20:40]: Putting the integration aside, do you think Sanmina now has the manufacturing capacity to support several major AI infrastructure programmes simultaneously, or will taking too many programmes stretch the organisation?</p>
+<p><b>AJKJ</b> [00:21:04]: The real question here is when you do the acquisition, what is the manufacturing capacity that comes with the acquired facility? In the case of Motorola, to use them as an example, they had lots of capacity. We did add some capacity, but that was not the constraint. Again, without knowing what this next acquisition is, if it is in the nature of this is a company that for the most part, designs but does not build their own hardware, and they're expecting to hand the design to Sanmina and then say, "Okay, now we need one million of these per year," whatever it is, that's a bigger challenge because then, to your point, you have to go put that manufacturing capacity in place and all that, you have to hire people. That's a bigger challenge. If, on the other hand, you're acquiring a facility of an existing company that's already building servers or whatever they're building, that's much more manageable.</p>
+<p><b>CD</b> [00:22:25]: Sanmina's management has highlighted opportunities to leverage the company's existing manufacturing operations to support ZT and other AI infrastructure customers. Is there anything that would limit its ability to execute that?</p>
+<p><b>AJKJ</b> [00:22:52]: I would say, in my experience over 30 years or so, it is rare that manufacturing capacity is the constraint, especially with large facilities like Guadalajara or even some of Malaysia maybe. There's enough there that adding another 2-3 manufacturing lines, it's not like you're tripling the size of the facility typically. The other thing that you can do and we have done is if you've got a customer that is using capacity right now and they're not very profitable and they're difficult or whatever, you lightly ask them to leave and you free up some space for an easier-to-build, maybe more profitable business. Manufacturing capacity is typically not the problem. The problem tends to be the supply constraints. Again, if you're acquiring a company that is currently building their product, they've got a supply chain, they got a supply line in place. Obviously, you hold on to that.</p>
+<p>You do this thing I'm talking about with the three-way calls and you do a relatively seamless transfer of that supply line to Sanmina and you just keep going. Now you can also have a case where the reason that maybe they're up for acquisition is they're not managing their supply chain very well, and you're more in the mode of having to get in there and solve some problems they couldn't solve. It's very situation-dependent.</p>
+<h3>00:24:57] Sanmina has emphasised the centralised supply chain systems and the global procurement infrastructure as competitive advantages for the company. How differentiated is it relative to other EMS [electronics manufacturing services] providers?</h3>
+<p><b>AJKJ</b> [00:25:15]: Not having worked at another EMS provider in many years, I can compare them to Flextronics, where I worked, and to Solectron, who no longer exists, but worked there, and Texas Instruments. Sanmina, in my view, has a very effective and centralised supply chain system as compared to other contract manufacturers. Flextronics, they were good for a while and then they changed CPOs and then the new person wanted to change things around. Solectron, simply, they grew too fast. They ended up with silos of supply chain management, that kind of thing, whereas under Bob Cusick, who, again, he's gone now, but for 15 years, everything was done the same way in supply chain, and it was done in a logical way. There were a couple of small silos like defence and, I don't know, cables or something, but they were insignificant as related to the total spend of the company. Yes, I really do think that that's not just blowing smoke. I think that Sanmina probably is stronger from a supply chain standpoint than the other EMS guys.</p>
+<h3>00:27:02] With supply chain programmes covering more than half of Sanmina's direct spend, how important are vendor-managed inventory arrangements and long-term supplier agreements in improving restraints such as component availability, procurement efficiency and manufacturing flexibility?</h3>
+<p><b>AJKJ</b> [00:27:19]: It depends on the supplier. They can be extremely effective. I'll use an example. With Texas Instruments, they were very valuable. It gave you a real advantage in working with TI if you implemented these supply chain programmes because TI wanted to do it. It saved them labour and time and all that. The major semiconductor guys tend to be that way. If it's high enough volume, they would rather automate the process, and that's what we would do. Now once you get into some of the smaller semiconductor guys or other suppliers, it's more a case of Sanmina pushing that. We would be pushing that in order to get the supply chain benefits of… Usually, there is some amount of flexibility that's built into the contract, upside flexibility and the ability to defer material from coming in when things change and now we don't need it. That helps directly with the bottom line because you're not investing in inventory that you aren't going to use for six months or something.</p>
+<h3>00:28:48] How much flexibility does Sanmina typically have to defer or cancel component deliveries when customer forecasts change? Does that vary across suppliers?</h3>
+<p><b>AJKJ</b> [00:28:57]: Yes, it varies. You have what you can negotiate. With some suppliers, it may be as much as… There have been some who will hold a quarter's worth of inventory for you. That's at the very high end. At the low end, it's a couple of weeks' worth of supply. If you have an upside and now all of a sudden, where you typically are using 10,000, I'm just making up numbers, you're using 10,000 a quarter, you can get an extra 1,000. It is absolutely as much as you can negotiate. That's what it is, but there's always some. It's always greater than zero, I would say. Maybe three cases I can think of where there was no upside in the contract.</p>
+<p><b>CD</b> [00:29:53]: For Sanmina specifically, you think it has that ability to get that kind of flexibility.</p>
+<p><b>AJKJ</b> [00:30:01]: Yes. Either you can negotiate a contract with the supplier and get some flexibility, or they don't want to do it at all, and you can't get them to sign the contract. As I say, over 50% by receipt dollars, and I don't know what it is now, but I think it's a bit less now. You can get suppliers to agree to that. When it's semiconductors, that can be a big advantage.</p>
+<h3>00:30:38] How effectively do Sanmina's customer agreements protect the company against excess inventory and financial losses when customers delay or reduce production orders?</h3>
+<p><b>AJKJ</b> [00:31:01]: The customer agreements. Again, it depends on what you negotiate. We always try, and this is where the customer supply chain group really earns their money, we always try to have coverage from the customer. If the customer comes in and says, "Okay, we don't need anything at all on a certain assembly for another six months," then it's, "Okay, let's talk about the inventory." Tom Pendergrass, who's in charge of the customer supply chain group, has really done a great job in getting those kind of agreements in place, but there are customers who just say, "No, if that's really a requirement, we're not doing business with you." I don't know the details with AMD and ZT. I just don't.</p>
+<p><b>CD</b> [00:32:03]: Which types of customers aren't typically amenable to those types of agreements?</p>
+<p><b>AJKJ</b> [00:32:15]: It will be the kind of customers who are in a position to just tell you to get lost. Broadcom would come to mind. I don't know. I'm just trying to think for a minute. Honestly, sometimes it's the culture of the company. There's one company I can think of in particular who was brought in by our CEO. They felt that because they had sort of been recruited by the CEO that they could dictate terms to us. They were sort of successful with that. Fortunately, they're not one of the biggest customers we have, but more commonly, we do get in there and we negotiate something reasonable with the customer, and there is some level of protection if they cancel or significantly reduce the demand.</p>
+<h3>00:33:26] What are Sanmina's competitive advantages and disadvantages vs Celestica, Jabil or Flex in supply chain management, manufacturing capabilities or supporting increasingly complex AI infrastructure programmes?</h3>
+<p><b>AJKJ</b> [00:33:57]: Again, one of the advantages, I've said it before, but it really is a pretty significant advantage that Sanmina has, is the fact that almost everywhere we're on the same systems. It just really makes things so much easier because I worked at Flex, I worked at Solectron, and in neither case did we have everybody on the same system. There was always this level of interpretation that had to go on and normalising data and figuring out if what you're getting from a certain division is really the equivalent data that you're getting from another division on a different system. I think that is an advantage. Again, I think the supply chain organisation and the depth of experience is a real advantage.</p>
+<p>I would say that the ability to execute at a manufacturing level, which is different by region. Some regions are better than others. I'm not going to name names, we had one major region that was always a problem. Over the last 5-7 years, it's gotten to where they're not a problem. That's not a worry anymore that if you put a big project in that region, you might have problems just because of manufacturing execution. There's been a lot of bringing people up mostly to the same level, I would say, over the last seven years, probably eight years.</p>
+<p><b>CD</b> [00:35:45]: Where is Sanmina disadvantaged to other EMS players?</p>
+<p><b>AJKJ</b> [00:35:53]: I don't know what we are now in terms of what are we, third or fourth, something like that in size. It's always nice to be bigger. Having a larger spend is always an advantage. To the extent that Sanmina can grow their direct spend and have that much more leverage, that would, and of course, the ZT acquisition will help with that, but that would be an advantage.</p>
+<p><b>CD</b> [00:36:31]: Size of the organisation?</p>
+<p><b>AJKJ</b> [00:36:34]: Size of the organisation. To the extent that, if you're spending USD 50bn, you have more leverage than if you're spending USD 10bn, is the short version.</p>
+<h3>00:36:48] Does Sanmina's smaller scale materially disadvantage the company when negotiating for component pricing and securing supply, or does established supplier relationship offset that?</h3>
+<p><b>AJKJ</b> [00:37:09]: Again, it's always nice to have more spend, but I do think a lot of… I don't know what Flex is at these days, but they spend more than we do, I think, in electronic components. Yes, I do think that the relationship does help offset that, at least to a degree. Where it really helps, honestly, is when you have a hiccup. If you've been dealing with the same guy at NXP for the last 10 years, you can pick up the phone and you can get somebody to help you, and vice versa on the Sanmina side. If it's the same guy or at least it's a guy that has been there for 10-15 years, that helps. You can overcome problems that way. From a pricing standpoint, frankly, you get to a certain level of spend and the price isn't coming down much once you get to that level. What's nice is if you have, I'll use TI or ON Semiconductor would be good examples, you've got an overall spend that's quite large with a supplier.</p>
+<p>Now you need a competitive price on a component that you're not buying millions of. You're buying tens of thousands of. Then you may well be able to get that very competitive price even on the components where you're not buying a gazillion. Let me qualify all this again by saying, for the most part, I was not negotiating price. That was Troy's team. Now I worked closely with him, but I was not that guy. I don't want to get too far out of my depth here, but that's my experience over the X number of years.</p>
+<h3>00:39:13] You said Sanmina historically struggled with manufacturing execution. What changed over the past couple of years that the company improved performance there?</h3>
+<p><b>AJKJ</b> [00:39:32]: Management, new management. Yes, that's really all it was. I guess, maybe to an extent, the labour situation allowed us to stabilise people in jobs for longer periods in that organisation than we had previously been able to. That was certainly a noticeable help, but yes, they put a couple of people in, more than a couple at a fairly senior level, who just were really strong and brought things along.</p>
+<h3>00:40:17] Sanmina is expanding its vertical integration capabilities across advanced PCBs [printed circuit boards], metal fabrication, systems assembly, power infrastructure and other components. How meaningful are these capabilities in improving cost competitiveness, shortening lead times or increasing the company's share of customer manufacturing programmes?</h3>
+<p><b>AJKJ</b> [00:40:44]: My experience with that is that matters to some customers, and it doesn't matter at all to others. In other words, some customers will look at that and say, "Yes, that's great because you can bend the sheet metal, you can make the PCB, you can put the cable assembly together, you can do all that and I deal with one person, and that's meaningful to me." Other customers will say, "I don't care. I want the lowest price." It really depends on who the customer is, but it is meaningful to some customers, and I have seen that be a competitive advantage depending on who you're talking to, what customer you're talking to.</p>
+<h3>00:41:26] When major OEM and infrastructure customers typically evaluate their EMS partners to award a new manufacturing programme, what are the factors that you think are most important in determining whether Sanmina gained market share against established competitors?</h3>
+<p><b>AJKJ</b> [00:42:06]: Again, I don't want to get too far out of my depth here. The guy who handled that at Sanmina was a guy named Bill Gould. I don't know if he's still in that job. He handled all the quotes. By the way, quotations was another thing that was done on a centralised basis, which I think was helpful. Again, my experience with customers is that I think they appreciate the fact that we do have these centralised organisations and systems, and Sanmina looks more or less like one company, whereas very often, you can,… I can tell you they don't exist anymore, so I'll talk about them, Solectron. This was very much a problem with Solectron. If you went to Solectron Malaysia, it was like dealing with a different company as opposed to dealing with Solectron Mexico. That was not an advantage. Although, I don't know, some customers would say, "Hey, I know Solectron Malaysia is great. I'm just going to go to them every time because I always get a good result with them." At a high level, generally speaking, customers like to see a consistent response from the EMS, and Sanmina can do that.</p>
+<p><b>CD</b> [00:43:39]: Consistency seems to be a key factor here.</p>
+<p><b>AJKJ</b> [00:43:47]: I really think that is a competitive advantage for Sanmina as opposed to the other guys.</p>
+<h3>00:43:57] Sanmina reported a 9% operating margin in Q4 2026, including a 75bp-benefit from tariff recoveries, but the company is guiding to 7-7.5% operating margin in FY27. Where do you see its greatest opportunities to improve its underlying profitability through operational efficiency, manufacturing scale and procurement cost reductions?</h3>
+<p><b>AJKJ</b> [00:44:42]: I'm not going to go too deep into this because, again, I don't want to get into things that I'm really not qualified to talk about. I will say that one of the things where we're probably already realising this benefit is when Bob was there, he had Jessica Griffith, and I assume she's still in the job handling the non-production spending. They really did amazing things to cost-reduce freight and a lot of other things that other companies will pay half attention to. They really work that and they drop money to the bottom line from that. Where are there additional opportunities like that? I don't know. I guess I'm just going to claim ignorance.</p>
+<p><b>CD</b> [00:45:43]: Have you seen the company do a good job with things such as freight in the past?</p>
+<p><b>AJKJ</b> [00:45:49]: Yes. Things that often don't get paid attention to, Bob caused the organisation to pay attention and get cost reductions on things that otherwise might not. Actually, my area was one of them, where we quantified the benefit of implementing the VMI programmes and how that allowed us to reduce inventory. You can, from that, figure out, "Okay, I'm now holding whatever, USD 100bn worth of inventory instead of USD 150bn. I'm not financing USD 50bn of inventory." You can quickly do the maths and see, especially with interest rates higher now, how that helps the company. All that kind of stuff got looked at carefully.</p>
+<h3>00:46:43] Sanmina's management said that as AI infrastructure programmes scale, working capital requirements will be necessary. What specific aspects of the company's supply chain and manufacturing model do you think will need the most capital moving forwards?</h3>
+<p><b>AJKJ</b> [00:47:28]: Capital for the supply chain programme is I don't think that's going to be where the capital spending goes. Again, it depends on what kind of manufacturing capacity we're picking up from the acquired entity. That would be building new buildings and acquiring SMT machines and that kind of thing. That's the big money. I guess on the supply chain side, one area where we could see better use of capital is if we go into some of these acquired entities and we find that they are not managing their supply chain as efficiently as they could, then we can apply things like VMI. By the way, we absolutely did this in the Motorola application and greatly reduced the required on-hand inventory by doing that. That's not really the same as capital investment or reducing capital investment or driving capital investment, but it reduces the money you're investing in inventory. Not sure if that helps.</p>
+<h3>00:48:56] Sanmina operates manufacturing facilities across North America, Europe and Asia, with an expanding presence in India. What regions do you feel are best-positioned to support the company's growth across AI infrastructure, communications equipment and traditional industrial markets?</h3>
+<p><b>AJKJ</b> [00:49:20]: In the last 10 years, the growth has been in Mexico. They've done quite well with that. In South Asia, so Malaysia and Thailand, mainly, also Chennai, obviously, you've got a lower labour cost there. At least if you're leveraging really the Malaysia people, you've got good management teams there. In Europe, in Hungary, and in… Ireland is very specific to FDA stuff. I'm not going to talk about that, but they're very, very competent. The Hungary facility is very competent. Let's see, who am I forgetting? China has radically decreased in importance just because of geopolitical and the cost of labour going up. Let's see, who am I not addressing there? I think I hit all five. North America tends to be a place where either the customer wants the product built in North America for reasons of their own, in which case you do that, or you can do new product introduction. Our facility near Ottawa does a lot of NPI and they do it very well.</p>
+<p><b>CD</b> [00:51:11]: Do you expect Mexico to remain Sanmina's primary manufacturing growth market, or could Southeast Asia increasingly attract new programmes, given lower labour costs you mentioned?</p>
+<p><b>AJKJ</b> [00:51:22]: Actually, Mexico from a labour standpoint is still very competitive. I haven't looked at it lately. The change in value of currency may have altered this, but at one point, labour was more expensive in China than it was in Mexico. The obvious thing to do in South Asia would be to open a facility in Vietnam and we talked about that 10 years ago and didn't do it. You could also expand our facility in Malaysia. You could expand Thailand. There's opportunity for growth there. I think the momentum is more with Mexico, though.</p>
+<h3>00:52:19] What do you think are Sanmina's biggest opportunities and risks to sustaining strong revenue growth and improving profitability over the next 2-3 years? What are the specific operational indicators that should be monitored to closely assess execution?</h3>
+<p><b>AJKJ</b> [00:52:50]: The biggest risk, we've already talked about this, but is simply the execution in terms of integrating those new acquisitions. That's one. Then I think, as I've said, the bigger risk is what is the global growth for AI. An opportunity is I would assume that Flex and Jabil and Celestica are also getting these kind of AI infrastructure programmes. If they do poorly, this has happened in the past, and Sanmina can benefit. If we're doing well and somebody else is doing poorly, we can grab that business. That's an opportunity. I think retaining the supply chain team that has been built up over the years, that is pretty important, that you have a smooth transition. People are going to retire. I've retired, Bob's retired. Other people are going to retire, making sure that there is a smooth transition and that we're bringing people along who can step into those roles and be confident and continue to do things the way we've been doing them.</p>
+<h3>00:54:26] What operational indicators do you think investors could monitor to closely assess Sanmina's execution?</h3>
+<p><b>AJKJ</b> [00:54:47]: One thing that everybody looks at, of course, is inventory turns. I don't know whether they're going to be breaking out inventory turns from the traditional Sanmina side as opposed to ZT and other acquisitions, but seeing what those are and seeing if they are… Maybe you bring in ZT, for example, and you find they're doing 20 turns. Great, keep at it. If they're doing five, then obviously, there's going to have to be an effort to get them up to the levels that Sanmina has traditionally been at. I'm trying to think what they published to the Street that would be the key metric to look at. It's stuff that you could think of as well as I could. It's gross margin, it's stuff like that. I don't think there's anything in there that is some secret sauce that I can point you to. I do think that if you look at how people are doing from an inventory standpoint, that tells a story. If the turns are going in the wrong direction, then that means customers are pushing out orders, or it means that the supply chain is not being well-managed. I don't know that they publish to the Street things like on-time delivery. I don't think they do.</p>
+<p><b>CD</b> [00:56:43]: Let me end by saying thanks so much for your input. Really appreciate it. Thanks as always to our Third Bridge clients as well.</p>
+<p><b>AJKJ</b> [00:56:52]: You bet.</p>
+<p>Transcription ends at 00:56:53 of the recorded material</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
