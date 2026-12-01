@@ -1,0 +1,263 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.11.30 | GP | Security | Upwind Security eBPF Runtime CNAPP Differentiation and Wiz Rivalry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.11.30 | GP | Security | Upwind Security eBPF Runtime CNAPP Differentiation and Wiz Rivalry</h1>
+<p class="orig">原标题：Upwind Security: Evaluating Its Growth and Competitive Positioning in Cloud Security</p>
+<p class="tags">#security #cloud #agents #ai-security #software</p>
+<p class="meta">GuidePoint · 2026-11-30</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>Upwind 前 EMEA/APAC 创始销售负责人 Eyal Braun（个人主导签约 70+ 客户）复盘云原生安全（CNAPP）三代演进：早期如 Dome9、Orca 依赖无代理配置快照扫描，但在容器与 Kubernetes 瞬时微服务的 2020 年后及 2021 年 Log4j 供应链攻击后，静态快照已无法捕捉秒级生灭的运行时攻击。</li>
+<li>Wiz 凭借安全图谱（Security Graph）成为行业第一，而 Upwind 则采取“从右向左”路线，首创大规模应用轻量级内核技术 eBPF 进行低负载运行时（Runtime）遥测监控，精准识别高危开源漏洞包（约 80% 现代开发使用第三方开源包）是否在内存中真实被调用，从而大幅降噪并将 Layer 7 API 安全实时阻断纳入 CNAPP。</li>
+<li>客户争夺战中，Upwind 首年约 90% 的赢单并非来自 Wiz（抢自 Wiz 的多为价格敏感型中小客户），而是取代信号噪音大、产品整合缓慢或定价繁琐的 Orca、Sysdig、CrowdStrike、Lacework、Aqua 与 Palo Alto Networks；随着平台成熟，Upwind 已成为市场上唯一能在 POC 对决中正面击败 Wiz 且不牺牲技术深度的挑战者。</li>
+<li>商业格局上，大型及中小企业客户目前仍普遍并存多套安全工具（如保留 Tenable 做专精漏洞管理，因 CNAPP 宽而不深），但专家预计到 2027–2028 年随着 Wiz 和 Upwind 持续深化，云安全将加速走向单一伞形平台整合；Google 收购 Wiz 后是否将其拆解并入 GCP 的不确定性亦为 Upwind 带来机会。</li>
+<li>针对 AI 时代安全新威胁，专家拆解出三大方向：AI 加速代码产出加剧开源风险（利好 Snyk、JFrog）、AI 自动化红蓝队（AI Red Agent 自动渗透与 AI Blue Agent/AI SOC 替代人工工单研判），以及 PC/云端 AI Agent 行为的实时监控。</li>
+<li>尽管 Wiz 与 Upwind 均在布局 AI SPM 及红蓝安全智能体（Upwind 2026 年 9 月收购 AI 安全公司 Aegis 属人才导向的 Acquihire），但专家评估两家目前在 AI 自动渗透测试领域成熟度均仅约 30%，实时监控 AI Agent 更是几乎尚未涉足。</li>
+<li>当前市场上已有约 5 家专注 AI 红队与 AI SOC 的以色列初创公司累计融资超 3 亿美元且产品明显领先大厂，但专家认为长远看 Wiz 与 Upwind 凭借已驻留客户环境的内网上下文与分发渠道，最终有望通过后发集成反超专精工具。</li>
+<li>创业壁垒方面，自 2023 年 Upwind 与 Sweet 入局后，传统 CNAPP 领域已几乎不再出现新晋重磅初创玩家，极高的跨领域研发门槛使 Upwind 成为当前唯一具备规模化承接第二梯队存量替代与正面挑战 Wiz 潜力的独角兽。</li>
+</ol></section>
+<div class="body">
+<p>Primary:</p>
+<p>Upwind Security, Inc.</p>
+<p>Associated:</p>
+<p>Wiz, Inc.</p>
+<p>Orca Security Ltd.</p>
+<p>PANW</p>
+<p>CRWD</p>
+<p>Viewpoint:</p>
+<p>Former Executive</p>
+<p>Moderator: Pratiksha Kaval (PK)</p>
+<div class="tbl"><table class="t wrap"><tbody><tr><td>Nov 30, 2026</td><td>29 Min Read</td></tr></tbody></table></div>
+<p>Eyal Braun (EB), Former Head of Sales EMEA and APAC - Upwind Security</p>
+<p>SUMMARY</p>
+<p>Overview</p>
+<p>The expert, a former regional sales leader at Upwind, described the evolution of cloud-native application protection platforms (CNAPPs) and the company’s approach. Earlier tools focused on cloud configuration snapshots, while fast-changing workloads and real-time attacks increased demand for runtime visibility.</p>
+<p>Upwind centers its platform on runtime telemetry, using eBPF to monitor activity with limited computing overhead. The expert said this supports threat detection and helps prioritize vulnerabilities by showing whether affected packages are actually active. Upwind also added API security, including detection of suspicious application requests and, in some cases, blocking them.</p>
+<p>Key Insights</p>
+<p>Upwind’s strongest differentiation, according to the expert, is more actionable and precise security signals that help teams reduce alert noise and focus on urgent issues. The expert said Upwind can compete directly with Wiz in product evaluations, while also winning customers from other established vendors. Wins may reflect technology, pricing, or customer relationships. Cloud security customers generally retain multiple tools because broad platforms may not match the depth of specialized products. The expert expects gradual consolidation as platforms mature. Upwind’s AI-security capabilities are developing. The expert estimated that its and Wiz’s automated attack-testing capabilities are still at an early stage, while automated security operations and real-time monitoring of AI agents remain largely unaddressed by both. The expert viewed Upwind’s acquisition of an AI-security team as evidence of investment, but was uncertain whether it primarily added technology or talent.</p>
+<p>Competitive Landscape</p>
+<p>12/01/2026 at 04:53 AM UTC</p>
+<p>Company or group</p>
+<p>Positioning and comparison described by the expert</p>
+<p>Wiz</p>
+<p>Broad, technically strong platform and market leader. Upwind is viewed as a credible challenger, though Wiz’s acquisition by Google creates uncertainty about its future direction.</p>
+<p>Orca Security</p>
+<p>Known for snapshot-based cloud scanning; the expert said it historically lacked equivalent runtime visibility and API-layer coverage.</p>
+<p>Palo Alto Networks</p>
+<p>Broad portfolio, but customers faced complex pricing and slow integration across products.</p>
+<p>CrowdStrike and Sysdig</p>
+<p>Customers reportedly raised concerns about noisy or less precise signals.</p>
+<p>Lacework and Aqua Security</p>
+<p>Mentioned among vendors whose customers evaluated or switched to Upwind.</p>
+<p>Snyk and JFrog</p>
+<p>Focus on software and open-source security as code production scales, including through AI.</p>
+<p>AI-security specialists</p>
+<p>Specialized attack-testing and AI security tools were described as ahead of the large platforms in some emerging capabilities.</p>
+<p>Quantitative Insights</p>
+<p>Metric</p>
+<p>Detail</p>
+<p>Customer wins</p>
+<p>The expert personally closed roughly 70 or more accounts.</p>
+<p>Early customer mix</p>
+<p>About 90% of early wins were not from Wiz; Wiz-related wins were more often smaller accounts and price-driven.</p>
+<p>Open-source usage</p>
+<p>The expert estimated that roughly 80% of development uses third-party open-source packages.</p>
+<p>AI attack-testing progress</p>
+<p>The expert assessed Upwind and Wiz as approximately 30% developed in this area, with substantial capability still to build.</p>
+<p>AI-security investment</p>
+<p>Specialized firms in the space had raised more than $300 million in aggregate, according to the expert.</p>
+<p>PK: Good morning, this is Pratiksha Kaval from Guidepoint Insights and welcome to our call on Upwind. Our advisor today is Mr. Eyal Braun, former head of sales, EMEA and APAC at Upwind. Hi, Eyal. Thank you for joining us today. Could you start off by speaking a bit about your professional background and elaborate a bit on your role while with Upwind? What were you responsible for across EMEA and APAC? Thank you.</p>
+<p>EB: Okay, cool. So I've spent, in general, over 2 decades in the enterprise technology market. Most of it was on the</p>
+<p>12/01/2026 at 04:53 AM UTC</p>
+<p>go-to-market side of security, cloud solutions, and business applications. I built and ran go-to-market for Microsoft, focused mostly on cloud security services, and then I moved into cloud security itself in a company called Spot.io, which was acquired by NetApp. Same founders as in Upwind Security. Once they left the company and founded Upwind, they asked me to join them and I joined Upwind as a founding head of sales, EMEA and APAC, very close to the start of the company commercial life. So basically where I'm standing off, this means that I didn't read about the runtime first thesis in a deck; I actually helped selling it before most of the market had any name for it. I was in the same room while the product, the pricing, and the positioning against Wiz, Orca, and other players were still being figured out. And I watched the company go from a handful of logos into the growth numbers that we'll talk later today. Over my time in Upwind, I personally closed around 70 or a bit more logos hands-on, alongside with my teams. I had them build the playbook; I had them hire the first hires in EMEA and APAC. Today I'm no longer with Upwind. I'm running a company, a consulting company called BrainCell. It is a go-to-market consultancy for early stage Israeli B2B security and infrastructure companies mostly. I still advise and I work quite closely in this exact space. I meet often with the CISO and security teams. So what I'm going to hear today is my perspective as an operator view and what I'm hearing live across the quote-unquote recession that I'm running. It's not an analyst review, it's a hands-on kind of review.</p>
+<p>PK: Great. Thank you very much for the introduction. To start off with the basics, how would you explain what Upwind does and the main problem it solves for customers?</p>
+<p>EB: Okay, so if we want to drill down into the exact area where CNAPP grew up, we need to start from the beginning. So tell me if I'm getting too much into the detail, then you want more high level or just make me take you to the right place. So the first generation of cloud security tools were built to solve a problem which came from configuration. Basically, there was some prediction somewhere in the mid-2010s, 2015, something like that, that Gartner mentioned that about 95% of all the data cloud breaches are going to occur due to security failure and because of the customer fault. It's not the cloud provider or attackers or hackers. The cloud itself was considered secure, but essentially the people who were using it were the problem. So in the past, everyone was having permissions and suddenly when cloud started to become the standard, every developer got sort of a God mode kind of permission. One click of a button, he spins up a bucket, another click, he opens up a few more VMs. The challenge was that someone needed to try to understand what developers are doing to put in the right guardrails and security measures, the policies, so they will not be able to break their own system. So the first company that did that was mostly Israeli startups. The first one is called Dome9; it was later acquired by Checkpoint, then later came Orca Security. They were founded around 2000. I met them in 2019 or so for consulting, and they did something genuinely clever. They basically invented the concept called side scanning. It was a way to read your cloud workload data directly from the storage snapshots. You don't need to install any agent, you don't need to touch your running workloads at all. And with basically zero friction, you got instant visibility. Both of these companies and several other companies were considered the first generation. They had the same fundamental philosophy in a sense, which is the threat is your own people making mistakes. So basically they put a watch camera over the configuration. It was not actively running. It was taking snapshots and it was agentless. And then a few changes happened simultaneously around 2020 or so. The first one is that containers and Kubernetes went mainstream. So every engineering team basically is using microservices technology. The cloud environment is no longer a set of virtual machines that you can think about it as take a photograph of it. Microservices make the environment constantly change, the ecosystem become ephemeral, containers spin up and die after a few seconds in some cases, and basically any kind of technology that was based upon snapshots wasn't really capable on keeping up. So you can take a snapshot, everything looks good, and after a few seconds, the entire configuration can change entirely, so the snapshot is not sufficient anymore. Another thing that happened is that I think hackers become more adapted to the security tools of that time. So they stopped trying to break through the perimeter, like going to open buckets or use some open ports. Instead, they went straight to the cloud. So we started to see around 2021 supply chain attacks, credential theft, lateral movement across cloud workloads, attacks that happen in real time between those snapshots, between those scans. And I think around... So those are the things that happened. Then</p>
+<p>12/01/2026 at 04:53 AM UTC</p>
+<p>another thing happened, which is a big thing in security, it was the log4shell occurred in 2021. I think all the developers worldwide were working around the clock to find all the occurrences of these zero days. So this was the first rise or the most known rise of software supply chain attacks. And I think on that time, and I'm getting to that to Upwind in a second, I think that the security community really realized that posture management, CSPM, the photo snapshot that was used to analyze your threat landscape wasn't really enough to give you the approval that your cloud is secured. So everyone was looking for a real-time security camera in a sense that doesn't just show you the picture of the thief in action, but also can tell you where he came from, what was he touching, which rooms in that metaphor he visited. You need to see what's actually running, what's actually happening, not just the configurations. Okay, so this is the big change that occurred and this is where Upwind and Wiz came into action. Wiz came a little bit earlier, I think around 3 years earlier. And basically what Wiz brought to this market was not only the snapshot, but they did something genuinely interesting. They invented the security graph. So basically what they said, okay, you have an open bucket, or you have a port on this VM open to the world. But what they did, they built a mechanism that allowed customers to see a bigger picture. Not only a single configuration mistake, which can be very, very noisy, they added a few more signals in order to connect the dots. So they are saying now, hey, you have an open port on this VM. It is also getting direct connectivity from the internet, but also it has some vulnerable package. So the 1 plus 1 plus 1, in this case, equal 4, okay? And this is what really changed this approach. Wiz really changed the market and led to the growth of the Upwind story. So jumping back into Upwind, basically what Upwind were doing, Upwind came with an approach saying that we haven't started from the left side looking at configuration in your code and trying to tell you what's happening, but rather we are looking on runtime. We are taking all the signals from runtime and are able to tell the customer now, hey, you have some malicious action happening here or there, okay? But also to take additional information from the runtime environment and connect it to anything that you are seeing on the left side. So basically the big news in that sense was that everyone started from the left and moved over time to the right side and Upwind built everything around the runtime telemetry that they were looking for. So this is the main approach. Now, what does it mean in action? So basically Upwind were the first to use eBPF on large scales to monitor runtime. Today it became quite a common technology. It allows you to monitor runtime with very little stress on CPU and RAM requirements. It is not harmful technology so it cannot touch the kernel and basically it enables you to get very low- level details from the runtime environment like every system call that happens, every connection request, every API calls. They got visibility into all these kind of details that weren't available before and now they can do a few things with these signals that they're collecting. One, they can identify any malicious act that occurs on this sensor. So if a hacker connects to your environment and try to dump files and it is outside of the baseline, it's not something that you are supposed to see within this workload. They would tell you, hey, Mr. DevSecOps, something is happening here. You might be willing to take a look. So this is one. This is something that is quite common in the area of runtime protection. CrowdStrike have been doing this for lots of time and Palo Alto were doing this, each one on its own. When we started Upwind, these kinds of capabilities weren't available yet by Wiz, for instance, and Orca. They came to it only later down the road, and this is basically what gave Upwind the competitive advantage at that time. But in that sense, Upwind are doing something more clever that gives them additional points. Not only are they looking for malicious acts on runtime, okay? They are also collecting telemetry from runtime that can help you improve the signals, the security signals that you are getting. For instance, in vulnerability management—one of the areas that Wiz is quite strong—so Wiz can tell you, and Upwind can tell you as well, "Hey, you are using these kinds of packages, and these packages have known vulnerabilities, and this is the way to solve them." Okay. This approach is something that everyone, every customer is doing daily. This is a big part of their jobs to make sure that the code that they are using, the third-party open-source code that they are using, is safe. But Upwind took it one step further. So I think in 2024, they bought a company called... what's its name? Upwind security and Upwind gave them the ability to look into the packages that are actually running in runtime. So when you think about it this way: if you're running a package and you scan it and you see that it is running, then if it's having known vulnerabilities attached to it, you will get some kind of alert, okay? And there are hundreds and thousands of these kinds of alerts because development in 80% are using third-party open-source packages. But what Upwind were able to bring is the ability to look in runtime and see if the package that has the vulnerabilities is actually being invoked in runtime, meaning it is loaded into memory and being</p>
+<p>12/01/2026 at 04:53 AM UTC</p>
+<p>accessible. And basically what it means is that now you have a better signal. You are able to reduce the amount of noise by saying, "Hey, this package has a critical vulnerability on it, but we see in runtime that no one really calls it," so it is not your highest priority. So we were able to clean up the vulnerability pipeline in a way that's allowing teams to focus only on those vulnerabilities that really require your attention. So this is one example. Another example is that because you are able to see networking packets moving between resources, you are now able to say very accurately that this vulnerability sits on, let's say, a VM, okay? That runs the code and the VM is getting direct access from malicious IPs or getting active access from the external environment, and this means that you have another way to focus specifically and narrow down the hunt for vulnerabilities in your environment into those areas that really... Impact, they may have higher impact on your environment. So these are the two things. Another thing that I will mention is that we came very early with adding the API security into CNAPP. It wasn't part of the CNAPP. CNAPP is something that it's an umbrella. So every now and then a company comes, one of the providers, the CNAPP providers, and they add something to their umbrella. We did it several times. They added the Wiz code and it happens all the time because companies try to differentiate themselves. So Upwind came up with API security. It took, I think, approximately 1 year before they brought up the API security. It did brought a lot of value to customers. It came up very often in customer evaluations because basically it was the first time that we allowed customers to also understand layer 7 of their security. Okay, we could identify malicious applicative requests from where it's coming from, what was the payload, and to raise up an alert in real time, and in some cases also to block it. So I think these are the main areas where Upwind brought something quite genuine to the market, and this was the play. And I think this is the play until today. I must say that we were able to close the gaps with each and every one of the capabilities. And some areas they took it deeper than Upwind, some areas are still, they are challengers compared to the Upwind capabilities.</p>
+<p>PK: Great. Eyal, I think that covered a lot of ground. Thank you for that description. So just a couple of follow-ups to what all you just spoke about. Starting with, you mentioned closing more than 70 new customer deals during your time there. Across those deals that you worked on, what were the most consistent reasons customers chose Upwind over Wiz and its other competitors?</p>
+<p>EB: Specifically over Wiz or against other competitors?</p>
+<p>PK: So was Wiz the key player that Upwind mostly competed on or went head-to-head with in those deals? And who were the other contenders? And thereafter, what were the most common or consistent reasons that you saw across those 70 deals that made customers choose Upwind versus the others?</p>
+<p>EB: So I think that we can split this question into the first year at Upwind and the second year at Upwind when the platform became much more mature. When we started to go to market in Upwind, the full play wasn't really there. So in those customers that, for instance, needed CSPM, which is the Wiz territory at the time, it was really hard for us to compete. Also, we lacked some very important enterprise features that prevented us from winning deals. So during the first year, I would say that I think, in high level, about 90% of the customers that we won weren't coming from Wiz. Okay, if they were coming from Wiz, it was more in the SMB, SME. It was more around, in many cases it was around price. We were cheaper and more hungry than Wiz. But the 90% of the deals at that time came from all the other competitors like Sysdig and CrowdStrike and Palo Alto, several Orca customers, Lacework disappointed customers, some Aqua Security, because... These competitors were not being able to give the full picture in the same accuracy that Upwind was able to give. So when you are talking about SMB and SMEs, teams needed this desperately to get the visibility in a very clear way on what they need to take care of first. And this is the key story around security in general. Whichever tool provides you the most accurate signal, this is what you need to do and the rest of it is noise. Upwind was basically being able to do it much better than any other of the competitors that we brought. Each one from... these are different systems, but each system had some kind of deficiency. So, for instance, Orca Security, they</p>
+<p>12/01/2026 at 04:53 AM UTC</p>
+<p>were staying with the snapshot kind of messaging. While the ecosystem changed, we started to see hackers attacking environments on a daily basis around layer seven, something that Orca was never been built to solve at that time. Okay, Orca were not being able to give, for instance, the runtime capabilities. So once customers understood that and were aiming to get this kind of functionality, Upwind was on the table again, and again it was able to give a much more precise kind of signal on what really needs to be solved. So the story around Lacework and Sysdig and CrowdStrike and in some cases Palo Alto as well was around being able to shorten the way between detection and understanding what are the tasks, the ongoing tasks that you need to deliver. Any questions so far?</p>
+<p>PK: No, I think that is quite clear.</p>
+<p>EB: Perfect. I think worth mentioning also Palo Alto in that sense, because Palo Alto play is... They buy everything, okay? They buy each piece of technology and basically they didn't fail on technology and coverage. They fell down because of 2 other aspects. First, the integration wasn't fast enough. Everything took ages before different modules, different technologies could speak with one another. And the second thing is the price. The price is cumbersome. It's really complex to understand. So the play against Palo Alto customers was, hey, we can give you all the coverage. We can give you a predictable pricing. And now let's show you that the technology works. So each competitor had a different kind of deficiency. Palo Alto, the price, CrowdStrike is mostly in, you know, it's not a very, missing the word, sorry. The signals were not accurate enough, very noisy environment. Same for Sysdig. Many customers complained on the noise and Orca were just not giving the full picture that you need to get in a modern 2024-2025 ecosystem.</p>
+<p>PK: Modern. So when customers typically bought into Upwind, they were usually replacing an Orca or a Sysdig with Upwind. Is that correct? And do they use Upwind? How does the overall cloud security infrastructure look like? What are the other cloud security platforms that Upwind works with alongside?</p>
+<p>EB: Can you repeat the question? I didn't understand.</p>
+<p>PK: Yeah, so just wanted to understand. So usually when customers were buying into Upwind, they were usually replacing Orca or Palo Alto or Sysdig or CrowdStrike with Upwind.</p>
+<p>EB: That's correct.</p>
+<p>PK: Okay. And how did the overall cloud security infrastructure look like at the customer's end? Did they use Upwind alongside other cloud security platforms?</p>
+<p>EB: Yeah, so one interesting thing about CNAPP is that there is always an overlap. So you bring an umbrella but eventually you are using some kind of other tool, for instance, just for vulnerability management. So you have a dedicated tool for vulnerability management which you are running with for a long time and you are not replacing it because it's embedded into your workflows. So there was always something. You are not replacing 100% of the portfolio, almost 100% of the times. But basically, customers came to us when they needed a cloud security solution. Not all of them, for instance, were interested about API security. It was an added value for them. They weren't expecting it. And when we came to them and say, hey, we also have this module. Let me show you how interesting it can be for you, how it can improve your overall security. In some cases, we came in and then, as I said, we were meeting Tenable for vulnerability, but they had another CNAPP like Orca. So we will replace, and in some cases I have something specific customer in mind. In a specific customer we went in, they had Orca, they had Wiz in other departments. No, they didn't have Orca, they just had Wiz, but Wiz wasn't covering runtime. For runtime, detection and response, they used another third party, which is a dedicated solution for runtime detection and response, and we came to the evaluation under this hat. Now we came in, we showed them, hey, this is our way that we are doing runtime. They run their own tests, they qualified it, etc., etc. And then we showed them, hey, for the same price, you are also getting what Wiz is giving you. So we can replace Tenable. They had Tenable. We can potentially replace Wiz,</p>
+<p>12/01/2026 at 04:53 AM UTC</p>
+<p>we didn't replace Wiz at the time, but we reduced the number of workloads that are covered with Wiz and we brought them the vulnerability management and they got all the rest of the solution together. But I don't think that there is almost any customer, especially not SME or larger company that is putting all the balls in one basket in terms of cloud security. They always have several solutions. They overlap in some cases because not every CNAPP can provide you the same depth as a dedicated solution that does only a specific thing. They're trying to bring everything under one umbrella, so this is, in some cases, you have to... you're not getting the same depth. You're getting much bigger widths, but not the needed depth. So every customer has several solutions in place. In some cases, they overlap with the CNAPP. And I also believe that as we move forward into 2027, 2028. Everything is going into a consolidation. So at some point of time, the tools provided by Upwind, by Wiz would be good enough and integrated enough in order to give the customer, the end customer, the ability to remove the third parties that he owns and everything would start moving into one umbrella. And I'm seeing this specifically in the other areas like AI security which is just at the beginning of the setup, but they are also starting to move into AI red agent and blue agent and purple agent and et cetera, et cetera. Does it answer your question?</p>
+<p>PK: Yes, it does. So on that note, just wanted to delve a bit further into the AI, the new security risks that are coming up as customers adopt AI applications and agents. So what are the biggest new security risks that customers are most concerned about and how well positioned is Upwind to address those new needs brought out by AI, especially when compared with Wiz and other competitors?</p>
+<p>EB: Yeah. So when we are talking about risks coming from AI, I think that we can discuss several different threats. The first one is AI writes code today. So you ship much more code. It's impossible to monitor everything in real time. So basically, it is the same problem as before, just in larger scale. So you still see customers, companies like JFrog and Snyk, mostly Snyk. They still doing the same, they are just becoming more adapted into the scale of the code shipping. The second part is red teams and AI SOC. So basically using the same thing that were done before by humans, done by AIs, and they need to confront a much larger scale. Today for a hacker to scan your entire environment, you don't need to be a country, you don't need to have the funding of a country. You can download a bot, you can use cloud, you pack it up with a few hundred dollars, and that's basically it. So I think, so the process of the way that Upwind started to confront this market was, the first part was what they called the AI SPM, Security Posture Management for AI tools. Essentially, the same methodology applied as looking at configurations they did in the past. Now they are also looking on AI tools. They are looking on the configuration, the policies, and they are telling you who's talking to them. So it covers the CSPM for AI. Wiz does that, I think, with the depth that they offer on CSPM, which Upwind haven't been able to meet yet, Upwind is already there as well. And the new language that Upwind is taking, and Wiz as well, is the red agent, the green agent, and the blue agent and the purple agent. The red agent is actually attacking your environment from the outside. And what it aims to do is to give the team that is defending the ability to understand all the attack vectors, where would the potential attacker would come from, what footprint it is going to make on the environment so I can practice my incident response teams. So it also allows them to be more focused about what actually needs to be fixed faster. This is a perspective that wasn't available before in CNAPP.</p>
+<p>OK, it is a much needed technology. There is a lot of competition coming from this space. I think there are about 5 Israeli companies that I can mention. They are doing specifically that. They were founded together, I think, more than $300 million altogether. And they are specialized tools to attack your environment and helping you to refine the signal that the CNAPP are bringing in.</p>
+<p>Upwind and Wiz have started to speak this language. From conversations that I made with customers, they're not yet quite there. It requires different kind of capabilities. I think they are about 30% there. The rest of the 70% they will need to grow up into.</p>
+<p>So today, for instance, I heard lately that we provide infrastructure red team, but they are not doing the application</p>
+<p>12/01/2026 at 04:53 AM UTC</p>
+<p>side of things and this is one area where both of them are getting into.</p>
+<p>The second part is the, I think it's the blue agent, which is basically giving your CNAPP the capability to analyze every action by agents.</p>
+<p>Okay, so instead of a SOC team sitting in front of a dashboard and trying to follow up on everything that happens, you are going to have the capability to send all the information into specialized bots that will analyze everything, everything that seems malicious, they would start to do investigation and response and do it all in the scale of AI. As far as I know, both Wiz and Upwind are not there yet. They are just starting to build these capabilities. Of course, they speak about it, but it's not... I haven't heard of any team, take it with a grain of salt. I'm not meeting everyone, but the teams that I've been speaking with are using external tools for AI SOC and AI Red Team, because they're bringing much better capabilities at this point of time. I do expect that over time they have the advantage because with Upwind, these players are sitting, they have the distribution, they sit inside the customer, so they hold all the information. So basically, if they would be able to bring the Red agent, for instance, they would be able to feed it with much more context coming in from the platform, so their work would be much more accurate. The third field in AI is about monitoring AI agents in real time. I think neither of them is talking this language yet. There are plenty of competitors in this field which are currently holding the market. I do believe that in 1 or 2 years time frame, both of them would start getting adapted to this kind of capabilities, maybe. Because it's not specifically for cloud technology. They also monitor AI agents on PCs and so on, which is not specifically the mission statement of Upwind always.</p>
+<p>PK: So in September, Upwind acquired a company called Aegis, which built a platform that identifies AI agent attack characteristics. Do you see this acquisition as adding substantially to Upwind's capabilities in terms of AI security?</p>
+<p>EB: So as far as I understood, it was basically not an acquisition of technology, but rather what I call an acquihire. So basically taking the team, taking the talents and embedding them into the R&amp;D teams at Upwind. I think that, yeah, it shows a good signal that Upwind is taking AI seriously and they are willing to invest in it. They brought like several people, super strong ones, so I guess it shows about the direction that they are taking. I'm not sure whether it is going to be in the area of better identifying AI based attacks or maybe just using these teams to help them build the AI agent that they are planned to bring in, but essentially it does show about the intention to invest in AI in a much stronger way.</p>
+<p>PK: You mentioned the risk of customers moving to competitors as a key headwind or risk for Upwind in the screener. Could you elaborate on that? Any new competition? You spoke about a lot of companies springing up that cater to AI security risk. Any names worth tracking in this space? And who do you see as the largest, biggest competitive threat to Upwind over the next few years?</p>
+<p>EB: So 1 thing is that you don't see new startup companies, okay? I think that Upwind, maybe another company called Sweet, an Israeli company, got into the startup playground around 2023. I haven't heard about significant startup players that are entering the market. OK, so this is good news. The second thing which is important to understand is that I don't think it's a fight between who's number 1. I think that the Google acquisition of Wiz proved that Wiz is number 1. I can tell you from the outside today that Wiz have a very, very good technology. They not only offer the breadth, okay, they offer different modules, they offer run time, they offer code review, additional aspects, and they tend to do it in a quite strong and very accurate way. Okay, they are a very, very good company. If I'm looking on the competition of Upwind, not Wiz, putting Wiz aside, if I'm looking on CrowdStrike, on Palo Alto, on Orca, Sysdig, Lacework, Aqua Security, out of these competitors, neither 1 of them is, I don't think they are actually growing as significantly as Upwind. Upwind is the only player that transition from these companies. This is the only alternative that these companies have without, if I'm putting Wiz aside. And also about Wiz, I think that Upwind today is the only company that can really beat Wiz in a bake-off. Okay? Not always because of technology, sometimes it's about relationships, sometimes it's about cost, some cases it's about disappointment from Wiz for many reasons. But I don't</p>
+<p>12/01/2026 at 04:53 AM UTC</p>
+<p>think that there is a large customer base that move from Wiz to Lacework or from Wiz to Orca or to Palo Alto, which is a different kind of play, as I mentioned earlier. And Upwind is the only player that can actually bring in customers from Wiz into Upwind without them thinking that they compromised on the capabilities or something like that. So I think that the potential is very much there. And last thing I would say about that is that now with the Wiz acquisition by Google. No one really knows what's going to happen. If Wiz is going to keep up the growth, if Wiz is going to be swallowed by Google like all the other companies that were acquired by Google and were disappeared after a while. It's a question on how Google is going to handle this acquisition. Are they going to give them the full authority about security, which is, by the way, how it seems like right now or maybe they are going to break up the technology into different pieces, put it as part of GCP or something like that. So overall, Upwind from all the CNAPP players that are currently in the market has the biggest potential to expand over the competitors, mostly the second tier that I mentioned, but also against Wiz.</p>
+<p>PK: I think we are at the top of our scheduled time. Thank you so much for sharing your insights on Upwind and the space with us. Any last thoughts or anything that we haven't discussed that you believe is key to highlight?</p>
+<p>EB: No, I think that the last question that you ask is the most important one. Understanding the competition, there is no heavy competition today. No new players that bring something new to the market and I don't foresee any new players coming into this market because it requires tons of development, different fields, it's not a very easy entry and the fact that they are able to take accounts and they are the only one today that I know of that can actually do it at scale, not with one here and one there.</p>
+<p>PK: Great. Yeah, thank you so much for sharing your thoughts and insights on Upwind. Thank you so much for your time.</p>
+<p>EB: Perfect. I hope it was helpful. And if you need anything else, you feel free to engage.</p>
+<p>PK: Sure. Thank you. Thank you so much. Have a nice day.</p>
+<p>EB: Thank you. Bye bye.</p>
+<p>DISCLAIMER: The statements or opinions expressed today are those of the Advisor and not Guidepoint, who disclaims all liability for the content provided. The Advisor may not disclose material nonpublic or confidential information or any information that would cause the Advisor to breach any duty or obligations. Guidepoint is not a registered investment advisor and the information provided is not intended to constitute investment advice.</p>
+<p>12/01/2026 at 04:53 AM UTC</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
