@@ -1,0 +1,251 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.11.30 | AC | Security | RSA-2048 Break Scenario Post-Quantum Migration Scope and Security Budgets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.11.30 | AC | Security | RSA-2048 Break Scenario Post-Quantum Migration Scope and Security Budgets</h1>
+<p class="orig">原标题：RSA-2048若被破解：从日常支付到安全重建，升级预算流向哪里</p>
+<p class="tags">#security #quantum #software #cloud #enterprise-ai</p>
+<p class="meta">AceCamp · 2026-11-30 22:04 · article 70569849</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>截至2026年11月30日ctlogs.dev观测约19.552亿张可见未到期公开证书中，RSA仍占约49%（其中RSA-2048约8.862亿张占RSA总量的92.5%），且广泛嵌入SSH登录密钥、软件固件签名及数据库密钥保护，存量基数庞大。</li>
+<li>RSA-2048一旦面临通用实用破解，直接冲击在于身份冒充、伪造更新签名（破坏安全启动信任根）及历史流量/静态密钥解密风险，但不会直接算出用户银行卡PIN或登录密码，且支持前向保密的TLS 1.3临时会话密钥相对隔离。</li>
+<li>重建信任体系需要盘点全系统密码资产并迁移至NIST后量子标准（ML-KEM用于密钥建立，ML-DSA/SLH-DSA用于签名）及禁用旧RSA入口，核心难点在于“先用独立可信根验证新升级包”的工程闭环与防止备份恢复重启旧凭证。</li>
+<li>升级支出包含软件证书改造、实施测试、算力扩容与必要硬件替换四部分：终端手机与常规服务器主要通过OS与密码库升级完成（新算法仅在CPU密算容量不足时触发适度扩容），唯固化旧算法无法升级的HSM与硬件令牌需更换。</li>
+<li>预算分配优先流向具备跨系统工程总包能力的迁移服务商（IBM Quantum Safe、Thales）以及密码敏捷性与证书生命周期平台（Entrust、Keyfactor、DigiCert及国内格尔软件、三未信安），再传导至安全芯片（SEALSQ）与网络边缘服务（Cloudflare）。</li>
+<li>评估厂商受益成色需紧扣前期评估合同能否转化为付费部署与持续订阅，避免把所有存量终端计入换机需求或将免费资产扫描工具的注册量等同于实际收入。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>RSA不是银行卡密码，而是一套帮助计算机保护秘密、确认身份的公钥密码算法。它可以参与银行网站认证、企业远程登录、软件更新签名，以及部分文件和密钥的保护。普通人未必见过它的名字，却会在登录网站、使用App和安装更新时接触到采用RSA的系统。</p>
+<p>RSA-2048一旦遭到通用实用破解，首先需要重建的是身份、签名和密钥信任。企业面对的将是一轮跨软件、证书、设备和供应商的迁移，而不是增加一道网络防火墙。公开证书观测数据显示，RSA仍占相当大的存量，其中2048位配置是主要部分。这决定了改造不会局限于少数实验性应用。</p>
+<p>最值得关注的业务机会在迁移服务、密码与证书管理平台，以及确实需要升级的专用设备。IBM、Thales更接近整体规划和实施；Entrust、Keyfactor、DigiCert参与密码及证书基础设施；格尔软件、三未信安覆盖国内平台、系统和设备；SEALSQ与Cloudflare分别位于终端芯片和网络服务环节，它们分享的是不同预算。</p>
+<h2>正文</h2>
+<p>RSA不是银行卡密码，而是一套帮助计算机保护秘密、确认身份的公钥密码算法。它可以参与银行网站认证、企业远程登录、软件更新签名，以及部分文件和密钥的保护。普通人未必见过它的名字，却会在登录网站、使用App和安装更新时接触到采用RSA的系统。</p>
+<p>RSA-2048一旦遭到通用实用破解，首先需要重建的是身份、签名和密钥信任。企业面对的将是一轮跨软件、证书、设备和供应商的迁移，而不是增加一道网络防火墙。公开证书观测数据显示，RSA仍占相当大的存量，其中2048位配置是主要部分。这决定了改造不会局限于少数实验性应用。</p>
+<p>最值得关注的业务机会在迁移服务、密码与证书管理平台，以及确实需要升级的专用设备。IBM、Thales更接近整体规划和实施；Entrust、Keyfactor、DigiCert参与密码及证书基础设施；格尔软件、三未信安覆盖国内平台、系统和设备；SEALSQ与Cloudflare分别位于终端芯片和网络服务环节，它们分享的是不同预算。</p>
+<h2>01 RSA是什么：它不等于银行密码，却参与保护你的银行操作</h2>
+<h2>公开一把锁，自己保管钥匙：RSA解决第一次联系的信任问题</h2>
+<p>RSA是一种公钥密码算法，名称来自Rivest、Shamir、Adleman三位提出者的姓氏。它使用相互对应的公钥和私钥：公钥可以公开，私钥由持有者保管。实际应用中，RSA包含加密与数字签名两类方案。</p>
+<p>加密可以理解成，你把一把公开的锁交给别人，对方用它锁住信息，只有你保管的私钥才能解开。数字签名解决另一个问题：你用私钥签署信息，其他人用公钥检查签名，确认信息出自对应私钥持有者，而且没有被改动。公钥与真实身份的联系，则通常由可信证书等机制建立。</p>
+<p>银行网站的证书就类似一份可验证的身份证明。浏览器不仅要看到一个银行标志，还要核实网站提供的身份与域名是否匹配、是否得到可信体系认可。软件更新签名则类似原厂的电子签章，设备据此判断更新包是否来自受信任的发布方。</p>
+<p>因此，RSA不只是防止别人看懂信息，也参与决定计算机该相信谁、允许谁执行操作。 后一种作用，是评估其失守风险的关键。</p>
+<h2>2048位指钥匙的数学规模，不是你的密码长度</h2>
+<p>RSA涉及两个大素数的乘积。素数是只能被1和自身整除的正整数。把两个大素数相乘容易，只知道乘积、反过来找到两个素数则困难。RSA-2048中的2048，指公开模数的二进制长度；这样的数字最多有617位十进制数字。对正常生成的RSA密钥，成功分解模数就能帮助恢复私钥。</p>
+<p>这里有两个容易混淆的数字：密钥长度与安全强度。RSA-2048并不提供2048位安全强度。按照传统计算机下的已知攻击估计，它通常对应约112位安全强度；RSA-3072约对应128位，P-256椭圆曲线方案也约对应128位。原因是攻击者破解不同数学结构时，能够利用的捷径不同。</p>
+<p>增加位数能提高攻击成本，行业也在这样做。但合法用户同样需要承担更多运算、消息传输与兼容成本。如果出现新的数学攻击，旧的强度估计还要重新计算。真正决定安全性的，是最有效攻击需要多少资源，而不是算法名称或密钥数字看起来多大。</p>
+<h2>登录银行的四个问题，由不同技术共同解决</h2>
+<p>把一次银行操作拆开，首先是手机确认“对方是不是真银行”，其次是双方建立本次连接的秘密钥匙，再加密传输信息，最后银行验证“你是谁、是否同意这笔交易”。这些工作可以由多种技术共同完成。</p>
+<p>例如，网站用RSA签名参与身份证明，双方用椭圆曲线临时密钥协商建立共享秘密，再用AES对称加密保护实际内容。对称加密是双方使用秘密钥匙进行高效加密的方式，适合处理大量数据。这里三种技术同时工作，RSA没有包办全部环节。</p>
+<p><b>图1：RSA在日常银行操作中处在哪一层</b></p>
+<p>来源：依据RFC 8017、RFC 8446与NIST身份指南绘制。图中为功能分工示意，不代表某一家银行的实际配置；握手中的身份验证和密钥建立相互配合。</p>
+<p>你输入的网银登录密码，是用来证明你控制了相应账户凭证；RSA则可能在通信和身份基础设施中工作。规范的登录密码存储还涉及加盐的密码派生处理，用来提高数据库泄露后批量猜密码的成本。银行卡六位PIN又有专门的处理体系，不能把这些概念混成一把“RSA密码”。</p>
+<p>所以，RSA失守不会直接算出你的六位银行卡密码，但会破坏部分用于保护操作环境的信任基础。验证码、设备绑定和交易风控仍有作用，却不能代替失效的网站身份认证。</p>
+<h2>RSA有多普及：公开证书中仍占约一半，2048位是主要存量</h2>
+<p>根据公开证书观测站ctlogs.dev在2026年11月30日00:24 UTC展示的数据，其可见未到期证书中，RSA-2048约8.862亿张，RSA-4096约6480万张，RSA-3072约670万张；ECDSA P-256约8.35亿张，P-384约1.625亿张。按列示公钥类型数量合计，RSA约占49%，ECDSA约占51%；RSA-2048约占全部列示证书的45.3%，约占RSA证书的92.5%。</p>
+<p>ECDSA是椭圆曲线数字签名算法，属于RSA签名在相应用途上的另一种选择。这里统计的是证书内的公钥类型，不是证书颁发者的签名算法，也不是网站访问量。</p>
+<p><b>图2：公开证书存量中，RSA-2048仍占很大部分</b></p>
+<p>数据来源：ctlogs.dev，2026年11月30日00:24 UTC。比例按其列示的约19.552亿张公钥类型数量计算，数据为估计存量；不足万张的其他项不影响图示四舍五入结果。不同用途的密码算法可在同一系统共存，不存在可以直接相加的“整个加密世界份额”。</p>
+<p>这组数据的意义很明确：<b>RSA-2048仍然是一项有巨大存量的基础技术。替换它，需要覆盖已有客户、证书、程序和设备，而不是只给新系统设置一个默认选项。</b></p>
+<p>它的用途也不止网站。企业远程管理服务器可以使用RSA登录密钥，厂商可以使用RSA签署软件与固件，邮件和文件系统可以使用RSA保护数据密钥。</p>
+<h2>02 一旦被破解，风险沿身份、签名和历史秘密三条路径扩散</h2>
+<h2>第一条：可以冒充身份，银行与企业的认证边界受冲击</h2>
+<p>RSA公钥本来就要提供给外界。如果攻击者能够据此恢复私钥，就获得了对应签名能力。问题因此从“某台服务器的钥匙被偷”，变成“这一类公开可见的锁都能被复制钥匙”。</p>
+<p>对于网站，攻击者可以结合流量劫持、域名或网络控制等条件，尝试冒充合法服务。对于企业，受影响的SSH密钥、设备证书和VPN凭证可能成为冒用身份的工具。对于使用RSA签发的业务令牌，攻击者还可能伪造获得访问权限所需的签名。</p>
+<p>更大的扩散点是证书签发机构。若其用于签发证书的RSA-2048密钥失守，攻击者就能伪造它所背书的身份材料。<b>风险不只在某一张网站证书，而在大量系统共同依赖的信任链。</b></p>
+<p>这会直接影响日常体验：浏览器可能无法再依据原有凭证可靠地区分真伪网站，企业可能需要临时限制高权限远程访问，银行可能收紧部分高风险交易。停机、替换和兼容测试的成本，也会随之发生。</p>
+<h2>第二条：假更新能通过旧验证，安全升级本身也成为攻击面</h2>
+<p>软件和设备通常要验证更新包的签名。如果对应RSA签名私钥能够被恢复，攻击者就能制造通过该签名验证的恶意更新包。投递渠道和其他安全控制仍会影响能否落地，但签名已经不能可靠地区分原厂与伪造者。</p>
+<p>设备的安全启动也有相似问题。安全启动是设备开机时检查将要运行的软件是否可信。如果相关验证能力固化在芯片或启动代码里，算法失效后可能无法通过普通App升级解决。</p>
+<p><b>这一风险使“换个新算法”变成了工程问题：先要证明送到用户手里的升级是真的，再让设备学会验证新的签名。</b> 只用已经失效的旧RSA签名验证升级包，会陷入循环。厂商必须使用仍然可信的其他路径，例如已有独立信任根、受控管理渠道或现场维护。</p>
+<h2>第三条：部分历史通信与数据密钥面临解密风险</h2>
+<p>旧式RSA密钥传输，是把通信所需秘密用服务器RSA公钥保护后传过去。如果攻击者已经保存了这些流量，后来恢复私钥，就可以尝试解开历史会话。</p>
+<p>TLS 1.3已移除静态RSA密钥交换。采用正常临时密钥协商并提供前向保密的连接，不会仅因长期RSA身份私钥失守就自动交出过去的会话密钥。前向保密的意思，就是把长期身份钥匙与每次连接的临时秘密分开。</p>
+<p>文件和数据库还有另一种情况：内容使用AES加密，但AES密钥本身被RSA保护。RSA失守后，攻击者如果拿到相应材料，就可能恢复数据密钥，再读取内容。</p>
+<p><b>更换密钥保护方式，只能保护尚可控制的系统和后续使用，不能收回已经泄露的秘密。</b> 如果旧数据密钥已经暴露，就要轮换数据密钥，必要时重新加密；把同一把旧密钥用新算法重新包起来，并不能消除泄露。</p>
+<h2>03 怎样重建安全：升级整条信任链，关闭旧入口</h2>
+<h2>先找全RSA在哪里，再按风险更换相应功能</h2>
+<p>第一笔工作不是买设备，而是盘点。企业需要查明哪些网站、应用、设备、证书、远程登录密钥、软件签名和备份系统使用了RSA-2048，它们归谁管理，又依赖哪些供应商。否则，外部网站升级完成，内部接口仍接受旧签名，整个业务仍有入口暴露。</p>
+<p>替代方案必须按用途选。RSA签名可以迁移到未受本次攻击影响的签名方案，旧式RSA密钥传输可以更换为适当的密钥协商。若攻击范围进一步覆盖传统公钥体系，则要采用合适的后量子方案。NIST发布的ML-KEM用于建立共享秘密，ML-DSA和SLH-DSA用于数字签名。<b>真正的目标不是“装上新算法”，而是让新方案接管业务，并使失效的旧凭证停止获得信任。</b></p>
+<p><b>图3：RSA-2048失守后的升级改造地图</b></p>
+<p>来源：笔者依据密码功能、系统依赖关系及NCSC密码迁移指导绘制。分类对应改造任务，实际项目需并行推进。</p>
+<p>软件供应链、数据重新加密和灾备恢复，都要沿上述位置逐项落实。特别要防止一次备份恢复，把已退出的旧算法和凭证重新带回生产系统。</p>
+<h2>手机通常先升级软件，硬件支出集中在不能升级和容量不足的位置</h2>
+<p>对普通用户，最常见的动作是更新操作系统、浏览器和银行App。通用处理器能通过软件执行许多密码算法，不需要因为RSA升级就自动更换整部手机。只有系统停止支持、必要安全硬件不支持目标能力或性能不足时，才会形成换机需求。</p>
+<p>企业服务器同样先更新密码库、应用和配置。如果新方案增加CPU负载、降低每秒连接处理量，企业再通过增加实例、服务器或适当加速设备解决容量问题。增加位数主要影响相关密码操作与消息，不意味着后续业务数据的传输量按密钥长度同比增加。</p>
+<p>专用设备的判断更严格。HSM是专门保护密钥并执行密码操作的安全设备，KMS则是管理密钥生成、使用、轮换等流程的系统。设备装有再坚固的防拆外壳，也不能挽救已经被数学方法攻破的旧算法；关键是能否安全地支持新方案。</p>
+<p>已有产品体现了两种不同路径。Thales Luna Network HSM 7的7.9.0固件增加ML-KEM与ML-DSA支持，说明部分既有HSM可以升级；YubiKey的PIV应用在5.7及以后固件中增加更长RSA密钥等支持，但产品固件不能出厂后改写，旧设备是否支持目标方案要按型号检查。</p>
+<p>因此，升级成本有四部分：软件与证书改造、实施测试、算力扩容、必要的硬件替换。<b>把全部存量设备都计入换机市场，会高估硬件订单；只看软件补丁，又会低估跨系统迁移的工作量。</b></p>
+<h2>验收要检查旧方案能否继续骗过系统</h2>
+<p>新网站能打开、新签名能验证，只是验收的一半。另一半是旧RSA证书不能再冒充身份，旧登录密钥不能再获得权限，旧令牌不能继续进入业务系统，旧签名不能再批准更新。</p>
+<p>证书链也要完整处理。末端换成椭圆曲线公钥，如果其身份仍由可伪造的RSA签发链背书，信任缺口仍然存在。可信根迁移需要按系统和证书管理流程更新，不能只盯着末端网站。</p>
+<p><b>改造完成的标准，是新信任已经生效、旧信任已经退出、升级路径可靠，而且恢复与回退不会重新打开旧入口。</b> 这也是企业需要专业供应商的原因。</p>
+<p>#</p>
+<h2>04 谁能获得升级预算：把公司放回改造环节</h2>
+<h2>企业采购的是工程、平台和设备，不是一项抽象的“抗量子能力”</h2>
+<p>大型企业通常由内部安全与业务团队确定风险、预算和验收要求，外部供应商提供工具、产品和实施服务。总包服务商负责协调工程，专业厂商提供密码与证书平台，设备原厂支持固件和硬件升级；各方共同完成应用改造。</p>
+<p>现有业务多以“后量子密码迁移”“密码敏捷性”“证书生命周期管理”命名。密码敏捷性是让系统能够发现、更换和管理密码方案，而不必每次重建整个应用。虽然需求背景不同，这些工具和实施能力，正好对应RSA替换需要完成的工作。</p>
+<p><b>笔者的关注顺序是：先研究能够进入企业迁移预算的服务与平台，再研究真正需要更换的硬件和芯片。</b> 这比按公司名字中有没有“量子”筛选，更接近实际收入。</p>
+<p><b>表：九家公司分别处在图3的什么位置</b></p>
+<p>资料来源：IBM、Thales咨询、Entrust、Keyfactor、DigiCert、格尔软件、三未信安、SEALSQ产品手册、Cloudflare技术文档。位置与收入路径为笔者按产品和服务范围分析，同一公司可以跨多个环节。</p>
+<h3>整体迁移看IBM与Thales，专业基础设施看Entrust、Keyfactor和DigiCert</h3>
+<p>IBM的Quantum Safe Transformation Services已经明确列出风险识别、迁移准备与执行三个阶段，覆盖资产评估、方案测试、实施和自动化。<b>因此，笔者更看重它承担跨团队、跨系统工程的能力，而不仅是出售某项算法软件。</b></p>
+<p>Thales既有咨询，也有安全硬件。英国政府采购平台列出的Thales评估服务包括密码资产发现、依赖分析、算法选型和迁移路线。它能在前期服务与后期设备环节参与，但客户可能通过固件升级保留旧设备，不能把所有项目都视为新HSM销售。</p>
+<p>Entrust和Keyfactor更贴近专业密码基础设施。Entrust公开的PQC评估合同主要交付现状分析、建议和路线报告，进一步实施另行约定；Keyfactor将资产发现、证书管理和应用开发接口结合，并通过伙伴承接评估、迁移与运维。前期评估能否转为后续部署，是理解增长的重要一步。</p>
+<p>DigiCert的业务位置集中在证书及数字信任。企业要替换和持续轮换大量证书，会需要自动化管理。公司2026年7月公布Quantum Central免费预览，提供资产盘点和迁移规划入口；研究时应看它如何转化为平台付费和持续管理，而不是把注册或扫描数量直接等同收入。</p>
+<p>这些厂商也会合作。IBM与Entrust的官方公告明确将IBM迁移咨询和编排，与Entrust密码安全平台结合。<b>这说明实际订单可以由服务商牵头、平台厂商配合，预算不是只流向一家总包公司。</b></p>
+<h3>国内重点追踪格尔软件和三未信安，芯片与网络服务分别验证转化</h3>
+<p>格尔软件公开了PQC-KCSP密码服务平台，并介绍匿名金融客户的部署，涉及密钥管理、密码服务与认证等节点。它值得从国内平台和项目交付角度跟踪。下一步应观察正式客户、合同和验收，把产品能力与实际收入连接起来。</p>
+<p>三未信安的产品覆盖软件开发工具、芯片、板卡、整机与系统，适合沿着客户原有密码设备和应用改造需求追踪。香港Smart LAB登记了其整体方案，可供部门开展试验；登记与试验是进入客户验证的渠道，不是采购规模的证明。</p>
+<p>SEALSQ位于更靠近设备制造的一端。它提供安全芯片，客户需要先把芯片设计进产品，再采购并量产。因此，它的关键证据是客户设计导入、认证与出货。Cloudflare则通过既有网络交付安全能力，首先体现为服务竞争力，进一步通过客户增长、留存和付费体现收入。二者都与升级有关，却不能直接拿企业咨询项目的增长逻辑套用。</p>
+<p><b>最终判断是：RSA-2048失守会把密码迁移从长期准备推向紧迫的业务改造，最直接的需求落在服务、密码平台与证书体系。硬件和芯片也有机会，但必须逐项确认哪些设备不能升级、哪些客户真的需要更换。</b></p>
+<p>评价公司，应该沿同一条链核实：它解决哪个改造问题，谁会采购，合同怎样收费，何时交付验收，收入能否持续。不能只看它有没有发布抗量子产品，也不能因为它拥有相关产品，就认定这轮升级会显著改变集团利润。</p>
+<h2>资料与来源</h2>
+<ol><li>RSA规范RFC 8017：密钥表示、加密与数字签名。2. TLS 1.3规范RFC 8446、SSH规范RFC 4253、安全强度对比RFC 9142。3. NIST数字身份指南、后量子密码项目、NCSC迁移指导。4. ctlogs.dev证书观测：2026年11月30日00:24 UTC页面存量；按公钥类型估计数量计算，不代表全部密码应用或实际流量。5. 公司官方产品、服务及合作资料见表格和对应段落。产品支持采用厂商披露，相关能力、采购路径与收益判断分开表述。</li></ol>
+<p>本文为RSA-2048通用实用破解情景下的技术与业务分析；公司顺序表示业务关注方向，未作股价、估值或收益率比较。</p>
+<h3>风险提示：上述内容均为笔者个人观点，投资者需风险自担。</h3>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
