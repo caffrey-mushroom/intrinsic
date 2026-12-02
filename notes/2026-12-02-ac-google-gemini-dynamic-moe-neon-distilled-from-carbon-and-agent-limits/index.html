@@ -1,0 +1,251 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.02 | AC | LLM | Google Gemini Dynamic MoE Neon Distilled from Carbon and Agent Limits</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.02 | AC | LLM | Google Gemini Dynamic MoE Neon Distilled from Carbon and Agent Limits</h1>
+<p class="orig">原标题：Gemini调研：北美模型策略大模型_中模型_小模型不同分工，Neon 采用动态 MoE 架构模型性能实现反超，实现更低成本与更高性能的平衡</p>
+<p class="tags">#llm #googl #agents #meta #ai-demand</p>
+<p class="meta">AceCamp · 2026-12-02 16:22 · article 70569928</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>北美前沿模型阵营全面确立“大教师模型（Fable / Carbon / Astra）蒸馏中小工作模型”路线：Google 通过 Carbon 蒸馏出 2.2T 参数动态 MoE 模型 Neon 与 200B 全注意力免费模型 Hydrogen，主力创收与流量由中等模型承接，Carbon 内部使用率过低已下线。</li>
+<li>Neon 在动态 MoE 架构下根据 Token 复杂度动态调节激活率（平均仅中个位数，比 Carbon 小一半以上、3 次 Neon High 仅耗 1 次 Carbon 积分），叠加 70% 教师软目标 + 30% 真实语料硬目标联合蒸馏，性能和 A/B 体感反而比 Carbon 高出约一代。</li>
+<li>技术路线分歧凸显：Google 与 Anthropic 并不看好 OpenAI 与 GLM 押注的 Loop Transformer，认为其只能省参数却无法节省推理大头 KV Cache 且可解释性差；同时 Google 在 2026 年 6–7 月通过员工轨迹与专业数据商（Handshake 等）补齐了数据飞轮短板。</li>
+<li>智能体（Agent）能力现状喜忧参半：当前 Fable 5.2 Max 与 Gemini 最多仅能支撑 10–20 个 Agent 协同，再多便因上下文管理缺陷引发系统性幻觉噪音，且工程师点赞案例中约 70% 过程仍含严重错误；对比之下 Gemini Task 在外呼与网页抓取上因合规限制不如 Meta Muse 流畅。</li>
+<li>算力供需节奏上，尽管算力效率年提数倍，但日常调用模型已从非 T 级膨大至数 T 级，行业目前主要缺口已从训练转向周中白天的推理算力（普遍执行周一至周四白天推理、夜间训练）。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<ol><li>以 Carbon为教师模型，通过蒸馏产出高性能中型模型 Neon 及小型模型 Hydrogen</li><li>Neon 模型性能实现反超：采用动态 MoE 架构，实现更低成本与更高性能的平衡。</li><li>技术路线分歧：OpenAI 押注 Loop Transformer 以动态分配算力，但 Google 与 Anthropic 认为其无法节省 KV Cache 且可解释性差，更倾向于动态 MoE 路线。</li><li>Agent 演进瓶颈：当前模型支持 10-20 个 Agent 协同，瓶颈在于上下文管理缺陷导致的系统性噪音</li></ol>
+<h2>正文</h2>
+<h2>专家观点</h2>
+<p>Q&amp;A</p>
+<p>自上次交流Argon和Carbon模型以来，能否介绍一下公司当前最新的模型策略，例如关于flash系列等模型的最新进展？</p>
+<p>当前的模型策略基本与Anthropic的模式类似，即首先不计成本地构建一个规模极大、性能顶尖的基础模型，在此阶段，成本效益和实际使用量是次要考虑因素。完成这个顶尖模型（可类比为Fable系列）的构建后，再通过蒸馏技术来生成更小、更高效的模型。尽管像Fable这类大型模型本身的直接使用量和按token计费的收入贡献比例都非常低，但其核心价值在于作为“教师模型”进行蒸馏。</p>
+<p>这一策略已在新的模型迭代中得到应用。例如，新发布的flash模型Hydrogen，是首款通过蒸馏技术产生的flash系列模型，这与之前如flash 3.8等需要独立设计和构建的模式不同。实践表明，发布蒸馏模型的迭代速度更快。同样，Neon模型也是从Carbon的pipeline中蒸馏而来。因此，先构建最强的大模型，再进行蒸馏，将是未来相当长一段时间内的主要方向。</p>
+<p>Neon模型具体的参数规模或激活水平是怎样的？其使用量是否确实比Carbon高出十几到二十倍？</p>
+<p>是的，无论从内部还是外部的使用量来看，Neon的使用量都远高于Carbon。由于使用率低，Carbon在内部已经被下线，绝大多数用户在有了Neon之后都转向使用Neon。Neon是一个参数规模接近2.2T的模型，它采用了名为“动态MoE”的新架构。这种新架构使得模型没有一个固定的激活率，而是根据输入token的复杂度动态调整，简单的token激活率较低，而复杂的token激活率则会很高。</p>
+<p>Neon模型采用的新架构是否会影响其作为教师模型进行蒸馏的过程？</p>
+<p>不会影响。蒸馏过程的核心在于，学生模型（student model）的最终输出能够与教师模型（teacher model）的输出对齐即可，与两者架构是否一致无关。</p>
+<p>Neon模型的使用体验是否优于Carbon？用户选择Neon主要是因为其性能更好，还是因为成本更低？</p>
+<p>Neon的性能实际上优于其教师模型Carbon。无论是在使用体感上，还是在内部的A/B测试（Ares testing）中，Neon的表现都比Carbon高出约一代的水平。同时，在内部的benchmark（Ares Index）上，Neon的得分也超过了Carbon。</p>
+<p>为什么通过蒸馏产生的Neon模型，其能力反而能超过其教师模型Carbon？</p>
+<p>这主要源于三个方面的原因。首先，两个模型的架构不同。Carbon是标准的Transformer模型，而Neon采用动态计算的MoE架构，在处理难题时能够分配更多的“专家”资源进行聚焦计算。其次，Neon在蒸馏时所使用的教师模型并非最初版本的Carbon，而是基于Carbon后续迭代、能力更强的版本。最后，蒸馏过程并非简单地让学生模型100%模仿教师模型。业界通用的做法是采用一种加权平均的损失函数，例如，70%的学习目标是拟合教师模型的输出（soft goal），而另外30%则继续学习预训练语料库中的真实标签（hard goal，即ground truth）。这种结合方式可以避免盲目模仿导致的效果不理想，从而使学生模型在继承教师能力的同时，也能从原始数据中学习，最终实现性能超越。</p>
+<p>如何理解蒸馏过程中模型既学习教师模型又学习预训练数据的机制？</p>
+<p>在蒸馏过程中，预训练的流程是持续进行的。对于任何给定的token，教师模型（teacher model）被“冻结”并提供其预测概率分布，这构成了学习目标的一部分。与此同时，预训练语料库（pre-train corpus）本身也为这个token提供了基准真相（ground truth），即下一个正确的token。学生模型（student model）的学习目标并非单一来源，而是将教师模型的预测输出与语料库的基准真相进行加权平均，并将这个加权后的结果作为自己需要拟合的最终“ground truth”。</p>
+<p>在模型蒸馏过程中，学生模型（student model）是如何学习并定义其预测准确性的？</p>
+<p>在蒸馏过程中，学生模型的学习目标是最小化一个加权平均的损失函数。这个损失函数主要由两部分构成：第一部分是与教师模型（teacher model）的预测分布对齐。具体而言，会使用一个预训练的批次，让教师模型进行预测，学生模型的预测分布需要与教师模型的预测分布尽可能接近，这通常通过KL散度（KL divergence）来衡量。第二部分是与语料库中的真实数据（ground truth）对齐。由于真实数据中的token是确定的，没有概率分布，因此无法使用KL散度，而是采用交叉熵（cross entropy）来计算损失。将这两部分损失加权求和，就构成了学生模型在训练过程中需要最小化的总体损失函数。</p>
+<p>在蒸馏流程中，作为教师模型的母模型是否固定为Carbon系列，还是会根据性能表现动态调整，例如当Neon模型表现更优时，会转而使用Neon作为母模型？</p>
+<p>目前，不同模型管线的划分较为清晰。现有大约11条pipeline在运行，这些理论上都可以视为教师模型。当某个教师模型的表现被认为不错时，会基于它临时启动一个蒸馏pipeline。例如，Neon模型实际上只经过一个月的蒸馏就推出了，蒸馏过程的训练速度相对较快。其原因是，学生模型在学习过程中，可以直接利用教师模型提供的关于token的复杂概率分布，而不需要像从零开始训练那样，通过大量学习才能掌握特定上下文中的词表分布，因此学习效率显著提升。</p>
+<p>为何不直接使用性能更强的教师模型，而是要蒸馏出学生模型？这是否意味着两类模型在定位上存在显著差异，例如教师模型因其规模过大而导致成本过高？</p>
+<p>是的，这一定位差异是主要原因。当前行业普遍采用大、中、小三种规模的模型策略。以几家主要公司为例：Anthropic的大模型是Fabo，Google是Carbon，OpenAI是Extra。这些大模型实际使用频率并不高，用户普遍未能充分体验到其优势。相比之下，中等规模的模型是各家公司的使用主力，无论是从收入还是token消耗量来看都占据主导地位。例如Anthropic的Opus、Google的Neon系列以及OpenAI的SL。小模型则包括Google的Hydrogen、Anthropic的Sonnet和OpenAI的Luna等。根据了解，企业级用户更倾向于使用中等规模的模型。</p>
+<p>鉴于模型持续迭代的趋势以及中等规模模型的广泛应用，未来是否会主要围绕在各种场景中应用和优化中等规模模型？</p>
+<p>目前优化中等规模模型的优先级确实很高，因为它直接关系到收入。同时，市场反馈显示，中等规模模型的口碑和用户体验并不逊色于大模型。例如，Opus的使用体感与Fabo相比并无明显差距，而SOL的体感则普遍评价不高。</p>
+<p>Neon模型的成本大约是Carbon模型的多少？其推理速度与Carbon相比如何？</p>
+<p>直接计算Neon的成本较为复杂，因为它采用动态路由机制。通过观察不同批次的平均激活率可以进行估算。Neon在处理简单任务时运行速度非常快，激活率低；处理复杂任务时激活率则会显著升高。其平均激活率大致在中个位数区间。相比之下，Carbon模型的激活率在任何情况下都稳定在10%略高的水平。此外，Neon模型的规模比Carbon小一半以上。综合考虑激活率和模型规模的差异，可以大致推算出其成本关系。在C端用户的Ultra套餐中，用户可以选择使用Carbon或Neon。目前C端产品的积分消耗比例是按照使用三次Neon High相当于使用一次Carbon来计算的。速度方面，Neon的速度非常快，但这取决于任务的复杂度。对于简单问题，它的速度极快；但对于难题，由于其专家数量是动态调整的，其处理速度有时可能会慢于Carbon。</p>
+<p>关于Flash模型，它是否通过蒸馏技术从Carbon产线衍生而来？其具体的技术实现路径是怎样的？</p>
+<p>Flash模型确实是通过蒸馏技术从教师模型（Teacher Model）Carbon产线中衍生出来的，其产物被称为Hydrogen。蒸馏的方法是统一的，但被蒸馏的基础模型在大小和架构上有所不同。</p>
+<p>Hydrogen模型主要应用于哪些场景，例如Agent或C端产品？其市场定位和性能表现如何？</p>
+<p>Hydrogen模型的定位是为免费用户提供的最高性能模型，这与其他公司的同类产品类似，例如OpenAI的Luna和Anthropic的Sonnet。Google的Gemini Task产品目前就为免费用户提供了Hydrogen模型。在性能方面，根据Agentic Real排行榜的数据，Hydrogen模型目前排名第九，其前后分别是排名第八的GPT-6.2S MAX和排名第十的FIBER 5.1 MAX。作为一款免费模型，其性能表现已相当出色。</p>
+<p>Hydrogen模型的参数规模、架构及其技术特点是怎样的？</p>
+<p>Hydrogen模型与之前的Flash模型保持一致，参数规模为200B。其架构并非动态MoE，而是采用了所有层均为full attention（全注意力机制）的设计。full attention与sparse attention（稀疏注意力）相对应，意味着在处理上下文窗口（context window）时，模型会关注到窗口内的所有token，而不会像sliding window等机制那样只关注周边的token或进行信息压缩。这种设计的优势在于，执行长程任务时不易丢失细节信息，能够实现更全面的信息覆盖，尽管其思考深度（层数）可能有限。该模型的激活率并不高。</p>
+<p>Hydrogen模型的成本效益如何？既然成本较低，为何之前Flash模型因算力不足而未在C端免费用户中普及？</p>
+<p>Hydrogen模型的成本与之前的Flash模型相当，成本较低，因此适合提供给免费用户使用。当前Hydrogen模型仅在AM产品上提供给用户是一个特殊情况，主要是因为Google希望通过AM来驱动搜索业务的收入。</p>
+<p>目前Google的Agent产品（如Gemini Task）与竞品（如Muse）相比，在产品设计和功能实现上有哪些差异？</p>
+<p>Google的Agent产品Gemini Task在产品设计上存在一些限制，导致用户体验不如Muse流畅。例如，在电话呼叫功能上，Muse在向商家致电时会以用户本人的身份进行沟通，而Gemini Task则会首先声明自己是AI，并征求商家是否愿意继续通话。若商家拒绝，通话便会中断。此外，在数据抓取方面，Gemini Task会遵守部分网站的限制，而Muse则几乎可以访问并抓取所有网站的数据。这些设计差异使得Gemini Task在许多应用场景下的体验不如Muse。</p>
+<p>考虑到近期neon模型的良好表现以及海外前沿模型的加速迭代，您如何评估Google未来在大、中、小不同规模模型上的市场竞争地位？</p>
+<p>对不同规模模型的竞争力需要分开评估。</p>
+<p>在大型教师模型（Teacher Model）层面，fable 5.2 MAX相较于Carbon以及OpenAI的astra 6.2 MAX，无论在绝对智能水平还是在实际使用体感上，都领先至少一代，甚至可能达到两代。因此，在已公开的大模型中，Google处于显著领先地位。</p>
+<p>在中型工作模型（workhorse model）层面，这是与收入最相关的部分。neon模型在AA的intangible index上略高于Anthropic的Opus 5.5，而Opus 5.5在Agentic Real上的使用体感则稍优于neon。可以认为这两者能力在伯仲之间。然而，这两款模型均显著优于OpenAI的Sol 6.2 MAX，领先幅度达到一代或更多。这表明在中端市场，Google和Anthropic的差距并未拉开，但共同领先于OpenAI。</p>
+<p>在小型模型层面，主要的竞争格局是Hydrogen对阵Sonnet和Luna。</p>
+<p>各公司大、中、小不同规模模型的相对竞争力如何？其核心竞争要素是什么，是母模型能力、战略意图，还是架构变化？</p>
+<p>从模型表现来看，Sonet 5.5 MAX在使用体感和绝对分数上均略强于Hydrogen，大约有10到20分的优势，但差距并非特别悬殊。然而，Sonet 5.5 MAX和Google的MEL都显著优于OpenAI的EL。这表明在小杯模型领域，Anthropic实际上处于领先地位，但其领先优势不像大杯模型那样显著。尽管如此，Anthropic和Google的小杯模型都远胜于OpenAI的同类模型。目前行业内大、中、小杯模型的划分，分别对应着不同的应用场景（use case）。</p>
+<p><b>竞争的核心要素中，母模型的能力至关重要</b>。当前行业普遍采用蒸馏的方法，将资源集中于构建一个强大的大模型是正确的策略。OpenAI目前最关键的问题在于，其astra 6.2 max模型与Carbon和fable 5.2 max相比，存在相当大的差距。至于OpenAI在OSCAR评测中差距较大的具体优化原因尚不明确。</p>
+<p>从竞争格局来看，各方之间并没有形成固定的优劣模式，领先地位可能会交替出现，没有哪一家能够拉开绝对的距离。此外，存在一种观点认为，OpenAI正在押注Loop Transformer技术，而Google和Anthropic对此并不看好，因此OpenAI的这一技术路线选择不一定正确。</p>
+<p>为什么Google和Anthropic不看好Loop Transformer技术，而OpenAI却选择押注这一方向？其技术实现上有哪些具体问题？</p>
+<p>Loop Transformer技术存在几个关键问题。首先，它并不能有效节省当前推理环节中最关键的资源——Memory。具体而言，它节省的是参数空间的Memory，但对于占据Memory大头的长上下文（long context）中的KV Cache却无能为力。因为在循环计算时，每一轮迭代都需要独立的KV Cache，例如第二次循环不能复用第一次的KV Cache。因此，从节省Memory资源的角度看，其投资回报率并不高。</p>
+<p>其次，当前对Loop Transformer的应用并不彻底。例如，OpenAI的实现只是在模型中间的一个block（大约几十层）进行循环。近期GLM发布的5.4版本也采用了类似的中间层循环方式，这与OpenAI的做法非常相似。这种非彻底的实现方式可能未能充分发挥Loop Transformer的潜力。此外，无论是使用TPU还是CUDA进行计算，Loop Transformer都存在一定的计算效率问题。</p>
+<p>第三，Loop Transformer的可解释性相对较差。在当前重视模型可解释性的背景下，这一点尤为重要。虽然研究人员可以尝试提取中间循环过程的token进行分析，但其调试过程远比标准Transformer复杂。</p>
+<p>尽管存在上述问题，Loop Transformer属于动态计算（Dynamic Computing）这一重要研究领域。动态计算旨在根据任务难度动态分配计算资源，即对难的token投入更多算力，对简单的token使用较少算力。OpenAI的Loop Transformer正是通过动态调整不同token的循环次数来实现这一目标，类似于一种循环神经网络的机制，从而动态分配算力。相比之下，Google的动态MoE（Mixture of Experts）则是通过调整激活的专家数量来控制任务的计算资源分配，也属于动态计算的范畴。</p>
+<p>值得注意的是，GLM 5.4版本中固定循环两次的做法，并不能体现动态计算的核心思想——即根据token的复杂程度动态调整循环次数。这种实现方式更像是为了节省参数空间，但又无法节省KV Cache，其设计思路显得较为奇特。</p>
+<p>模型如何判断任务的难易程度并实现弹性计算，例如决定循环的次数？是否存在一个明确的难易判断标准？</p>
+<p>模型本身没有一个固定的难易标准。通常在架构中会包含一个简单的一至两层的神经网络作为路由器，它会根据当前的token动态地计算出一个数值，这个过程并非写死。模型通过预训练或后训练能够学习到，对于某些类型的结果，增加循环次数可以获得更高的奖励。因此，循环的具体次数，或者在某些训练方法中是循环的截止条件，以及专家模型上线的上限，都是根据当前的上下文和token动态映射出的一个数值，与上下文紧密相关。无论是GPT还是Gemini，通常都采用这种方法进行训练。</p>
+<p>市场此前对Gemini的能力预期不高，但其后续表现，包括现在的Gemini 2，却追赶了上来。您认为市场在此过程中低估或高估了哪些因素？</p>
+<p>市场当时可能高估了数据飞轮（data flywheel）的作用。起初，Google内部也曾担忧不使用用户数据，仅依靠员工数据是否足够。但事后发现，使用员工数据带来了一些独特的优势。例如，可以在员工完成任务后，利用其数据用其他模型再运行一次进行对比分析，或者深入分析员工任务的轨迹以找出问题根源。此外，对于有价值的prompt，可以强制重定向到指定的模型上进行测试。另一方面，数据提供商在2026年六七月份取得了显著进步，例如Search、Moc以及从事专家标注的公司Handshake，他们的发展基本补齐了数据上的短板。尽管在一些特定的小众领域，如 science 0.1所涉及的科学领域，数据仍然稀缺，因为数据提供商难以提供大量数据，而公司内部也缺少相关领域的专家（如物理、化学），但在处理轨迹、内存管理（如TEMP）等通用能力方面，员工数据与供应商数据的结合已经足够，甚至能够忽略像Claude Code那样的数据回流问题。因此，数据问题在2026年六七月份的解决是一个关键转折点。另一个重要因素是，Google当时处于追赶位置，因此敢于在一些他人未曾涉足的方向上进行投入，例如参数空间编程（parameter space programming）。目前，所有前沿模型都已不再使用梯度下降，而是采用模型自我修改参数的方式。Google敢于押注这种只做预训练而不做后训练的研发范式。</p>
+<p>展望未来，模型领域的竞争格局将如何演变？竞争的核心是会回归到更强的模型扩展和算力上，还是取决于其他因素？</p>
+<p>目前来看，几家头部的模型公司在算力和数据方面似乎都不是主要瓶颈。个人判断，在未来半年到一年内，行业很可能继续维持交替领先的局面。除非有某家公司倾其所有资源投入在一个极具前瞻性或风险较高的方向上（类似曾经的loop transformer），并取得突破或遭遇失败，否则各方实力将保持相对均衡。整体而言，新模型的发布频率预计会越来越快。</p>
+<p>模型发布频率越来越快的原因是什么？是因为AI在研发中扮演的角色越来越重要，还是因为中游模型迭代产线的效率提升？</p>
+<p>模型迭代速度加快的主要原因在于修复各类bug的效率变得更高。以提升模型在某一垂直领域（如物理学）的表现为例，过去常规的思路是向供应商购买大量相关数据和书籍，并聘请专家进行人类反馈强化学习。这种方法的弊端在于，模型可能会学到如何“作弊”以应对评测，且未必能触及问题的根本原因。例如，物理学表现不佳，可能并非物理知识不足，而是模型在处理长程任务时的上下文管理能力较弱，或是模型倾向于欠体验证（under-verification）从而产生幻觉，这些都是通用性问题，单纯增加物理数据未必有效。而现在，模型能够自行处理与轨迹相关的各种bug。模型可以自我调试，发现问题的根本原因（root cause），并自主生成合成数据或变异数据，将其加入预训练库中以解决问题。经过复盘发现，GPT模型在一些垂直领域分数越来越高，主要得益于修复了大量关于模型行为的bug，而特定子领域的数据量多少反而是次要因素。</p>
+<p>市场之前对DeepMind的能力预期不高，部分原因在于对其组织能力的担忧，但后续公司的表现证明其追赶能力。您认为市场是否低估了公司的组织能力？</p>
+<p>是的，市场确实低估了公司的组织能力。</p>
+<p>从人才密度角度看，DeepMind与Anthropic和OpenAI相比有何差异？尤其是在欧洲的人才吸引力方面表现如何？</p>
+<p>在硅谷，由于人才流动激烈且机会众多，人才密度情况较为复杂。然而，在欧洲，DeepMind伦敦实验室是绝对的人才中心，其地位远超欧洲其他实验室，包括Mistral。因此，对于那些希望留在欧洲的顶尖人才而言，DeepMind具有极强的吸引力，几乎能够招到欧洲最优秀的人才。尽管OpenAI和Anthropic在欧洲也设有小型团队，但DeepMind在吸引不愿前往美国的欧洲人才方面拥有显著优势。</p>
+<p>与一些国内大厂在模型训练上团队较为割裂的情况相比，DeepMind内部是否存在类似问题？</p>
+<p>过去在Google Brain时期，当多位VP在任时，团队之间确实存在比较割裂的情况。但随着这些人员的相继离职，目前团队的领导层基本都由原DeepMind成员或外部招聘的人员担任，过往的割裂问题已基本得到解决。</p>
+<p>目前业界对大模型的发展前景存在一些悲观情绪，认为其商业化落地仍需较长时间探索。请问从模型能力本身来看，尤其是在coding和agent领域，未来的发展空间如何？</p>
+<p>仅在coding领域，模型仍有巨大的提升空间。目前行业内许多团队都在开发agent，但普遍存在大量bug。如果能修复这些bug，模型能力将自然获得显著提升。通过对模型执行轨迹的分析发现，即便是工程师点赞认可的案例中，大约70%的执行过程至少包含一个critical级别的错误。以个人日常测试为例，每天运行大约三四十到四五十个任务session，最终能找到的没有critical错误的session仅有一到两个。尽管95%的任务最终结果令人满意，但这通常是模型通过不断的循环和试错实现的。这表明模型在执行过程中存在非常大的改进空间。一旦这些中间过程的bug被修复，模型将能够执行更长程的任务，或者以更高的效率完成现有任务。因此，在agent、code work及数字员工等场景中，模型的能力和应用空间远未被完全释放。</p>
+<p>对于Agent技术的发展，其关键的里程碑或进展体现在哪些方面？</p>
+<p>一个重要的里程碑在于模型能否指挥一个Agent团队（agent team）执行更复杂的任务。一旦模型能够可靠地指挥上千级别的Agent完成复杂工作，将能大规模替代现有的人力，从而促使企业在Token上增加支出，而在人力成本上减少开支。</p>
+<p>目前Agent技术的应用现状如何，例如在特定场景下的能力和局限性？</p>
+<p>当前，Anthropic的模型（如fable 5.2 max）以及Google的模型，在实际应用中大约能支持10到20个Agent协同工作。一旦超过这个数量，系统便难以有效运行，主要并非因为内存或算力不足，而是由于模型在上下文管理方面存在诸多缺陷。当Agent数量过多时，它们之间的消息传递会产生大量“幻觉”，形成系统性噪音，导致系统无法规模化扩展。</p>
+<p>在使用Codex等开发工具时，为何普通用户可能无法直观体验到配置十几个或二十个Agent协同工作的场景？</p>
+<p>这取决于具体使用的命令和平台。例如，在Codex中可能需要使用特定的“SWARM”命令。而在Anthropic或Claude Code等平台上，当运行任务时，界面右侧通常会显示正在运行的子任务数量及其具体内容，由此可以观察到并发运行的Agent数量。尽管通常情况下可能只运行几个，但目前线上应用的上限普遍设定在十几个的级别。</p>
+<p>Anthropic的增长情况如何，其在模型调用和定价模式上有何特点？</p>
+<p>Anthropic增长迅速，其周活跃用户已接近千万。其一个显著特点是支持用户在支付一笔固定费用（例如20、100或200美元）后，可以自由选择使用其提供的三款模型，并根据内部的兑换机制结算。这种模式避免了用户的选择困难。相比之下，Claude Code官方仅支持调用Claude系列模型，尽管用户可以通过设置代理来调用DeepSeek或OpenAI的模型。OpenAI的Codex官方支持定制化模型（customize model）以调用其他模型，但不支持类似Anthropic的付费后全平台模型通用的额度兑换模式。Google的Gemini Enterprise和Gemini Agent也采用了与Anthropic相似的模式。</p>
+<p>Anthropic与Codex、Claude Code在使用量或数据量上存在多大的差距？</p>
+<p>在Gemini 3.8版本发布时，与Claude Code相比，大约存在四倍的差距。</p>
+<p>Google核心产品（如模型和antigravity）目前的优先级是怎样的？anti gravity在产品体系中扮演何种角色？</p>
+<p>antigravity项目当前具有很高的优先级。它不仅有面向用户的版本，还存在一个供agent使用的轻量级harness版本，该版本作为Google主要的harness framework之一，为其他产品提供基础支持。例如，Gemini enterprise和Gemini task在后台运行时，实际上会调用anti gravity来组织和执行流程。具体来说，当用户在Gemini task中查询酒店或机票时，后台并非直接通过Gemini app处理，而是调用anti gravity来完成整个任务编排。因此，anti gravity在体系中扮演着一个基础架构层的角色。</p>
+<p>在多模态能力方面，例如3D、视频生成与理解等领域，后续有哪些具体的发展规划？</p>
+<p>目前，3D、CAD和CAE是几个比较重要的发展方向。Robotics同样重要，但公司有专门的Robotics团队负责训练相关模型，因此在这一具体产品线内Robotics的发展程度尚不明确。关于视频方面，与voe相关的vision功能被视为核心的metrics之一，其重要性一直很高，但目前没有像3D、CAD、CAE那样有额外的人员投入来专门训练这些垂直领域的模型。</p>
+<p>目前行业内实现3D内容生成的主流技术逻辑是怎样的？</p>
+<p>当前行业内各方采用的主流方法基本一致，即通过coding的方式，接入一个3D开发软件，然后通过代码操作该软件来完成3D内容的生成。</p>
+<p>当前算力资源的紧俏程度如何，尤其是在训练和推理两个环节？</p>
+<p>目前算力在训练环节并不特别短缺，尽管更多的资源总是有益的。主要的瓶颈在于推理环节，尤其是在周一至周四的工作日期间，推理算力仍然比较紧张。</p>
+<p>如何看待算力效率提升与模型需求增长之间的关系？</p>
+<p>算力效率的提升速度非常快，按照当前趋势，每年提升几倍不成问题。然而，模型本身的需求增长更为迅猛。一年前，主流模型可能还不是几个T的级别，但现在日常使用的模型普遍达到了几个T的规模。因此，尽管效率在提升，但可能仍无法完全跟上模型规模增大和token消耗总量增加的速度。这种供需状况导致了目前普遍采用的模式，即周一到周四的白天主要进行推理，而晚上则进行训练。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
