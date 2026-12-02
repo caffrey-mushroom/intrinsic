@@ -1,0 +1,168 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.01 | 9K | Semis | AWS Trainium Ecosystem Bottlenecks CUDA Migration and Anthropic Adoption</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.01 | 9K | Semis | AWS Trainium Ecosystem Bottlenecks CUDA Migration and Anthropic Adoption</h1>
+<p class="orig">原标题：AWS离职专家|Trainium同类产品大概排名第4，CUDA迁移面临算子与EFA适配，编译问题最快需1-2周解决，主要供给Anthropic且更多用于推理</p>
+<p class="tags">#asic #semis #cloud #llm #supply-chain</p>
+<p class="meta">Meritco 久谦 · 2026-12-01</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>AWS 自研异构算力芯片 Trainium 对标 Google TPU，理论上可实现最优性能与最低成本，但受限于社区资源稀缺和软件生态短板，实际综合竞争力在同类产品中仅排第 4 位左右，效果高度依赖客户工程适配水平。</li>
+<li>从 NVIDIA CUDA 生态迁移至 Trainium 面临较高的算子开发、算子匹配以及 AWS 底层自研体系适配成本；即便开发工具宣称可直接编译，实践中仍频繁出现编译失败，通常需后台团队花费 1-2 周提供 Beta 版编译器解决，或将低负载算子卸载至 CPU 执行。</li>
+<li>Trainium 算力目前主要供给 Anthropic，且 Anthropic 并非主要用于训练，而是大量用于云端推理；自 Trainium 2 起，凭借更大的显存与高带宽硬件特性，该芯片已能有效支撑 Anthropic 的部分云端推理工作负载（同期早期推理芯片 Inferentia 因显存过小已被大模型时代淘汰）。</li>
+<li>除了算子问题外，AWS 云内集群的显存与跨节点通信深度依赖自研 EFA 及系统封装层，如腾讯等希望使用接近裸金属环境的客户在迁移至 Trainium 时需承担额外的繁琐适配工作，因此只有算力需求极庞大且 NVIDIA 供给在数量或时间上无法满足时，大客户才会考虑采用。</li>
+<li>组织权限与区域资源方面，AWS 中国团队无权读取 Trainium 出货量数据，仅能根据腾讯、网易等客户需求向西雅图总部申请配额与交期；因 AWS 宁夏区域 GPU 数量少且价格对比阿里云无优势，国内大型企业主要通过海外主体租用海外区域的 Trainium 资源。</li>
+<li>尽管 AWS 内部以极高的业绩积分和额外奖金强力激励销售推广 Trainium，但一线销售与客户均清楚其高昂的落地适配难度，客户仍普遍倾向优先规避选用，形成了公司强销售激励与市场低自愿采纳之间的博弈局面。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>&lt;p&gt;Trainium理论上可实现较优性能与较低成本，但受社区资源稀缺、算子编译和AWS自研体系适配制约，主要由Anthropic使用且更多承载推理，通常仅大型客户在NVIDIA算力供给不足时考虑采用。&lt;/p&gt;</p>
+<h2>要点</h2>
+<ol><li>Trainium属于对标谷歌TPU的异构算力，理论上可以做到性能最优、成本最低，但实际效果高度依赖使用方式，在同类产品中大概排第4位</li><li>从NVIDIA CUDA生态迁移到Trainium通常需要大量算子开发与匹配，编译失败后可由后台团队在顺利情况下用1—2周提供beta版编译器，或将低负载算子卸载至CPU执行</li><li>Trainium算力主要供给Anthropic，且很多场景更多用于推理；Trainium 2凭借大显存和大带宽，可支撑Anthropic部分云端推理业务</li><li>只有算力需求极大且NVIDIA供给无法满足的大型客户，才更可能承担Trainium适配成本，腾讯迁移时还需处理AWS封装层与EFA等自研体系带来的额外适配</li><li>中国团队无权读取Trainium出货数据，只能按腾讯、网易等客户用量向西雅图申请资源，由西雅图审批数量与交付时间</li><li>AWS以较高业绩积分和额外奖金推动销售Trainium，但客户倾向尽量避免选用，形成强销售激励与高落地难度并存的局面</li></ol>
+<p>AWS自研的Trainium属于异构算力，对标谷歌TPU，理论上可以做到性能最优、成本最低，但实际效果高度取决于客户使用方式，它在同类产品中大概排在第4位，社区资源稀缺，落地过程中需要完成大量算子开发与算子匹配工作，只要是从NVIDIA的C UDA生态迁移过来，大多都要做适配工作。在实际支持客户的过程中，即便Trainium的开发工具宣称可以直接编译运行，现实里经常出现算子编译失败的问题，解决路径主要有两种，第一种是向后台服务团队反馈算子编译错误，顺利的情况下服务团队1-2周可以提供beta版编译器解决问题；第二种是把无法在Trainium运行的算子卸载到CPU执行，算子负载不高时仍能获得收益。以腾讯的案例来看，腾讯本身就希望在AWS上使用接近裸金属的环境，但AWS会增加一层封装，即便使用NVIDIA资源腾讯也要做适配，迁移到Trainium的适配难度会进一步提升。只有团队算力需求极大，且NVIDIA算力无法满足需求时，客户才会考虑Trainium。Trainium算力主要供给Anthropic使用，而且Anthropic很多场景并非拿来做训练，更多用于推理。亚马逊早期AI布局失误，曾经押注MXNet框架，该框架由李沐等人参与开发，强项是在小型环境高效运行，但易用性差，现在几乎已经被市场遗忘。同期配套开发的两款芯片里，Inferentia定位推理芯片，面向的是电商传统机器学习非Transformer架构的推理场景，显存偏小，在当前大模型时代基本已经被淘汰。Trainium原本定位训练芯片，从Trainium 2开始凭借大显存、大带宽的硬件特性，可以支撑Anthropic部分云端推理业务。整体来看，只有体量非常大的客户才愿意投入成本完成Trainium适配。Trainium在AWS云内部提供服务，集群除算力外，显存、跨机器跨卡通信都依赖亚马逊自研体系，例如自研的EFA，即便在NVIDIA环境下使用EFA，客户适配工作也较为繁琐。中国团队无法掌握Trainium的出货量数据，国内团队只能根据腾讯、网易这类客户的用量向西雅图申请资源，由西雅图审批分配数量与交付时间，国内人员没有权限读取出货相关数字。AWS宁夏区域GPU资源数量很少，价格对比阿里云也没有优势，国内有不少客户存在AI算力需求，大型企业可以通过海外主体租用AWS海外区域的Trainium算力，一般是在NVIDIA算力在数量或者时间上供给不足时才会选择该方案。AWS销售被公司大力推动Trainium的售卖，对应的业绩积分和额外奖金都很高，但销售也清楚客户会尽量避免选用该产品，形成一边大力推广、一边实际落地难度高的动态博弈。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
