@@ -1,0 +1,200 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.02 | AC | AI Models | Anthropic Pretraining Delay vs OpenAI Safety Posturing Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.02 | AC | AI Models | Anthropic Pretraining Delay vs OpenAI Safety Posturing Analysis</h1>
+<p class="orig">原标题：奥特曼跟进达里奥推迟大规模训练是否被忽悠的分析</p>
+<p class="tags">#openai #anthropic #pretraining #ai-regulation #compute-allocation</p>
+<p class="meta">AceCamp · 2026-12-02 23:59 · article 70569949</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>2026年11月30日ChatGPT四周年之际，Anthropic CEO Dario Amodei宣布将下一代模型预训练由11月至少推迟六周至2027年1月、试行14天内部等待期并倡议立法强制60至90天能力冷冻期；OpenAI同日呼应但仅提出行业自定困惑度阈值并披露2026年9月曾暂停训练，未接立法要求。</li>
+<li>Anthropic已于2026年11月18日在纳斯达克上市（发行价83美元，公开发行募资813亿美元叠加谷歌、英伟达等260亿美元私募配售），Q3营收169.6亿美元（同比+1127%、环比+47%），因高价临时租算力应对Claude需求录得5.67亿美元营业亏损。</li>
+<li>由于Anthropic背负约8,950亿至9,000亿美元长期算力采购与租赁承诺（含每月至少12.5亿美元付给SpaceX的GPU租金），推迟六周预训练不会减少固定账单，反而可腾出预训练集群承接推理需求、压降高价临时租赁以改善Q4毛利率，且后训练并未停滞。</li>
+<li>OpenAI财务与诉讼压力远大于Anthropic：2026年现金消耗约450亿美元（2027年约400亿美元），新一轮融资估值从1.4万亿美元以上（募资300亿+）下调至1.25万亿美元（募资200亿）且IPO推迟至2027H1，11月中旬还遭加州总检察长起诉GPT-6急于发布与安全宣传误导。</li>
+<li>OpenAI以已发生的9月停训和无时间表的困惑度阈值实现了“零新增成本”表态；若后续被拉入60至90天强制立法冷冻，按450亿美元年烧钱计每轮将多耗75亿至110亿美元，且消费级ChatGPT比企业级Claude更受模型延迟与谷歌Gemini/DeepSeek竞争冲击。</li>
+<li>后续三大验证信号为：2027年1月Anthropic是否按期重启预训练及Q4毛利率改善情况、OpenAI是否公布具体困惑度数值或转向支持立法、以及美国国会与谷歌/xAI的站队表态。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>1、达里奥推迟六周预训练看似让步，实际可把训练集群转去承接推理需求，让出的成本不高。2、奥特曼跟进时只拿出已发生的9月停训和行业自定的困惑度阈值，没有给自己新增约束。3、两家真正的分歧在于是否立法强制冷冻，一旦落地，OpenAI承受的代价明显大于Anthropic。4、笔者认为奥特曼这一轮没有被忽悠，风险在于后续被拉进达里奥设计的立法框架。</p>
+<h2>正文</h2>
+<h2>一、两家同日表态的经过</h2>
+<p>2026年11月30日是ChatGPT发布四周年。这一天，两家最不缺算力的大模型公司先后发文，谈的都是怎么放慢。</p>
+<p>先发文的是Anthropic首席执行官达里奥·阿莫代伊。他在《我们必须把控前沿AI的发展节奏（第二部分）》中宣布，Anthropic已把下一代前沿模型的预训练从原定的2026年11月推迟到最早2027年1月，至少延后六周，届时若对对齐质量和权重安全仍不满意，还会继续延后。同时，公司把100多名技术人员从能力研发调到安全与监测岗位，并在内部试行14天等待期，新模型训练完成后两周内不得用于研发下一代模型。</p>
+<p>文章更重要的部分是五项立法原则。达里奥主张由法律规定，能力明显跃升的新模型在60至90天内不得用于提升后续模型能力，以限制递归自我改进；同时引入第三方审计和驻场评估人员，并建议在反垄断上给头部实验室协调安全节奏留出空间。</p>
+<p>几个小时后，OpenAI发布由萨姆·奥特曼和格雷格·布罗克曼署名的《人类必须掌控未来》。文中写道，宁可永远不造出超级智能，也不愿以让人类失去控制的方式造出来。具体主张是为超级智能设置随安全技术进步而调整的能力上限，用预训练困惑度等指标划分能力阈值，跨过每一道阈值前先证明安全措施到位，首先是可监测性。OpenAI还首次披露，公司在2026年9月曾暂停最强模型的训练和评估，为此承担了竞争代价。</p>
+<p>两篇文章同一天出现，外界很快把它解读为两家联手放慢。但细读下来，双方的立场并不一样：Anthropic要的是政府立法强制执行，OpenAI谈的是行业自定标准，没有接立法这一条。Hacker News等技术社区当天就有不少评论认为，这类高门槛合规主张最终会变成限制后来者的准入壁垒。</p>
+<p>（数据均来源于网络公开数据）</p>
+<h2>二、达里奥这六周让出了什么</h2>
+<p>判断谁被忽悠，先要算清达里奥自己付出了多少。</p>
+<p>Anthropic于2026年11月18日在纳斯达克上市，发行价83美元，公开发行募资813亿美元，另有谷歌、英伟达等机构260亿美元私募配售。三季度营收169.6亿美元，同比增长1127%，但环比增速降到47%，并因高价租用短期算力应对Claude需求，单季录得5.67亿美元营业亏损。公司披露的长期算力采购与租赁承诺约8950亿至9000亿美元，其中包括每月至少12.5亿美元付给SpaceX的GPU租赁费用。</p>
+<p>这组数字说明一件事：Anthropic的长期算力账单无论训练与否都要付。推迟预训练不会让这笔钱减少，但会让原本预留给预训练的集群空出来，转去承接推理需求。三季度亏损的直接原因恰恰是推理算力不够、只能高价临时租用。笔者认为，推迟六周预训练在财务上不是成本，反而有机会减少四季度的临时租赁支出，让上市后第一份完整季报的毛利率更好看。</p>
+<p>再看技术上的代价。前沿模型一次预训练通常要数月，六周的延后对最终发布时间影响有限。而且当前模型能力提升的很大一部分来自后训练阶段的强化学习和推理时计算，这次推迟只涉及预训练，后训练并未停下。14天等待期是公司内部规则，随时可以调整。</p>
+<p>所以达里奥这次让出的东西不多，要的东西却不少。他真正推动的是立法，而强制审计、驻场评估和60至90天冷冻期这套要求，对一家刚募完千亿美元、以企业客户为主、本身就按公益公司架构运营的上市公司来说，执行成本可以承受；对资金较少的初创公司和开源团队来说，则是很高的门槛。</p>
+<h2>三、奥特曼的跟进拿出了什么</h2>
+<p>再看奥特曼。OpenAI眼下的处境比Anthropic紧得多。据12月初的财务估算，OpenAI 2026年现金消耗约450亿美元，2027年约400亿美元。新一轮融资原计划以1.4万亿美元以上估值募集300亿美元以上，现已下调为1.25万亿美元估值募集200亿美元，上市时间推迟到2027年上半年。11月中旬，加州总检察长罗布·邦塔还在旧金山高等法院起诉OpenAI，指控其在GPT-6系列商业化过程中急于发布、安全宣传存在误导，多州总检察长随后发出传票。</p>
+<p>在这个背景下看《人类必须掌控未来》，OpenAI拿出的东西有三样。</p>
+<p>1、9月停训。这件事两个多月前已经发生，现在披露不增加任何新成本，同时正好回应了加州诉讼中“急于发布”的指控，在法律上有实际用处。</p>
+<p>2、困惑度阈值。困惑度是实验室在自己的数据上测出来的内部指标，阈值划在哪里、何时算跨过、跨过前做什么验证，按OpenAI的方案都由行业自己定，政府并不掌握审批节点。</p>
+<p>3、没有日期。全文没有宣布推迟任何一款在研模型，也没有给出下一次训练的时间安排。</p>
+<p>笔者认为，OpenAI这次的回应是表态多、承诺少。它拿到了和Anthropic同日站在安全一边的舆论效果，也为应对诉讼补充了材料，付出的新增代价接近于零。只看这一轮，奥特曼没有被忽悠。</p>
+<h2>四、按达里奥方案走的代价对比</h2>
+<p>问题出在下一步。如果60至90天强制冷冻真的写进法律，两家要付的代价并不对等，主要差在三个方面。</p>
+<p>1、收入结构不同。Anthropic的收入主要来自企业API和编程代理，企业客户更看重稳定和合规，模型迭代慢一些，对续约影响有限。OpenAI的大头是面向消费者的ChatGPT，1.25万亿美元估值和2027年上市定价，很大程度上依赖市场对它持续拿出新一代模型的预期。</p>
+<p>2、资金状态不同。Anthropic已完成上市，现金充足。OpenAI还要完成200亿美元融资，再走到上市。按450亿美元的年消耗粗算，每多一个60至90天的冷冻期，OpenAI就要多烧约75亿至110亿美元，而这段时间里新产品发布会被推后。</p>
+<p>3、约束范围不同。立法只能约束美国境内的实验室。12月1日至2日，谷歌AI基础设施负责人阿明·瓦赫达特在Reuters NEXT峰会上表示，谷歌会一直留在技术前沿；同期DeepSeek在华为昇腾平台开源了生产级推理代码。OpenAI在消费端的直接对手是谷歌Gemini，而Anthropic的主战场在企业端，受到的冲击要小一些。</p>
+<p>笔者认为，如果奥特曼后续接受了立法冷冻，才算真正被忽悠。目前OpenAI的文章明确停留在行业自律层面，说明奥特曼对这一点是清楚的。</p>
+<h2>五、后续需要验证的信号</h2>
+<p>判断这场博弈怎么发展，有三个节点值得跟踪。</p>
+<p>1、2027年1月，Anthropic是否按时启动下一代预训练。如果再次以安全为由延后，同时四季度毛利率改善，就能印证推迟训练与腾挪推理算力之间的关系。</p>
+<p>2、OpenAI是否会给困惑度阈值补上具体数值和时间表，以及是否转而支持立法。前者意味着自律框架开始落地，后者意味着OpenAI接受了达里奥的路线。</p>
+<p>3、美国国会对60至90天冷冻期的态度，以及谷歌和xAI是否表态加入。如果只有Anthropic和OpenAI两家受约束，立法对OpenAI的不利影响会更明显。</p>
+<h2>六、结论</h2>
+<p>两家同日发文，表面上是一致放慢，实际上各算各的账。达里奥推迟六周预训练的直接成本很低，甚至可能改善短期财务，他真正想推动的是一套由政府执行的冷冻和审计制度。奥特曼的回应用已经发生的9月停训和行业自定的困惑度阈值完成了表态，没有给自己增加新约束，也没有接受立法主张。</p>
+<p>笔者认为，这一轮奥特曼没有被忽悠，反而以很低的成本拿到了舆论和诉讼上的好处。真正需要看的是下一步：只要OpenAI守住行业自律这条线，达里奥的立法主张就很难推进；一旦OpenAI转向支持强制冷冻，按两家的收入结构和资金状态，吃亏更多的会是OpenAI。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

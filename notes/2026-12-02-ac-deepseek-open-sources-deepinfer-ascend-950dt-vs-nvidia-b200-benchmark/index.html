@@ -1,0 +1,191 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.02 | AC | AI Chips | DeepSeek Open Sources DeepInfer Ascend 950DT vs Nvidia B200 Benchmark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.02 | AC | AI Chips | DeepSeek Open Sources DeepInfer Ascend 950DT vs Nvidia B200 Benchmark</h1>
+<p class="orig">原标题：DeepSeek开源昇腾推理代码：国产卡VS一线卡的劣势一目了然 _ 受限于国外卡限制，国产需求会进一步被拉高</p>
+<p class="tags">#deepseek #ascend950 #b200 #inference #aichips</p>
+<p class="meta">AceCamp · 2026-12-02 19:36 · article 70569945</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>2026年12月1日晚DeepSeek正式开源内部推理框架DeepInfer在华为昇腾平台上的生产级代码并公布线上实测对比，该代码已承接DeepSeek V4.1-Flash（552B参数，2026年9月已全面超越并计划有序下线V4-Pro）的大规模线上流量，对比对象明确为昇腾950DT-PC16 UBL128与英伟达SM100架构GPU（B200系列）。</li>
+<li>输出与速度差距明显：在97.2%缓存命中率、80%负载的长上下文Agent流量基准下，昇腾950DT单卡小时收入为17.6美元（约117.9元），仅为B200（47.5美元，约318.1元）的约37%（差距约2.7倍）；单流解码速度昇腾为137.9 token/s，B200达238.9 token/s，要达到100块B200的总解码吞吐理论上需要约241块昇腾芯片。</li>
+<li>性价比与ROI方面，尽管昇腾950DT单价约20万元仅为B200（约40万元）一半，但按80%负载全年8760小时测算，单张B200年毛收入达278.66万元（比昇腾103.28万元多175.38万元），每万元硬件年回报B200为6.97万元（回本周期52.5天）优于昇腾的5.16万元（回本70.7天），且B200还具备训推一卡多用降低闲置与大参数互联优势。</li>
+<li>部署规模测算显示，单台昇腾UBL128集群按70%平均占用每天产出约3T token，对比DeepSeek当前日均约200T token输出量仅需65台集群即8320块950DT；据此推算彭博社报道DeepSeek拟在内蒙古乌兰察布1GW数据中心采购/部署的至少16万颗昇腾950DT，目前推理端利用率保守估计不足采购量的20%，余下芯片大概率用于探索训练端突破。</li>
+<li>在国外高端显卡封锁加剧的背景下，该开源代码提供了包含长上下文缓存管理、Prefill/Decode分离调度和专家路由优化的可复用生产模板，大幅降低国产模型厂商适配昇腾的试错成本，并可通过昇腾承接0.5T级推理流量从而解放国内存量高端英伟达卡补充训练需求。</li>
+<li>技术短板同样清晰：目前DeepSeek仅完成了0.5T左右参数模型的昇腾推理最优化，1T乃至5T以上大参数模型的All2All专家通信、动态负载均衡和跨节点KV缓存共享在国产卡上的推理与训练仍未跑通或故障频发，美团万亿参数LongCat模型的全链路国产自训练在业内仍是个谜。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>1、DeepSeek开源昇腾推理代码，数据项的对比对象大概率是昇腾 950DT VS英伟达B200，核心是DeepInfer推理框架原生前置要求2、昇腾 950DT VS英伟达B200，后者的ROI、单流输出效率、每卡每小时的收入完胜前者。另外，关于后者，市场不可忽视一卡多用的解决闲置问题的优势，回本时间会大大缩短3、目前0.5T参数的整套推理解决方案诞生，利好后续的国产适配。又卡在国外加强封锁的节骨眼上，更核心的在于推理端解放国内存量的高端显卡，来用于训练，缓解模型迭代缺卡现状；不过，对比之下美团万亿的LongCat模型国产训练仍然是个谜</p>
+<h2>正文</h2>
+<h2>1、背景</h2>
+<p><b>2026年12月1日晚，DeepSeek正式开源了其内部推理框架DeepInfer在华为昇腾平台上的生产级推理代码，同步放出线上运行实测数据。值得注意戴是，这套代码目前已承接DeepSeek V4.1 Flash的大规模生产用户流量。整体对比数据如下，截图来源于DeepSeek官网：</b></p>
+<p><b>从截图的报告数据来看，左边的国产显卡明确是昇腾 950DT-PC16 UBL128，再结合DeepInfer推理框架原生后端只支持昇腾950系列 + SM100架构GPU（B200/GB200），以及单卡的数据表现，大概率竞品指的是英伟达的B200系列</b></p>
+<p><b>图片中比较醒目的对比包含两点：</b></p>
+<ul><li><b>输出价值对比：17.6美元/小时对比47.5美元/小时的收入差距，相差了大概2.7倍的价值。上述是在DeepSeek V4.1 flash token价格较低的情况下得出的结论。但是，一旦token的价格上涨，这部分价值倍数差距导致的整体集群单位时间内的收入，还要被放大</b>- <b>解码速度：在单流的输出速度指标中来看，238.9token/s的输出速度远远领先137.9的指标。可能非从业者感觉不到输出快慢的差距，但是在高并发和大量用户使用的coding场景，有限的输出效率极大的影响用户体验以及工作效率。另外，按照指标的测算结果来看，如果想要达到英伟达100块芯片的总解码吞吐量，理论上就需要大约241块昇腾芯片</b></li></ul>
+<h2>2、二者的性价比估算</h2>
+<p><b>从裸机的单价来看，昇腾950系列的价格再20万元/块左右；B200显卡的价格在40万/块左右，二者的价格差距是1倍左右，依赖相差了大概2.7倍的价值估算，英伟达的性价比还要更高。并且，考虑到DeepSeek V4.1 flash本身在552B较小的参数规模下的情况，互联损失会比较小；如果在大参数模型的前提下，笔者认为依赖不同厂商之间的技术成熟度和先进性，这块价值差距会被放大。在这个前提下，假设还是以DeepSeek V4.1 flash模型为例，二者年度产生的价值差如下（忽略硬件成本本身的折损）：</b></p>
+<p><b>固定前提基础条件，即：</b></p>
+<ul><li><b>昇腾 950DT：硬件 20 万 / 卡，80%负载年收入口径：约117.9元/卡・小时</b>- <b>B200：硬件 40 万 / 卡，80% 负载年收入口径：318.1元/ 卡・小时</b>- <b>基准：全年 7×24 不间断运行，一年小时数为8760h</b></li></ul>
+<p><b>全年单卡毛收入是：</b></p>
+<ul><li><b>950DT 单卡年毛收入：117.9元/卡・小时 * 8760h = 1032804元</b>- <b>B200 单卡年毛收入：318.1元/ 卡・小时 * 8760h = 2786556元</b>- <b>二者的毛收入差额是：2786556元 - 1032804元 = 1753752元 / 卡・年</b></li></ul>
+<p><b>按每万元硬件投的年回报（ROI 口径）对比来看：</b></p>
+<ul><li><b>950DT： 1032804 / 20 = 51640.2元 / 每万元硬件・年</b>- <b>B200：2786556 / 40 = 69663.9元 / 每万元硬件・年</b></li></ul>
+<p><b>最后，二者的投入回本周期也不同，B200计算显示的回本周期是52.5天，而昇腾 950DT的回本周期是70.7天。即在DeepSeek提供的基准剖面前提下（97.2% 缓存命中、80% 负载、长上下文 Agent 流量）。同样80%稳定负载、全年不停机的单张B200一年比单张950DT多营收约175.38万元，以及从资本效率看，每投1万元硬件，B200每年多赚约1.8万元营收</b></p>
+<p><b>另外，这里仅仅看到的是作为推理端二者的对比。但是，在折损视角下还有卡本身场景适配性的优势会展现出来。通常情况下，B200不仅仅在推理端有性价比优势，在训练端同样配套成熟技术和案例，这种一卡多用的模式尽可能会拉高卡的复用率，潜在的指标无法显示这种复用效果下带来的价值增值。</b></p>
+<p><b>另外，一台昇腾UBL128卡集群在DeepSeek公司的情况，按照报告中的平均缓存命中率，满载条件下一天可以产生约4.6T的token，保守估计按照70%的平均占用量来算，一天平均在3Ttoken左右。截止目前，Deepseek一天的输出量大概在200T左右，所以65台昇腾UBL128卡即可满足Deepseek官方的推理需求，即8320块950DT。根据之前的彭博社消息显示，DeepSeek 计划采购/部署至少16万颗昇腾950DT，落地在内蒙古乌兰察布1GW吉瓦级数据中心，用途是推理，即支撑DeepSeek V4.1 Flash 线上API服务，保守估计不足采购总额的20%的利用率，其他卡的使用情况待确定</b></p>
+<p><b>值得注意的是，可能有投资者疑惑其为何更大规模参数的对比测试，然而实际情况是早在2026年9月，DeepSeek官方公告中显示：DeepSeek V4.1-Flash评测能力已经全面超过DeepSeek V4-Pro，并且公司正在计划有序下线DeepSeek V4-Pro。所以，官方是本着最强模型在不同卡上的对照模式</b></p>
+<h2>3、DeepSeek开源昇腾推理代码对市场的几点启示</h2>
+<p><b>1、开源时间点卡的非常好：目前这个时间点，恰好美国算力资源封锁加剧，国外高端显卡被封锁，国产卡替代的关键时期，DeepSeek这组数据和开放适配的工程，直接可以帮助市场模型厂商按需适配和更新，以应对推理需求，这部分利好国产卡的市场推广，即模型厂商做好了硬件的适配，只需要按照案例来落地：国内AI厂商在算力受制约的前提下，只能吃老本，普遍将面临算力供给不确定性的风险，国产化替代已经从可选路线变成刚需路线。之前昇腾生态缺乏整体推理的适配落地，DeepSeek此次开源的不是简单的代码，而是已经承接 V4.1-Flash大规模线上流量、经过真实生产打磨的DeepInfer昇腾版本，包含长上下文缓存管理、Prefill/Decode 分阶段调度、专家路由优化等整套工程方案，这份开源代码相当于一套可复用的模板，直接降低昇腾适配的试错成本与研发投入。另外，推理替代的同时，可以节省部分存量的高端卡来补充训练的需求，从而缓解训练卡受限的带来的阻力，推动模型的部分更新</b></p>
+<p><b>2、真正意义上展示当前国产卡和顶尖生态卡的差距，面对现实的同时，实际指标更加直接：此次DeepSeek同步放出同模型、同流量结构下昇腾950DT与B200的完整生产观测数据，把吞吐、单流解码速度、首字时延、单卡小时收入等指标全部量化，也是让市场能够直面当前国产算力与全球顶尖算力的真实差距。但这份数据的意义在于，看到差距等本身，也证明昇腾950DT已经具备稳定承接商业化推理流量的能力，是合格的商用算力底座，并非只能用于测试，局限性和场景的适配性在数据报告中可以一目了然。技术的输出也减少了市场试错的风险，利好昇腾系列</b></p>
+<p><b>3、以DeepSeek的能力当前也仅完成了0.5T模型推理端的最优化，1T以上甚至5T以上参数模型的推理端优化并没有实际指标出现（可能技术上还需要深度适配），是一种遗憾。这种遗憾之下，更加说明了国产卡在1T参数规模上训练端的不足，即便优秀如DeepSeek，也未完成全量模型落地：大模型推理的核心难点在于All2All专家通信、动态负载均衡、跨节点KV缓存共享，随着参数量、专家数量扩张，卡间通信量会指数级上升，对芯片互联带宽、集群组网、框架调度能力提出高要求。这也是行业从业者的一个直观体感，即故障率在大规模参数模型下会频发，周末上海交流会某infra同行会同英伟达的同行交流过该事项，暂时未能很好解决。所以，美团的万亿Longcat模型的全链路自训练方案，在行业中一直是个谜</b></p>
+<h2>4、总结</h2>
+<p><b>1、DeepSeek相当于帮昇腾系列做了一整套技术的适配，以及公告市场最新的对比数据。尽管性价比对比英伟达顶尖显卡劣势较为明显。但是，受限于目前被封锁的市场，其接下来的利好较大</b></p>
+<p><b>2、通过DeepSeek的报告数据来看，万亿参数以上的模型推理单卡效果仍然需要有待观察。但是，此次的优势是解决0.5T左右规模参数模型的推理适配，大体上节省部分高端显卡资源，以补充资源不足情况</b></p>
+<p><b>3、尽管DeepSeek被曝光采购了16万块昇腾系列显卡，但是其本身也有英伟达高端显卡。目前的模型训练，仍然聚焦在英伟达显卡上。但是，这个量级的国产卡采购，DeepSeek必然也有突破训练端的想法，保守估计其本身推理的用卡量不超过采购量的20%</b></p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

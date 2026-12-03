@@ -1,0 +1,227 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.03 | AC | Cloud | AWS reInvent 2026 Agentic AI Data Stack Aurora Branching and Context</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.03 | AC | Cloud | AWS reInvent 2026 Agentic AI Data Stack Aurora Branching and Context</h1>
+<p class="orig">原标题：AWS Agentic AI 与新兴技术副总裁 Swami Sivasubramanian 博士：AWS重构Agentic AI数据底座——从数据库分支到语义上下文</p>
+<p class="tags">#aws #agenticai #duckdb #database #context</p>
+<p class="meta">AceCamp · 2026-12-03 11:49 · article 70569962</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>2026年12月3日AWS re:Invent主旨演讲披露，Gartner对全球2000余名CIO和高管的调研显示企业探索的AI用例数增至约四倍但落地成功率完全没有提升；亚马逊内部已有超2700个团队部署Agent，2026年AWS Q委托任务超1.4亿项，AWS Transform累计节省相当于1674年工作量，Cairo处理近80亿次模型请求，AWS Quick处理数百亿次请求。</li>
+<li>为适配Agent每小时112次代码提交的高频迭代，Amazon Aurora推出三项预览能力：支持动态脱敏与CI/CD联动的Database Branching、单集群容纳数千隔离组并支持数秒迁移的Data Groups、以及免ETL实时同步Apache Iceberg格式至S3 Tables；同时AWS在20项服务推出超100张Iceberg系统表，并通过“WAL on S3”架构将Data Catalog吞吐提升约10倍。</li>
+<li>分析计算方面，单台服务器硬件较2007年提升约50倍且超95%查询可在单机完成，DuckDB在普通MacBook上实测2秒完成30亿行（约300GB）CSV字符串聚合、13秒完成地理围栏关联、0.03秒完成并行窗口运算；针对占数据字节主体的不足5%重负载查询，DuckDB推出分布式多租户引擎DuckDB Scales支撑新版Amazon Athena（已开启Public Preview，计划2027年初商用并开源DuckDB Scales）。</li>
+<li>数据安全上，AWS推出将策略直接挂载于S3数据对象的Data Grants机制，粗粒度请求直接由S3校验放行，细粒度过滤委托给Athena或Lambda等受信任引擎执行，该策略语言参考实现计划于2027年初正式开源。</li>
+<li>语义与生产力层面，AWS Context构建统一Context Graph解决非结构化语义缺失与语义漂移，实测使发票逾期测试的工具调用减少超50%、Token消耗降低75%以上；AWS Quick推出行业专家包（首发生命科学连接500+数据集）、Quick Docs（2026年12月GA）及Quick Sheets/Slides（2027年初），并将DevOps Agent升级为正式商用的AWS Ops Agent。</li>
+<li>企业实战方面，达美航空（日均5000架次航班）依靠统一网关与双阈值Kill Switch在两个月内上线首个受监督生产级Agent；力拓集团用数周梳理运行30年的5000余张表与140余个应用；Cox Automotive（2.9万员工、8000名工程师）2026年部署超173个AI驱动流程节省逾2万工时，研发移动速度与吞吐提升约40%、代码质量提升近50%，并规划2027年全面铺开Agentic AI。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>纪要源于：2026 年 12 月 3 日，Amazon Web Services 发布的 AWS re:Invent 2026“Data &amp; AI” 主旨演讲，主讲人为 AWS Agentic AI 与新兴技术副总裁 Swami Sivasubramanian 博士，另有 Andy Warfield、Francesca Vazquez（AWS）及 DuckDB 创始人 Hannes Mühleisen 参与。</p>
+<h2>正文</h2>
+<p>以下为访谈全文：</p>
+<p>Q&amp;A</p>
+<p>当前企业在将AI Agent投入生产环境时面临哪些主要现实挑战，实际落地规模与成功率呈现何种特征？</p>
+<p>许多企业在生产环境中难以让Agent取得有意义的实际成果。虽然公开宣传与演示往往展示顺利的应用效果，但现实中面临诸多阻碍，例如演示中表现完美的Agent在接入真实业务数据后停止工作，或因无法确立合适的信任模型而卡在安全审查环节。Gartner对全球2000多名CIO和高管的调研显示，各企业探索的AI用例数量已大致增加至原来的四倍，但落地成功率完全没有提升。</p>
+<p>数据基础设施对Agent规模化落地具有怎样的支撑作用，亚马逊内部存在哪些规模化应用实践？</p>
+<p>Agent的核心驱动力在于数据基础设施。Agent与数据基础设施之间形成良性飞轮是突破POC困境并迈向生产环境的关键。构建Agent通常从模型与框架出发，配置工具、明确目标后接入海量数据，让Agent自主进行推理、执行和校验的闭环。不同于系统针对人类设计的低频交互，Agent以机器速度运行，若底层数据基础设施无法跟上，便会成为整体架构的瓶颈。在亚马逊内部，已有团队构建的Agent用于日常任务分流与站会总结，被全公司超过2,700个团队采用；仅在2026年，用户向AWS Q委托的任务量便超过1.4亿项；AWS Transform现代化服务累计为客户节省相当于1,674年的工作量；Cairo处理了近80亿次模型请求。这些场景表明Agent的成功高度依赖数据底座。</p>
+<p>在Agent主导的应用开发场景下，传统关系型数据库面临哪些核心痛点？</p>
+<p>关系型数据库面临来自研发迭代速度的严峻考验。在开发团队达到每小时112次提交的高频节奏下，数据库成为制约效率的瓶颈，暴露出三方面需求：第一是快速实验能力，Agent测试每个新构想都需要一份即时可用的真实生产数据副本，若依赖提交工单、DBA审批、数据复制、恢复及PII脱敏等传统流程，往往需要耗费数周时间；若改用共享测试库，则Schema的变更极易互相破坏测试。第二是敏捷构建能力，数百个构想被迅速转化为应用和功能，每个应用都需要数据库支撑，若为每个实验分配独立集群会导致成本激增，而整合在单个共享集群中又会丧失灵活性，无法单独进行加密、备份恢复或迁移。第三是数据打通需求，实时交易数据库与离线分析系统之间的界限逐渐模糊，Agent需要即时访问全量数据，若为每个新增数据源与新Agent搭建并维护ETL管线，不仅架构繁琐，而且无法支持跨源敏捷分析。</p>
+<p>为适应Agent的高频开发与实时数据需求，Amazon Aurora推出了哪些新特性及其技术运作机制如何？</p>
+<p>针对上述痛点，Aurora推出了三项处于预览阶段的核心能力：</p>
+<ul><li>Database Branching for Aurora PostgreSQL：允许每个Agent拥有生产数据库的独立隔离版本进行测试，完全不影响生产环境。其机制类似GitHub代码分支，分支继承父集群与网络配置，并自动应用动态数据脱敏，无需实际迁移数据即可保护敏感和机密信息。计算资源在测试运行时自动扩展并在闲置时缩容，可直接与GitHub Actions或AWS CodePipeline联动，在分支发起PR并在任务完成时自动销毁，支持代码与数据库变更在真实数据上同步验证。- Data Groups for Amazon Aurora：单集群内支持容纳成千上万个数据组并进行统一单元化管理。每个数据组独立拥有专属加密密钥，并支持单独执行备份与恢复而不影响相邻数据组。当某一实验业务规模快速扩张超出共享集群负载时，系统可在数秒内将其平滑迁移至独立集群，无需提前预估并分配专属容量。- Aurora PostgreSQL integration with Amazon S3 Tables：Aurora可将选定数据持续以开放的Apache Iceberg格式同步复制至S3 Tables中，数据在数分钟内即可就绪。Athena、EMR、Redshift及其他兼容引擎能够无缝发起直接查询，无需搭建和维护ETL数据管道，即可消除实时交易与离线分析之间的数据割裂。</li></ul>
+<p>现代数据目录（Data Catalog）需具备哪些核心特征以支撑Agent的高效运转，AWS在此领域进行了哪些架构革新？</p>
+<p>Agent探索数据并构建应用的前提是能够快速定位所需资源，因此数据目录需具备完备性、丰富性和极高的访问性能：</p>
+<ul><li>完备性：改变过去由人类主动注册数据资产的模式，目录需具备自动感知能力。过去一年中已跨16项服务实现对57种数据资产类型的自动注册，资产一旦创建即刻呈现在目录中。- 丰富性：将系统运行产生的海量运维与元数据沉淀为开放资产。继两年前推出S3 Tables将存储桶对象元数据发布为Iceberg表后，2026年AWS在20项服务中推广系统表（AWS System Tables），生成超过100张系统表，全部以开放Iceberg格式直接落入用户账户。Agent可跨服务联合查询元数据，例如通过关联目录表清单、Athena/Redshift/EMR查询历史以及S3存储清单，直接统计出超过90天未被查询且占用近1PB存储的冷数据表。- 高性能：针对Agent带来的高并发访问负载重构了目录核心架构。借鉴了业内采用的“基于S3构建预写日志（WAL on S3）”分布式服务设计模式，即将服务状态作为快照存储在S3中，利用低延迟预写日志实时流式写入状态变化，并由S3负责故障恢复。该重构使得数据目录的吞吐性能提升了约10倍。所有元数据均保持开放的Iceberg格式存储于用户账户中，避免平台锁定。</li></ul>
+<p>硬件形态变化如何驱动分析型数据库底层架构演进，DuckDB实现单机高性能分析的核心机制是什么？</p>
+<p>单台服务器的硬件配置相比2007年提升了约50倍（涵盖计算核心、内存及网络带宽），现代单台笔记本电脑的算力已超越昔日的机架式服务器集群，使得传统需要多机分布式处理的任务能够在单机高效完成。DuckDB作为开源分析型SQL数据库，采用区别于传统数据库（如PostgreSQL的Tuple-at-a-time逐行处理模式，通常CPU利用率仅为5%至10%）的处理机制：</p>
+<ul><li>向量化与并行计算（Vectorized &amp; Parallel Processing）：DuckDB采用批处理模式读取数据（例如每批4行），并将批大小严格适配CPU高速缓存。数据在缓存内的高速访问大幅减少延迟，配合数据流水线处理（第一批数据离开磁盘即刻预取第二批），能够将CPU利用率拉升至接近100%。- 原生高效分析能力：支持零配置解析多类文件格式与方言（无需指定CSV方言即可直接推断Schema），内置单遍扫描算法（Single-pass algorithm）快速生成数据统计摘要，自动利用多核并行能力直接将大规模CSV高效转换并编码为Parquet格式。在实测中，DuckDB可在普通MacBook上针对30亿行数据（整整一年、365个CSV文件构成约300GB的数据集）在2秒内完成全表字符串聚合计算，在13秒内完成跨30亿行地理坐标数据与港口地理围栏的高复杂度关联与去重分析，并在0.03秒内执行完成针对港口间船舶日流量变动的复杂并行窗口函数运算。结合Claude等大语言模型时，可基于单次提示词（One-shot）直接在全量30亿行数据集上生成交互式Web分析应用。</li></ul>
+<p>DuckDB Scales 的架构设计与技术特性是什么，它与 Amazon Athena 的集成及开源计划是如何规划的？</p>
+<p>在数据查询分布中，超过95%的日常查询可在单台主机上完成，但剩余不足5%的查询在 Athena 等服务中实际占据了绝大部分的数据处理字节量，呈现出明显的幂律分布。针对这类高负载计算，DuckDB 推出分布式版本 DuckDB Scales，支持查询横向扩展并在分布式主机集群上执行。其架构借鉴了 Spark 等分布式任务调度系统，但独立工作节点（Worker Node）采用 DuckDB 原生代码执行引擎。在设计理念上，DuckDB Labs 借鉴了类似 S3 的云原生构建思路，建立了大规模多租户计算资源池。当查询需要扩展成大量任务进行扫描等操作时能够按需突发调用远超独立配置集群数量级的算力，而在查询缩容时，释放的计算资源可供其他主机复用，从而兼顾了极端突发算力需求与共享多租户集群的成本及利用率优势。</p>
+<p>在产品落地与开源规划方面，由 DuckDB 提供支持的全新版本 Amazon Athena 已开启公共预览（Public Preview）。Athena 团队与 DuckDB Labs 团队正在持续推进代码的成熟度，DuckDB Labs 计划在明年（2027年）初 Athena 新版本正式商用的同时，将 DuckDB Scales 代码完全开源。此外，DuckDB 保持了其多端适用的轻量与灵活性，不仅能在云端扩展，还可直接运行在 Agent Harness、浏览器标签页、Notebook、笔记本电脑、应用程序内部以及工厂机械臂等各类边缘端。这使得本地笔记本电脑上编写的代码能够直接无缝运行在规模化的 Athena 中，改变了传统“将数据导出至独立分析平台”的模式，实现直接基于数据就地构建分析能力。</p>
+<p>面对 AI Agent 带来的数据安全与访问控制挑战，AWS Data Grants 提出了怎样的解决机制与开源推进时间表？</p>
+<p>随着 AI Agent 具备自主发现与调用数据的能力，企业对其权限控制的需求日益迫切。长期以来，访问控制面临着策略表达能力与保护全面性之间的矛盾权衡。在存储层面，控制策略虽能全面覆盖所有访问路径，但仅能识别对象、表等基础粗粒度结构；而在计算引擎或数据目录层面，虽能理解行列、单元格乃至视频帧等细粒度业务语义，但会将安全性限制在该网关的性能、功能与特定引擎绑定中。</p>
+<p>为此，AWS 推出了名为 Data Grants（数据权限）的新机制，核心思路是将“策略解释”与“存储直接执行”进行解耦，主要包含以下机制：</p>
+<ul><li>策略直接挂载于数据本身：例如在 DuckDB 中授予协作者访问 S3 中 Parquet 文件的权限，该授权不留存在引擎层，而是作为策略像文件权限一样直接附加在数据上。当协作者发起针对整对象的全量查询时，S3 直接校验授权并允许 Get 请求通过，由本地 DuckDB 完成数据处理。- 细粒度权限委托与信任引擎过滤：当策略设置为限制性更强的细粒度权限（例如仅允许统计 Agent 读取单列）时，S3 本身无需解析文件内部内容与复杂策略。在感知到自身无法直接满足请求时，S3 会拒绝直接访问，并依据策略向请求端返回所信任的过滤引擎列表（如将 Athena 列为受信任引擎，亦可支持用户在 Lambda 中编写的过滤器或外部引擎）。DuckDB 接收到信任列表后代表 Agent 将查询重定向至 Athena，由信任引擎读取文件并执行细粒度过滤后将单列数据返回给 Agent。- 确立存储边界不变性与开放格式解耦：确立存储为不可逾越的数据边界，无需理解具体上层应用即可实现全面防护；用户可自主定义受信任的过滤执行体，且不再受限于单一封闭体系。尽管 Iceberg 等开放格式至关重要，但仍需匹配解耦的权限架构以支持工具平滑演进。</li></ul>
+<p>在推进节奏上，AWS 计划在明年（2027年）初将 Data Grants 策略语言作为参考实现正式开源，随后逐步将其推广并集成至各项托管云服务中。</p>
+<p>达美航空（Delta Air Lines）是如何构建其 Agentic AI 基础架构与工程治理体系的？</p>
+<p>达美航空日常约有5,000架次航班运作，机长在推出前需执行15项独立检查单、涵盖数百个检查项，加上地面维修和签派检查，形成了以严格检查清单保障大规模快速安全运行的运营传统。面对 Agent 具备自主操作（订票、改签、退票等）而非仅仅问答的特性，达美航空确立了“Agentic Foundations”预检清单体系，构建了分层治理架构：</p>
+<ul><li>数据就绪度（Data Readiness）：作为清单的首要检查项，确保底层数据与语义层的一致性。如果数据不一致，Agent 仅会以极高确信度大规模自动化错误输出。- 身份流转与监督（Identity &amp; Human-in-the-Loop）：执行操作时必须携带其所代表的真实人类身份，采用 On-Behalf-Of（代表）令牌交换机制。用户身份在调用链中的每一个 Agent 和工具之间穿透传递，当下游系统执行改签等关键操作时，系统直接对发起请求的人类用户进行鉴权并在审计日志中完整归档。当前达美航空的所有 Agent 均运行在有人类介入（Human-in-the-Loop）的受监督模式下。- 统一网关与管控中心：达美航空内部所有的 Agent、MCP（模型上下文协议）工具与知识库均统一接入该网关。网关只放行在企业注册表中通过审批的访问请求。- 单一流水线交付与构建期门禁（Centrally Defined Pipeline）：所有 Agent 和 MCP 服务器必须通过唯一集中定义的流水线部署至网关后方，以此减轻开发团队负担并强化治理。变更在交付前必须生成证据链并通过测试、代码覆盖率、Evals 评测、可观测性及安全扫描，任意一项未过均会中断构建。评测引入 AI-as-a-judge 机制，并集成 AWS Greenlight 以赋予 Agent 确定性置信度，任何团队均无法覆盖门禁规则。- 全链路追踪与运行时双阈值熔断机制（Tracing &amp; Kill Switch）：在编写业务代码前即建立会话回放基准，实现从用户端到工具端的端到端追踪。生产环境中持续对线上会话样本打分，监测答案的准确性、事实依附度及工具调用的正确性，版本上线采用金丝雀发布并在质量下跌时自动回滚。针对安全底线，达美航空自主设计了运行时双阈值防护机制：第一级为警告阈值，触发人工排查；第二级为熔断阈值（Kill Switch），一旦指标越界，网关可在数秒内切断流量，支持按单一工具、单一 Agent 或全网关粒度手动或自动触发。- 团队工程模式转型：采用规范驱动开发（Spec-Driven Development），团队规模由“两张披萨”精简优化为“单张披萨团队”（One Pizza Team）。通过架构师与 AI Champions 标兵群体在真实业务中验证实践，随后辐射指导数千名工程师，最终推动达美航空首个生产级 Agent 在两个月内完成从规划到上线的全流程。</li></ul>
+<p>AWS Context 解决了 AI Agent 应用中的哪些核心痛点，其技术实现架构与运行效果如何？</p>
+<p>随着前沿模型对行业通用知识理解的加深，其对企业特定业务语义的缺失成为主要瓶颈。传统通过在 Prompt 中复制粘贴来传递业务含义的方式容易导致理解偏差与错误扩散。AWS Context 将“上下文/语义”定义为与计算、存储、数据库及分析同等重要的基础堆栈，主要解决三大技术难题：</p>
+<ul><li>挖掘未书面化语义：结构化数据在 Glue Data Catalog 等组件中已有体现，但大量企业信息分布在 S3、SharePoint 文件夹的文档以及 Salesforce、Jira、ServiceNow 等 SaaS 应用的非结构化数据中，跨系统实体关系未被显式记录。AWS Context 基于现有 Glue 目录结构，自主读取文档与业务应用，构建统一的 Context Graph，并能自动识别并标记定义冲突（如 Wiki 账单页与 Jira 工单中的过期规则冲突）。- 消除重复的数据管道集成（Endless Plumbing）：内置检索器。数据源仅需连接一次，Agent 通过统一的检索 API 或 MCP 进行单次调用。例如查询“上季度活跃客户数”，Context 可通过知识库获取“活跃”的最新业务定义，沿图谱路由至 Aurora 关系表定位客户记录、并在 S3 Tables 中获取交易记录，整合成包含引文字据的单一答案。- 解决语义漂移（Meaning Drift）：不同业务线对同一指标定义不同且随时间变化。Context 持续扫描图谱中的重复、冲突、陈旧定义及歧义。当 Agent 首次探索出复杂问题的正确解答路径后，系统支持用户 Opt-in（选择启用），经团队审核批准后将其沉淀为可复用的技能模块，并持续沉淀专家的纠偏反馈。在本体定义上，企业可从零构建、导入已有本体或由 Context 自动生成草稿；指标规则变更时（如财务部将活跃周期从30天调整至90天），审批通过后全域 Agent 即可同步生效。</li></ul>
+<p>在实测对比中，针对“有多少笔11月份的发票将达到逾期截止期限”的测试，未配置 Context 的 Agent 需3次尝试才定位到账单页面，在 Jira 工单（14天重试窗口）与实际规则（5天）间发生误判，最终耗费18次工具调用且得出错误数值（8笔）；而配置 AWS Context 的 Agent 通过单次 API 调用即在图谱中直接定位页面、表及列，识别出5天真实截止期并返回正确答案（9笔）及引用出处，工具调用次数缩减超过50%，Token 消耗减少75%以上。</p>
+<p>在安全与治理方面，Context 仅呈现请求者权限范围内的数据，并在源头再次进行权限校验；全流程支持链路回放，记录 Agent 经过的路径、所用规则与引用源；上下文数据保留在客户私有账户内，进行静态及传输加密，严禁用于基础模型训练，未经内部批准不进行团队间共享。目前 Context 支持接入 Bedrock、Agent Core、Strands、Cloud Code、Cairo、Quake 等各类运行时的 Agent 及 MCP 集成。</p>
+<p>AWS Quick 产品的演进脉络、行业化能力与最新生产力套件的发布节奏是什么？</p>
+<p>AWS Quick 的前身为 QuickSight，在处理“环比收入增长”等自然语言查询时，团队较早构建了连接语义与底层数据的知识图谱用以识别指标定义。仅在2026年，Quick 已处理数百亿次请求。围绕 Context 基础层，AWS Quick 推出了多项能力与产品规划：</p>
+<ul><li>行业化套件 AWS Quick for Industries：针对行业专属标准与词汇表，推出预置的行业专家包。首发面向生命科学行业（Life Sciences），已在单一受治理的工作空间内直连 AWS 开放数据集注册表（Registry of Open Data Sets）中的500多个生命科学数据集，并集成 Causally 科学推理等合作伙伴能力。- 实时动态生产力套件（Quick Docs &amp; Quick Sheets）：针对传统财务等部门导出数据仓库报表至电子表格导致数据即刻失效的痛点，Quick Docs 和 Quick Sheets 直连 Context、数据仓库（如直接拉取 Redshift 列数据）、电子邮件及 Slack。当有最新数据变更时，系统可向用户告警并一键同步更新表格与文档内容。Quick 管理员已可申请 Quick Docs 的预览版访问权限，该功能定于2026年12月正式可用；Quick Sheets 和 Quick Slides 计划于明年（2027年）初相继推出。- 主动式协同能力（Proactive AI）：基于上下文感知，Quick 可自主分析团队沟通并主动采取行动。例如在捕捉到团队内部针对 Managed Agents 构建方案的讨论后，Quick 能主动开展调研并自动生成汇报幻灯片，按日推送相关决策分析报告。</li></ul>
+<p>AWS DevOps Agent 向 AWS Ops Agent 的演进背景是什么，全新正式商用版本具备哪些核心功能？</p>
+<p>2025年推出的 AWS DevOps Agent 作为全天候软件变更与运维助手，已被数千家客户投入生产环境，其中如 Nubank 等客户实现了在40分钟内完成全套灾难恢复。</p>
+<p>伴随业务深入，各团队针对网络、FinOps、Well-Architected 等细分领域独立开发了专项 Agent，但也带来了架构摩擦：多个专项 Agent 各自为战导致系统优化局限于“局部最优”而非“全局最优”，且每个 Agent 都需要独立的权限配置和工具集成（例如重复对接 GitHub）。</p>
+<p>为消除割裂，AWS 将底层上下文环境进行统一整合，正式推出下一代演进版本——AWS Ops Agent，并宣布现已正式商用（Generally Available）。AWS Ops Agent 支持工具的一次性集中连接，具备在变更发布至生产环境前进行预审审查、加速从故障排查到可审批修复方案落地、以及深化针对 AI 工作负载与架构的专业支持等能力。其中，针对网络与 FinOps 的专项支持能力目前处于预览阶段。</p>
+<p>AWS在支持企业应用智能体方面有哪些核心能力布局，企业落地智能体需实现哪些关键转变？</p>
+<p>AWS前沿AI工程与服务团队每年在超过90个国家开展平均5,500多次客户合作，支持AWS数据库和分析服务免费创建和存储上下文图（Context Graph），帮助客户获取实际业务成果。企业落地智能体需要完成三项关键转变：</p>
+<p>从猜测转向看清。多数团队在系统出现故障时才发现隐藏的业务规则。力拓集团（Rio Tinto）拥有运行30年的矿山到航运供应链系统，涵盖超过5,000张数据表、80个模式和140多个应用程序，此前通过人工梳理耗时数月且仍不完整。在进行系统改造前，其引入智能体在数周内梳理出全套资产、隐藏依赖关系和业务规则，将该系统图谱沉淀为后续现代化改造项目可复用的上下文。</p>
+<p>从单纯求快转向追求正确。系统需融入领域专业知识。NBA（美国职业篮球联赛）与工程团队合作，将篮球专业逻辑应用于实时追踪数据，实现了超过97%的投篮分析准确率。</p>
+<p>从后置附加转向原生构建。多数团队将治理审查置于最后阶段导致落地停滞。达信在首个用例中从第一天起内置审计控制，项目启动后约两个月即投入生产并持续自主扩展。</p>
+<p>Cox Automotive在AI与数据战略方面经历了怎样的演进，取得了哪些业务与工程维度的成效？</p>
+<p>Cox Automotive的核心决策是从“数据优先、AI赋能”升级为“AI优先、数据差异化”。约十年前公司决定打通并统一数据；2018年决定全面上云迁移至AWS；两年前（2024年）在参加re:Invent后决定全面投入Agentic AI。该统一数据与上下文作为杠杆支撑了其2.9万名员工与13个主要品牌，每年支撑170亿次车辆估值计算。</p>
+<p>在研发提效方面，目标从“提速20%”转向“提速20倍”，将软件开发重塑为智能体软件开发，分波次推进，首波建立的护栏由后续波次继承，且代码上线始终保持人类责任制。8,000人的工程团队实现了移动速度提升40%、吞吐量提升约40%、代码质量提升近50%。</p>
+<p>在业务解决方案方面，目前已有超过100个面向客户的AI驱动解决方案在市场上运行。以虚拟联络助手（Virtual Contact Assistant）为例，该产品覆盖超过1,000家汽车经销商，交互响应速度提升25倍，客户互动参与度提升10%。</p>
+<p>Cox Automotive在全公司推广智能体过程中为何选择暂停扩展，其整体架构与AWS合作考量是什么？</p>
+<p>在业务验证成功后，公司没有盲目跑马圈地，而是主动暂停规模化扩展以夯实底座。为了让每个团队都能基于实时数据构建安全的智能体和工作流，公司优先统一构建了身份认证、数据连接与安全护栏，打造出“框架内的自由（Freedom in a Framework）”机制，使各业务团队能够直接在统一平台上安全运行。</p>
+<p>选择与AWS全面合作的核心原因在于高信任度与技术创新速度。AWS提供了包括Amazon Bedrock在内的多模型选择，以及能够原生处理内置安全与风险防范的打通栈（Connected Stack）。这种底层能力是企业级应用的核心底线，AWS在规模化交付与企业安全方面具备成熟能力，可支持快速协同创新。</p>
+<p>在统一平台框架下，Cox Automotive全员应用AI取得了哪些成效，未来有何规划？</p>
+<p>在统一框架下，市场营销、财务、招聘等各职能部门均与工程师基于同一基础构建工作流与智能体。2026年年内，各业务部门已累计部署超过173个AI驱动流程，节省工时超过2万小时。例如，FP&amp;A团队使用AWS快速工具，将CFO此前需要3天以上准备时间的汇报材料缩短至1小时内完成；另有团队成功连通了此前无API的自研内部系统，实现了多年的跨系统信息调取。每一个新建工作流都在为统一的上下文沉淀价值。公司目前正在探索AWS Context并关注DuckDB，以进一步加深数据理解与处理效率。2027年将成为Agentic AI深入覆盖公司每个业务环节的关键年份。</p>
+<p>AWS面向智能体AI（Agentic AI）构建了怎样的技术架构，如何重新定义底层数据基础设施？</p>
+<p>当成千上万个智能体以机器速度协同工作时，传统数据基础设施假设已不再适用。在最新技术栈中：</p>
+<p>最底层为云与AI基础设施；</p>
+<p>数据层实现了数据库与分析平台的无流水线（Pipeline-free）打通。Aurora已全面适配智能体，智能体可自主在Aurora中测试自身变更，并伴随规模与构想增长实现无瓶颈扩展；在分析层，查询不再依赖远端引擎，计算引擎直接在开放数据上就地运行，免除跨工具传输；</p>
+<p>上下文成为与计算、存储、数据库和分析并列的全新基础构建块，将专家经验与业务含义输入系统，并支持在AWS数据库和分析服务间免费创建与存储上下文图；</p>
+<p>上层智能体运行于Agent Core，跨数据与模型构建，并由Greenlight提供支持的信任和深度框架进行治理；</p>
+<p>整个技术体系由统一的信任、治理与安全机制作为基石，确保企业工程师能够加速自动化重复劳动，赋能业务创新。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

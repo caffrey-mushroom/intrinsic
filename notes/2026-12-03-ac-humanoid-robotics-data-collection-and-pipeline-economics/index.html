@@ -1,0 +1,209 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.03 | AC | Robotics | Humanoid Robotics Data Collection and Pipeline Economics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.03 | AC | Robotics | Humanoid Robotics Data Collection and Pipeline Economics</h1>
+<p class="orig">原标题：人形机器人数采龙头专家谈国内外差距、数据管线能力及行业前景</p>
+<p class="tags">#robotics #embodied-ai #data-pipeline #simulation #ego-data</p>
+<p class="meta">AceCamp · 2026-12-03 13:56 · article 70569965</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>光轮智能主营仿真资产（已积累4万至5万个资产，单个虚拟资产定价数百元人民币）、Ego第一视角人类数据及定制化采集服务，客户涵盖英伟达、谷歌、Meta、Figure AI及国内模型厂商。</li>
+<li>2026年至今光轮智能对外销售数据约200万小时、收入约2亿元人民币（均价约100元/小时），通过外包采集并自持数千台定制设备，但单台每日有效产出仅3至4小时且每周有效增量不足2万小时。</li>
+<li>业务毛利率分化显著，定制采集因人力与设备成本仅15%至20%，而成品数据集复用售卖毛利率极高；当前全球不重复高质量Ego数据存量不超过50万至60万小时，光轮智能掌握20多万小时（占比超三分之一）。</li>
+<li>海内外定价悬殊，海外数据已从早期超100美元/小时降至30至50美元/小时，国内非正规Raw Data低至8至10元/小时；中国采集成本低于海外但高于墨西哥和印度，OpenAI已在印度和越南大规模采数。</li>
+<li>专家观察北美实验室在数据使用效率与训练思路上领先国内至少6个月，海外数据量约为国内10倍且效率高出20至50倍，2027年前沿实验室基础数据需求或由2026年底的50万小时跃升十倍至400万至1,000万小时。</li>
+<li>行业核心壁垒在于运动轨迹与事件级语义对齐的Data Pipeline能力（主要玩家为光轮智能、MaxInsight、简智），纯采集易沦为低壁垒分包商；长期看数据资产随模态迭代在半年至一年内快速贬值且面临北美采购政策风险，光轮智能230多亿元一级估值偏高。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>以下观点来自行业专家：1.国内外在数据采集与应用领域存在显著差距，专家观察到北美实验室在数据使用效率、方法论及模型训练思路上，至少领先国内约六个月。2.仿真资产主要是通过对实物进行渲染来制作的。在销售方面，一个成品的虚拟资产定价可能在几百元人民币。3.数据管线处理能力较弱的公司，其商业模式最终会转变为供应商角色。具体而言，这类公司只能从事前端的数据采集工作。</p>
+<h2>正文</h2>
+<p>1.请介绍一下光轮智能的主要业务构成？</p>
+<p>光轮智能的业务主要分为三部分。第一部分是仿真业务，光轮智能与英伟达在仿真引擎及仿真数据合成生成方面有合作，主要销售仿真资产，例如刚体、柔体、铰链等，以及室内实验室、操场等固定仿真环境。第二部分是Ego数据业务，即第一视角人类数据的采集与销售，通过头戴式设备采集后，直接出售给大模型公司、前沿实验室以及从事具身智能研发的公司，这是光轮智能的主营业务之一。第三部分是为客户提供定制化的数据采集与供应服务。</p>
+<p>2.目前国内数据采集行业的竞争格局如何？与海外市场相比存在哪些差异？</p>
+<p>国内外在数据采集与应用领域存在显著差距，我观察到北美实验室在数据使用效率、方法论及模型训练思路上，至少领先国内约六个月。海外机构，如OpenAI、英伟达、谷歌等，广泛运用Ego数据、Umi数据、真机数据、仿真数据及互联网数据，其数据量可能是国内厂商的10倍，而数据使用效率更是高出20至50倍，这导致国内的具身智能模型与北美相比存在巨大差距。</p>
+<p>国内的数据采集主要分为三类：第一类是真机数据采集，通过遥操作机械臂和机器人采集真实数据，用于特定场景的部署和后训练，2023年至2024年初成立的许多具身智能公司，如心动纪元、星海图、自被量等，多采用此方式。第二类是Umi数据，相关设备和数据供应商如简智行创、鹿明机器人，这类数据兼具真机后训练和Ego预训练的功能，有效性相对较好。第三类是Ego数据，其数据量最大，主要用于基础模型的预训练以增强模型能力，海外顶尖机构已有几十万甚至百万小时级别的训练数据积累。</p>
+<p>3.光轮智能在仿真业务方面的具体产品和商业模式是怎样的？</p>
+<p>光轮智能的仿真业务主要输出两类产品。第一类是仿真资产，这是已成型的商业模式，光轮智能为客户定制并销售各类仿真模型，如茶杯、洗衣机、冰箱、面膜袋等。目前光轮智能已拥有约四五万个此类资产，这些资产可以在仿真环境中用于机器人的强化学习训练。第二类是输出POC（Proof of Concept）解决方案，即在仿真环境和引擎中，使用如宇树科技的机器人本体及其URDF模型来训练特定任务，例如让机器人在仿真环境中搬运柜子或移动盒子，以实现概念验证的目的。</p>
+<p>4.仿真资产的制作方式和销售定价是怎样的？</p>
+<p>仿真资产主要是通过对实物进行渲染来制作的。在销售方面，一个成品的虚拟资产定价可能在几百元人民币。尽管是虚拟资产，但其价格较高是因为光轮智能致力于实现高度逼真的仿真效果，包含了对物体的摩擦、光影以及机器人感知所需的物理参数等细节的精确模拟。不过，仿真业务并非光轮智能的核心优势领域，相较于一些竞争对手（如北京的松印），光轮智能在这方面还有提升空间。</p>
+<p>5.光轮智能的主要业务模式是什么，主要客户群体有哪些？</p>
+<p>光轮智能的主要业务是通过供应商众包的形式采集数据，然后将处理完成的成品数据集销售给模型厂商。这一业务模式与MaxInsight等公司类似，它们通过在全球不同地点设立数据采集中心或在真实场景中进行采集。光轮智能的客户主要是北美及中国国内的模型厂商，北美的客户包括英伟达、谷歌、Meta以及Figure AI等。</p>
+<p>6.目前人形机器人相关的数据采集服务，其海内外市场的定价水平和差异是怎样的？</p>
+<p>此前，海外市场的年终合同定价较高，可达到每小时100多美元。当前价格有所下降，大约在每小时几十美元的水平，例如30至50美元。相比之下，国内市场的价格非常低，存在每小时仅售10元或8元人民币的原始视频数据（raw data）。这种巨大的价格差异主要是因为国内许多数据来源不规范，部分数据从蔬菜厂等非正规渠道收集，并通过二道贩子流转。这些小型数据供应商或众包平台会将这类数据以极低的价格出售给预算有限、合规要求不高的学术机构或买家，从而对正规的高价数据销售造成了冲击。</p>
+<p>7.从业务实质来看，数据采集业务的核心壁垒是什么？未来这些壁垒是否会面临挑战？</p>
+<p>从单一的数据采集业务角度看，其壁垒不高，核心要素仅包括一套采集设备和相应的人员。该业务的壁垒会逐渐被打破。相对的优势可能在于与前沿实验室的紧密沟通，使得数据获得大厂或前沿实验室的认证，从而具备一定的公信力，有助于销售。但这种公信力的说服力可能不如价格因素。另一个潜在壁垒是数据授权，海外厂商对此较为看重。不过，该业务面临着显著的不可预测性，受到行业变化、国际舆论以及北美对华政策等多重因素影响，例如有传闻称北美可能不再从中国采购数据，相关政策风向变化很快，使得未来业务（如下个月）难以预测。</p>
+<p>8.数据管线（data pipeline）在数据服务中扮演什么角色，其能力体现在哪些方面？目前行业内哪些公司在这方面做得比较好？</p>
+<p>数据管线是数据处理的核心能力，其壁垒高于单纯的数据采集。数据管线指的是对采集到的原始视频流进行一系列处理的能力。具体体现在：首先，对运动轨迹进行精准标注，标注的精准度直接影响最终训练出的模型效果。其次，对动作、事件级语义及其对应的时间戳进行标注和对齐，高质量的对齐同样能提升模型训练效果。因此，数据管线的核心是算法能力，它决定了数据标注的准确性和效率。在数据管线能力方面，光轮智能、MaxInsight以及简智都做得比较好，是市场上的主要竞争者。</p>
+<p>9.在具身智能数据服务领域，一家公司数据管线处理能力的优劣，最终会如何体现在商业结果上？</p>
+<p>数据管线处理能力较弱的公司，其商业模式最终会转变为供应商角色。具体而言，这类公司只能从事前端的数据采集工作，然后将原始数据提供给光轮智能这类具备处理能力的公司。光轮智能接收原始数据后，通过自有的数据管线进行处理和加工，最终形成可直接销售的数据产品。</p>
+<p>10.光轮智能当前对外销售的数据业务规模有多大？2026年至今的销售量和对应的收入水平如何？</p>
+<p>2026年至今，对外销售的数据量大约在200万小时。这部分业务产生的收入约为2亿元人民币，折算下来，数据售价平均约为每小时100元人民币。</p>
+<p>11.在这200万小时的数据中，数据采集环节是如何执行的？是完全自采还是通过外包？采集设备的所有权归属是怎样的？</p>
+<p>光轮智能的数据采集业务模式是全部外包的。具体来说，将采集任务外包给专业的数据采集公司，由他们组织采集员完成数据收集，然后将数据提供给光轮智能进行后续加工。这种模式下，数据采集员并不直接计入员工报表。尽管采集任务外包，但采集所使用的设备，例如Ego等型号，是光轮智能持有并定制的。目前持有的设备数量大约有几千台。</p>
+<p>12.既然拥有几千台采集设备，为何2026年至今的数据产出量是200万小时？数据采集的有效性和时效性是怎样的？</p>
+<p>每日单台设备能采集到的有效数据量是有限的，通常一天只有3到4个小时的数据是有用的。此外，数据具有时效性，会进行滚动式的数据更新和剔除。例如，在当前（2026年11月），6月份采集的很多数据集可能已经不再需要，会被剔除。因此，总数据量并非设备数量与时间的简单线性相乘，而是一个动态累加的结果。</p>
+<p>13.光轮智能数据业务的毛利率结构是怎样的？定制采集和对外售卖这两种业务模式的毛利率有何差异？</p>
+<p>数据业务的毛利率需要区分具体业务类型。对于定制采集业务，由于涉及较多的人力和设备成本，毛利率相对较低，大约在15%至20%之间。而对于直接对外售卖已处理好的数据产品，其主要成本仅为存储和传输，因此这部分业务的毛利率非常高。</p>
+<p>14.目前国内具身智能数据服务行业的主要市场参与者有哪些？竞争格局如何？</p>
+<p>在国内，光轮智能和“简智”是这个领域规模较大的公司。此外，一些上市公司也开始进入这个市场，加剧了行业竞争，例如海天瑞生等原本从事传统数据标注业务的公司。这些新进入者通常会利用其资源优势，直接与互联网大厂或车厂建立合作关系，因为包括理想汽车在内的许多车企和科技公司也正在布局具身智能领域。</p>
+<p>15.如何看待具身智能数据服务行业明年的竞争态势以及数据公司的长期价值？</p>
+<p>纯粹的数据公司可能不再具备过高的估值。从长期来看，持有的数据资产本身理论上没有持久价值。这是因为数据会过时，可能半年后数据的模态就不再满足市场需求，或者模型已经完成了对该批数据的训练。因此，数据资产在会计上虽有价值，但实际价值会快速衰减。同一个数据集在卖给几家主要客户（如英伟达、Meta、谷歌）后，其商业价值基本就耗尽了，如果一年内没有售出，后续就很难再变现。这个行业本质上仍属于劳动密集型产业。它与为大语言模型提供数据的公司存在区别，后者的数据供给需要依赖行业顶尖专家，门槛更高，数据价值也相对更高。</p>
+<p>16.考虑到数据资产价值的衰减特性，如何看待光轮智能当前230多亿的估值？</p>
+<p>当前的估值水平确实偏高。这一方面是出于投资层面的考量，在一级市场可选择的优质标的有限；另一方面，融资协议中通常包含对赌条款，为估值提供了支撑。即便这类数据公司未来在港股上市，其市值也可能面临较大调整。</p>
+<p>17.简智和MAX INSIGHT这两家公司的背景和业务模式是怎样的？</p>
+<p>简智的创始团队来自Momenta，其打法具有国内互联网公司特点，较为“内卷”和高压，但这种模式在国内市场具备生存能力。从投资背景来看，简智的投资方质量较高，优于一些有“杂牌”投资机构的公司。另一家公司MAX INSIGHT，其投资方包括高瓴等知名机构，背景同样优异。MAX INSIGHT由华人在北美创立，业务也聚焦于异构数据采集，并且在业内被认为做得相当出色，公司风格更具外企特点，比较人性化。</p>
+<p>18.当前高质量Ego数据的市场存量规模有多大？其中光轮智能的份额以及对2027年市场增长的预测是怎样的？</p>
+<p>目前市场上不重复的高质量Ego数据存量大约不超过50至60万小时。光轮智能掌握了其中约20多万小时，占比超过三分之一。展望2027年，市场需求将大幅增长。例如，谷歌、英伟达等公司在2026年底释放的模型训练数据量级已达到50万小时。预计到2027年，对于前沿的头部实验室而言，400万小时将成为基础数据量，甚至可能达到1,000万小时。OpenAI也已在全球范围内大规模采集数据，包括印度、越南等地。因此，行业在2027年有实现十倍增长的潜力。</p>
+<p>19.考虑到中国数据的成本并非最低，以及光轮智能目前的数据增长情况，您对未来的增长前景持何种看法？</p>
+<p>尽管行业有巨大增长潜力，但中国的数据采集成本并非全球最低，墨西哥、印度等地区的数据成本更具优势。从公司自身情况看，目前每周有效数据的增长量不足2万小时，这个速度相对较慢。此外，公司目前只拥有Ego数据，这构成了业务上的一个短板。实现大规模数据采集需要强大的组织能力，这也是公司目前面临的挑战。</p>
+<p>20.从投资角度看，数据公司未来的发展前景如何，尤其是在退出机制方面？</p>
+<p>从长期来看，数据资产本身不具备价值，因此数据公司的上市前景可能不乐观，上市后价值可能很快归零。当前，数据公司需要通过POC落地和提供解决方案来证明价值，但在此过程中，数据公司往往扮演模型公司或本体公司的分包商角色，而非总包方，这使得其在产业链中的地位较为被动。因此，预计2027年对于这类数据公司将是充满挑战的一年。相比之下，像简智这样的公司，由于其业务包含销售Umi和Ego数据采集设备等硬件，商业模式相对更优。</p>
+<p>21.在数据采集产业链中，是否有看好的已上市公司？</p>
+<p>目前在已上市公司中，暂时没有特别突出的投资标的。主要原因是这些公司尚未将大量时间和精力投入到数据采集业务上。即使未来涉足，也未必是好的投资标的，因为数据复用销售模式的规模暂时有限。当前，大部分数据采购方仍然倾向于选择专业数据公司，而非上市公司。不过，随着2027年数据量的增长，这一格局可能会发生变化。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
