@@ -1,0 +1,230 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.04 | AC | Cloud | Nebius Trainium TPU Testing BE Power Ramp and Groq 3 LPX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.04 | AC | Cloud | Nebius Trainium TPU Testing BE Power Ramp and Groq 3 LPX</h1>
+<p class="orig">原标题：头部Neocloud已启动Trainium_TPU部署测试，BE电堆和各地电力上线更新。Groq 3 LPX交付预期，推理服务较Pure Play优劣势，MI350_TPU租金等。Baseten_Fireworks AI_AWS_Meta_微软</p>
+<p class="tags">#cloud #nbis #asic #power #inference</p>
+<p class="meta">AceCamp · 2026-12-04 00:38 · article 70569989</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>Nebius 已启动 AWS Trainium 2 小规模内部测试（Revolut 与 Anysphere 同步 POC），若达标计划 2027H2 上线 Token Factory 供给推理；同时 Meta 与 Google 内部孵化团队已向 Nebius 提出 TPU 纯推理需求。</li>
+<li>Groq 3 LPX 预计 2027Q1 小批量交付，全年部署规模约 15–20MW；芬兰拉彭兰塔场地基本专属服务 Meta（未来两季交付快于俄克拉荷马），微软与 Meta 为最大两家长期裸金属客户，Q4 客户数增长 10%+。</li>
+<li>电力与站点交付节奏大致符合预期：明尼苏达 BE 电堆 2027Q1 交付、南卡 BE Q2–Q3 分批交付、俄克拉荷马二期 2027Q2 落地（6 月底起贡献收入）、新泽西 Vineland Block 2 仍待环保空气排放许可。</li>
+<li>本周英伟达宣布的以色列 2030 年 20 万卡项目由 Nebius、Highrise、SDS 与 Cosine 四家分摊（Nebius 占约三成），2027 年预计落地不到两成、2028 年落地约四成。</li>
+<li>推理软件栈 Token Factory 由 Eigen AI/Clarify/Inferize 三团队协作，强项在于与自有 GPU 绑定带来高利用率与 Token 成本优势，但在通用开源模型生态覆盖上仍弱于 Fireworks AI、Baseten 及公有云大厂。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>/ 推理服务能力对比，不同加速卡租金水平。/ 北美和欧洲电力上线节奏，三方卡验证进展等。</p>
+<h2>正文</h2>
+<p>【以下为专家观点汇总，具体细节仅供参考。】</p>
+<p>Vineland的Block Two建设许可有没有进展？现在是否还预计本月能完成审批？</p>
+<p>目前还不好说。现在整个空气排放许可还在DEP审核中，没有说本月就能完成审核。必须等这个环评申诉做完。</p>
+<p>Block two BE的110MW电堆有没有交付完成？block three什么时候开始交付？</p>
+<p>现在block one的BE电堆已经交付到位。block two的Bloom Energy电堆主体订单已经锁定，目前是分批到货，还没有全部交付完成。交付节奏其实是绑定空气许可进度的。block three的电堆预计交付窗口是明年（2027年）第二季度，对应的投产目标大致是明年下半年。</p>
+<p>Block 3的投产时点相较前两个月有没有推迟？</p>
+<p>这个其实还挺正常的，没有明显推迟。</p>
+<p>密苏里Kansas City和南卡各自面对的客户和需求类型是什么？</p>
+<p>Kansas City这边主要客户是一些中型AI模型公司，比如垂直行业企业，主要以基础大模型训练为主，高吞吐推理需求很少，像BLACK FOREST LABS这类公司。南卡这边主要是一些北美中型CSP，AI应用的训练和在线推理都有，订单以长协为主，比如AIB的数据中心，Nebius主要负责算力交付。</p>
+<p>明尼苏达二期的节奏是什么样的？面对的客户和需求类型是什么？</p>
+<p>二期分两批，一半在明年Q2，一半在明年Q3逐步爬坡贡献收入。现在的卡点主要是第一次电源并网验收。面对客户主要是北美AI初创企业和一些金融量化客户，他们需求基本都是7×24小时的基础模型训练，包括后训练为主，会搭配Nebius的total factory推理负载，订单属于长协锁价类型。</p>
+<p>明尼苏达BE电堆什么时候交付？</p>
+<p>交付节点是明年（2027年）Q1，剩余算力分批对齐。</p>
+<p>南卡的的BE项目的交付节奏是什么？第一批的交付量和交付时点分别是多少？</p>
+<p>第一批计划在明年（2027年）第二季度交付一般。剩余的部分预计在明年第三季度交付。整体交付会同步匹配两栋机房的算力上限。</p>
+<p>俄克拉荷马二期项目，明年（2027年）第二季度落地？预计几月份开始贡献收入？</p>
+<p>是的，预计在明年第二季度落地。贡献收入的时间大致在六月底，因为满负荷运行要到七月，六月底还无法实现满负荷。</p>
+<p>英国Surrey项目爬坡节奏和客户需求是什么样？</p>
+<p>爬坡重心在28年，27年会上一部分，29年上剩下的一小部分，但具体时间还未确定。客户主要包括英国的一些主权AI项目和欧洲企业客户，例如Revolut等。负载以推理和小模型微调为主，辅以少量训练任务。</p>
+<p>英国这两个场地的电力类型、场地建设和电力运维，都是Nebius完全负责？</p>
+<p>Surrey和Harlow这两个场地采用外购电网绿电PPA，并配有少量备用柴油机组，没有自备燃料电池。场地的土建和变压器由data开发负责，Nebius主要负责服务器、液冷机和算力运维。电网侧的运维由UK Power Networks负责，不是Nebius全权负责。</p>
+<p>爱沙尼亚产能的爬坡节奏和需求类型是什么？</p>
+<p>明年（2027年）新增容量不多， 2028年新增是大头，剩余的容量会继续往后延，欧洲这边目前没有2029年的规划，只规划到2028年。客户主要是中东欧的AI初创企业和欧洲科研机构，负载包括训练和推理。爱沙尼亚是欧洲主权算力的一个重要节点。</p>
+<p>爱沙尼亚的电力类型和场地建设，都是Nebius完全负责的？</p>
+<p>电力主要来自当地电网，同时还有波罗的海的风电和水电，通过绿电PPA采购。机房资产不属于Nebius，而是由green energy data centers和tenser、SK等第三方负责。Nebius只负责GPU集群和token factory推理平台的运维，土建、高压和配套设施与Nebius无关。</p>
+<p>以色列产能后续的爬坡节奏和需求类型是什么？</p>
+<p>一期上线了规划一半，剩余的明年（2027年）第一季度先上线一半，第三季度再上线剩下的。客户主要是以色列本地AI企业和部分科研机构，负载涵盖训练和推理。</p>
+<p>以色列的电力类型和场地建设，都是Nebius负责的？</p>
+<p>电力来自以色列本地电网，并配有储能以平滑波动。机房由当地第三方数据中心运营商建设和托管，具体公司不详。Nebius只负责算力硬件和软件站的运维，不承担土建和高压电网的建设。</p>
+<p>这周英伟达宣布的以色列2030年20万卡项目，是完全新增增量？预期的爬坡节奏如何？</p>
+<p>这个项目不是全部归属于Nebius，但确实是该区域的整体增量。项目由Nebius、Highrise AI、SDS AI和Cosine四家共同参与。20万张卡中，明年（2027年）预计先落地不到两成，2028年落地约四成。整体20万卡中Nebius分到约三成。</p>
+<p>芬兰拉的场地主要供Meta？上线节奏如何？</p>
+<p>基本上都是供Meta使用，剩下一小部分给剩余用户或token factory等应用。</p>
+<p>芬兰这两个场地的电力类型是什么？建设由谁负责？</p>
+<p>芬兰有很多风电和水电，另外还有核电和低碳电网的PPA。BE没有。芬兰拉彭兰塔场地是Nebius自建的AI工厂。配电和算力运维由Nebius主导。赫尔辛基场地是与当地电网公司合作共建的，由他们负责电网部分。</p>
+<p>META未来两个季度的容量主要来自芬兰还是俄克拉荷马吗？</p>
+<p>芬兰会快一些，俄克拉荷马的META占比有，但很低。</p>
+<p>最近一周有没有听说哪个项目有延期，或者有新的供应链等方面的挑战？</p>
+<p>貌似没有。</p>
+<p>Groq 3 LPX交付节奏？今年（2026年）、明年（2027年）的部署规模和节奏如何？</p>
+<p>明年（2027年）Q1会有小批量交付，预计明年部署规模在15到20MW左右。</p>
+<p>最近有没有客户明确提出部署TPU的需求？规模有预期吗？</p>
+<p>META有需求。Google有些内部孵化的模型团队也有TPU需求。</p>
+<p>什么时候能开始部署并贡献收入？在哪个场地？有没有预期？</p>
+<p>现在还没有具体计划，目前只是有初步需求。</p>
+<p>最近AWS在考虑加速Trainium外售，是否听说Nebius在测？</p>
+<p>据悉已经启动Trainium 2的小规模内部测试，像Revolut和Anysphere等也在同步做POC。如果Trainium 2测试达标，计划明年下半年小规模上线，优先供给推理客户。</p>
+<p>这时候会做dedicated infra还是token factory？如果是推理，是做token factory吗？</p>
+<p>应该是做Token Factory。</p>
+<p>TPU这边的需求也是纯做推理？</p>
+<p>对的。</p>
+<p>关于推理服务这边，Token Factory 的模型推理优化是完全由 Clarifai和 Inferize这两个团队负责？这两个团队的规模？</p>
+<p>不是完全由他们负责。Token Factory 主要有三块：Eigen AI负责内核算子的优化，Clarify 负责调度编排，Inferize 负责冷启动和弹性扩容。Clarify 团队大约有三十多人，Inferize大约十几个人。</p>
+<p>后训练也是 Eigen AI这边主要负责做吗？</p>
+<p>是的，他们负责这部分。</p>
+<p>如何对比 Token Factory 这三个团队和 Fireworks AI、Baseten 以及头部 CSP 内部推理团队的优化能力？差距和趋势如何？</p>
+<p>像 Fireworks 和 Baseten 这类公司，在通用开源模型的适配和快速上线能力上确实做得不错。公有云大厂如 Amazon、微软，在全球多区域部署和原生安全方面也非常强。Nebius这套组合的优势在于自有算力深度绑定，GPU 利用率相对较高，但短板也很明显，模型生态覆盖偏少。整体来看，差距是有的，但Nebius也在逐步赶上。Nebius主要依靠硬件协同获得 token 成本优势，但在生态上确实比不了。真正比较起来，生态还是有差距。</p>
+<p>从客户类型来看，来找 Nebius的客户是否都是对性能、精调全面性或推理性能有极高要求的客户？</p>
+<p>其实Nebius的客户类型很杂，各类客户都有，并没有特别集中在某一类。</p>
+<p>Nebius和微软、Meta 的合作是否仅限于裸金属租赁？后续会不会把 Nebius的模型精调和推理优化能力嵌入到如Foundry第等业务中？</p>
+<p>目前合作主要是裸金属算力租赁，仅限于算力租赁。至少我这边没有听说明年上半年会有嵌入到他们 Foundry 的落地计划。从中长期来看，合作肯定没问题，毕竟 Foundry 客户是按需调用Nebius Token Factory 的推理服务。从技术上肯定可行，但具体什么时候做，这边没有听说。</p>
+<p>现在 Nebius Full Stack 的旗舰的客户？</p>
+<p>旗舰客户主要是 Meta、微软，还有 Revolut、Shopify、Anysphere、Black Forest Lab、等。微软和 Meta 是最大的两个长期客户，Revolut 是Nebius Token Factory 的标杆客户。</p>
+<p>今年第四季度过去两个月，客户数量有没有明显增加？大概增长了多少？</p>
+<p>预计客户数量增长10%以上应该是有的。虽然有些客户有延迟，但中小客户还是有不少的。目前客户数量持续增长，尤其是中小客户的加入，整体业务发展态势良好。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
