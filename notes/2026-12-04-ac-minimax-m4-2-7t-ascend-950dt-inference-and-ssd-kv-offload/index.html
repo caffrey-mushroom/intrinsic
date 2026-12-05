@@ -1,0 +1,242 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.04 | AC | China AI | MiniMax M4 2.7T Ascend 950DT Inference and SSD KV Offload</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.04 | AC | China AI | MiniMax M4 2.7T Ascend 950DT Inference and SSD KV Offload</h1>
+<p class="orig">原标题：MiniMax M4发布：公布2.7T参数在昇腾上的推理性能，更进一步补充市场DeepSeek的参考指标 _ HBM受限解决方案更加直接，但不具备参考性</p>
+<p class="tags">#china #llm #memory #asic #ssd</p>
+<p class="meta">AceCamp · 2026-12-04 15:52 · article 70570016</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>2026年12月3日MiniMax发布2.74T总参数（每Token激活660亿参数、1M上下文）的旗舰MoE模型M4，API定价仅输入0.8美元/百万Token、输出3.1美元/百万Token，显著低于Kimi K3.1 Pro与GLM-5.3/5.4。</li>
+<li>在昇腾950DT硬件（144GB HBM、4TB/s带宽、FP4 2 PFLOPS，仅为GB300算力13%与HBM一半）上，M4在单用户100 TPS条件下单芯片解码吞吐达1,589 Token/s，但因跨模型跨平台且未公开精度与batch细节，该对比不具备严格横向参考性。</li>
+<li>为绕开国产卡HBM容量与带宽受限，M4采用128查询头复用1组KV头（单Token KV降至前代1/4）并结合MFlashKV架构将绝大部分KV Cache直接卸载至企业级NVMe SSD。</li>
+<li>该方案带来显著SSD磨损与SLA隐性成本：百万Token长会话产生约30GB顺序写入，3.2TB（1 DWPD/5年）企业盘总写入上限仅约5.84PB（约19万次会话），日均千次会话半年即逼近保修阈值，且难消除SSD尾部IO抖动。</li>
+<li>对比DeepSeek在同模型跨芯片对比中聚焦prefill缓存命中与P:D配比ROI，MiniMax报告更偏展示自身模型架构与SSD分层优化对国产芯片的适配突破。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>1、MiniMax M4的推理加速解读，核心是解决HBM容量和速度的限制，压力给到了SSD，显性成本一方面，核心是集群未来稳定性的隐形成本。技术报告中众多内容未公开，无法直接分析更细节内容2、MiniMax M4在国产芯上的测试结果体现是自身架构优化的优势，DeepSeek的测试报告，单纯对比的是芯片的优劣势，有着本质不同。但是，两者均证实了国产芯与万亿国产模型的适配，利好国产算力市场化3、国产模型的性能飞升的同时价格进一步下探，以及显、隐形的成本提升，均对企业长期的营收产生影响</p>
+<h2>正文</h2>
+<h2>1、背景</h2>
+<p><b>2026年12月3日，Minimax发布其最新旗舰模型M4，MoE价格下总参数是2.74T，每token激活660亿参数、支持1M token上下文和多模态。并且，随后官方将开放其参数，目前定价是：</b></p>
+<ul><li><b>输出速度100 tokens/s，定价为输入0.8美元 / 1M token</b>- <b>输出3.1美元 / 1M token（缓存读取 0.05 美元)</b></li></ul>
+<p><b>作为万亿参数的旗舰国模，从定价上来看，对比其他旗舰模型，要便宜的多：</b></p>
+<p><b>模型</b></p>
+<p><b>输入（$ / M）</b></p>
+<p><b>输出（$ / M）</b></p>
+<p><b>缓存命中（$ / M）</b></p>
+<p><b>Minimax M4</b></p>
+<p><b>0.8</b></p>
+<p><b>3.1</b></p>
+<p><b>0.05</b></p>
+<p><b>Kimi K3.1 Pro</b></p>
+<p><b>2.0</b></p>
+<p><b>10.0</b></p>
+<p><b>0.20</b></p>
+<p><b>GLM‑5.3 / 5.4</b></p>
+<p><b>约 1.4</b></p>
+<p><b>约 4.4</b></p>
+<p><b>约 0.26</b></p>
+<p><b>但是，值得亮眼的并不是M4模型各类的测评成绩，而在于其实现了万亿模型在国产卡上的全套推理、以及对比测试。其中，对比的对象包括GB300上1.6T的 DeepSeek-V4-Pro；0.75T的GLM-5.3；2.8T的Kimi K3.1等；不过，规模和硬件都跨平台，精度、batch、序列长度没完全公开。详细如下（图片来源于技术报告）：</b></p>
+<p><b>对于昇腾 VS GB300的参数如下：</b></p>
+<p><b>硬件指标</b></p>
+<p><b>昇腾 950DT</b></p>
+<p><b>NVIDIA GB300</b></p>
+<p><b>HBM 容量</b></p>
+<p><b>144GB</b></p>
+<p><b>288GB</b></p>
+<p><b>HBM 带宽</b></p>
+<p><b>4TB/s</b></p>
+<p><b>8TB/s</b></p>
+<p><b>FP8 峰值算力</b></p>
+<p><b>1 PFLOPS</b></p>
+<p><b>5 PFLOPS</b></p>
+<p><b>FP4 峰值算力</b></p>
+<p><b>2 PFLOPS</b></p>
+<p><b>15 PFLOPS</b></p>
+<p><b>在FP4峰值下，昇腾 950DT算力只有英伟达的 13%。但M4在每个用户100 Token/s 的条件下，单芯片解码吞吐是 1589 Token/s，同一张图 Kimi K3.1跑GB300是500 Token/s</b></p>
+<p><b>值得注意的是，这里的几点内容值得关注：</b></p>
+<ul><li><b>无论是M4万亿模型的本身、还是kimi k3.1的万亿规模，均能够在昇腾 950DT集群上进行推理，这份成果已经坐实</b>- <b>从对比的测试结果来看，模型架构的不同、工程适配的设计，对于推理速度和效率的影响较大。而且，不同模型之间的适配，由于缺乏公开更详细的内容，更像是一种定制化的全链路设计，这也体现了模型厂商和硬件厂商合作的重要性。既然是偏定制化的测试结果，那么本身其实对比的意义不大，无论是从模型和模型之间在不同芯片上的表现；还是相同模型在不同芯片上的表现，核心是缺乏单一要素控制</b>- <b>另外，已有用户实测上面谈到的数据，在每个芯片并发1500TPS、每个用户100TPS前提下，实测高跑到了221TPS（图片来源于网络）</b></li></ul>
+<p>#</p>
+<h2>2、Minimax推理加速发力的技术、市场影响分析</h2>
+<h2>2.1、技术发力方面</h2>
+<p><b>Minimax的M4推理加速发力，核心是解决国产卡在HBM上的受限，无论是国产卡的HBM容量还是带宽，均只有GB300的一半，严重限制了在推理端的效果，即物理端装不下，只能分布式。而分布式的效果又和芯片之间的通信效率挂钩。而Minimax M4的最新设计是 采用多查询头共享KV头的设计，以128个查询头复用1组KV头、KV块粒度由128压缩至16的方式，将单Token对应的KV存储开销降至前代方案的1/4。MFlashKV 则使用更为直接的内存分层策略，即解码过程中将绝大多数KV Cache卸载至SSD，仅在HBM中保留热数据块与索引元数据，来降低HBM的压力。例如：</b></p>
+<ul><li><b>会话级元数据：会话ID、上下文长度、该会话KV块的版本/有效标记、淘汰状态</b>- <b>块级索引：每一个KV块对应的SSD物理地址、块内token范围、块是否有效、是否已经被回收</b>- <b>块属性标记：冷热打分、引用计数、是否脏块、预取标记</b>- <b>页/块的反向映射、空闲块管理表</b></li></ul>
+<p><b>上述架构架构有两项关键的约束：</b></p>
+<ul><li><b>持续的介质写入压力：KV Cache落盘不等同于只读访问，在增量自回归解码时，每生成一个新Token均需追加写入对应的KV条目。基于报告给定参数做保守估算：单头KV由256维Key、192维Value构成，FP8精度下单头占用448字节；模型共68层，折合单Token KV数据量约30KB。一次百万Token级长上下文会话将产生约30GB的顺序写入量。以3.2TB、1 DWPD、5年质保规格的企业级NVMe介质测算，粗略估计其标称总可写入量约5.84PB，上限承载约19万次同等规模长会话。如果日均稳定运行，每日打上1000个该规格长会话，介质写入量将在半年左右逼近厂商保修阈值</b>- <b>长尾延迟风险：Lookahead预取等调度手段能够优化平均IO时延，但无法消除SSD固有的IO抖动，系统尾延迟依然存在显著不确定性</b></li></ul>
+<h2>2.2、市场影响分析</h2>
+<p><b>如果说DeepSeek打开的是昇腾卡的极限性能和模型的适配，而Minimax则是在国产卡HBM受限前提下的迂回解决策略，代价是SSD的损耗：</b></p>
+<p><b>以约19万的百万级会话为例，极端计算每次的输入输出比例是4:1，则按照M4的价格来看，总收入是：</b></p>
+<p><b>3.1 * 0.25 + 0.8 * 0.75 * 7 （美元 / 人民币汇率） ～= 10.3元</b></p>
+<p><b>10.3元 * 19万次 ～= 195万元的总收入（不包含电费、芯片租赁、折损和人员研发投入等）</b></p>
+<p><b>但是在SSD的成本支出上，如果以上述的硬件成本来计算，高耐久、AI优化款价格可以到1～3万元，这仅仅是硬件的支出成本，还要考虑到：</b></p>
+<ul><li><b>业务中断风险：盘故障会造成长会话中断、状态丢失；</b>- <b>数据风险：KV Cache本身一般不是持久业务数据，长Agent会话上下文中断依然会带来用户投诉、SLA赔付等风险</b>- <b>集群成本连锁：架构大量依赖SSD承载KV Cache，寿命耗尽是批量风险，非技术的单点故障</b></li></ul>
+<p><b>所以，尽管这块盘硬件本身价值几万以内，但它承载的业务流量对应的潜在业务稳定性较大，风险重心不在盘的采购价，而在业务稳定性与SLA</b></p>
+<p><b>另外，当下M4的技术架构和策略已经开放部分，算是一条可以走的技术路线。如果其他国模在训练、推理架构上沿用这套模式，那么SSD的价值以及稳定性要求会在国内算力受限的情况下，需求量被提高</b></p>
+<p><b>最后，值得注意的是，DeepSeek在前几日发布的测评和此次Minimax的存在明显的差距，核心在于：DeepSeek测试的是同一模型在不同芯片上的表现，体现的是芯片在同一模型优化下的极致性能；而此次Minimax测试的是不同模型在不同芯片上的表现，体现的是模型架构优化下对比其他模型、其他芯片上的表现，凸出其模型架构优化的效果，详细情况如下：</b></p>
+<p><b>维度</b></p>
+<p><b>MiniMax 之前的对比</b></p>
+<p><b>DeepSeek 这张图</b></p>
+<p><b>核心锚点</b></p>
+<p><b>固定单流速度 100 tps，比较总 decode 吞吐</b></p>
+<p><b>不锁单流速度；同时给出：prefill（命中 / 不命中分开）、decode 总吞吐、单流输出速度、TTFT</b></p>
+<p><b>prefill</b></p>
+<p><b>没有作为重点单独披露、没有区分缓存命中</b></p>
+<p><b>重点区分缓存命中与否，长上下文前缀缓存是核心变量</b></p>
+<p><b>资源配比</b></p>
+<p><b>没有强调 P:D 拆分</b></p>
+<p><b>标注 P:D 配比差异，说明硬件在预填充 / 解码之间的能力倾斜不一样</b></p>
+<p><b>业务指标</b></p>
+<p><b>偏向推理容量密度</b></p>
+<p><b>叠加了延迟指标、缓存生命周期、按 API 闲时价格测算单卡收入，偏向业务 ROI</b></p>
+<p>#</p>
+<h2>3、总结</h2>
+<p><b>1、Minimax M4的发布的技术报告结论，以及前几日DeepSeek的不同芯片上的测试结果，整体来看验证了国产芯片对于万亿参数以上模型的支撑。只不过这类支撑是能够跑起来，但是从性价比、稳定性角度出发考量，和一线顶尖芯片的差距仍然不小</b></p>
+<p><b>2、国模旗舰API的价格进一步走低，以及加上训练、推理成本的增加，暗含稳定性的指标异动等，实际上给企业的经营会带来影响，核心是成本的增加以及收入的不确定性。但是，能够找到其他路径来克服国产芯片HBM受限的问题，也实属是一种技术上的突破，只不过这个代价在不同企业考量的层面和重视程度不同，影响最终的技术路线选择</b></p>
+<p><b>3、关于Minimax M4的发布的技术报告中不同芯片、模型的测试结论，与DeepSeek前几日发布的测试结论有本质的不同。另外，由于Minimax M4的发布的技术报告中的定制化以及较多的信息并未公开，此类报告结果需要进一步验证。但是无论两份报告的侧重点不同，本质上对于国产模型配置国产芯片的推动，是一大利好。再次强调，这种推动的背后也在对技术的同质化做去重</b></p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

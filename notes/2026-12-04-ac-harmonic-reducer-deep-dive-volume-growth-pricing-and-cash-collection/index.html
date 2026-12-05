@@ -1,0 +1,210 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.04 | AC | Robotics | Harmonic Reducer Deep Dive Volume Growth Pricing and Cash Collection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.04 | AC | Robotics | Harmonic Reducer Deep Dive Volume Growth Pricing and Cash Collection</h1>
+<p class="orig">原标题：谐波减速器行业深度｜出货增了，谁能把钱赚到手？</p>
+<p class="tags">#robotics #industrials #china</p>
+<p class="meta">AceCamp · 2026-12-04 21:40 · article 70570024</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>工业与协作机器人（2025年全球安装60.33万台/+11%，中国35.42万台/+20%）构成谐波减速器真实需求底盘，人形机器人虽打开增量但未统一关节技术路线，且线性丝杠与低减速比行星方案在腿部存在替代关系。</li>
+<li>价格与规模效应并存：来福谐波招股书引用数据隐含2025年国内谐波均价约929元而2030年混合均价将跌约30%至647元；其2026H1出货23.95万件、单件成本由482元降至351元（-27%），推动毛利率升至29.6%，但经调整仍亏410万元、OCF -2,085万元。</li>
+<li>绿的谐波2026年前三季营收增45.3%至5.91亿元、归母净利增30.3%至1.22亿元，但综合毛利率同比降3.9pct至32.7%，9月末应收与存货分别大增55%/50%至3.02亿/4.27亿元，经营净现金由上年+1.10亿元逆转为-0.71亿元。</li>
+<li>按敏感性测算，每10万台人形机器人若按中间假设10件×400元仅对应4.0亿元裸件市场，而整机自研关节或单价下跌15%即可大幅稀释供应商毛利额；12月4日绿的谐波334倍TTM PE已充分计入高成长预期。</li>
+<li>未来核心跟踪指标是两家无关联人形客户的连续复购验收、同规格净价走势以及经营现金流能否与收入同向转正，而非整机厂口头产能目标。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>核心判断：工业机器人和协作机器人已经托住需求，人形机器人打开了增量，但并未给行业定下统一的关节方案，也没有带来全行业提价。 来福谐波 2026 年上半年谐波件出货增长 112%，单件成本从 482 元降到 351 元；绿的谐波前三季度收入增长 45.3%，经营现金流却从上年同期 +1.10 亿元变成 −0.71 亿元。同一轮增长，一家证明了规模可以降成本，另一家提醒我们收入增长不等于现金回收。下一阶段，最值得跟踪的是最终关节用量、同规格净报价、合格交付后的回款，不是整机厂的目标台数</p>
+<h2>正文</h2>
+<p>谐波减速器行业深度｜出货增了，谁能把钱赚到手？</p>
+<p>核心判断：工业机器人和协作机器人已经托住需求，人形机器人打开了增量，但并未给行业定下统一的关节方案，也没有带来全行业提价。 来福谐波 2026 年上半年谐波件出货增长 112%，单件成本从 482 元降到 351 元；绿的谐波前三季度收入增长 45.3%，经营现金流却从上年同期 +1.10 亿元变成 −0.71 亿元。同一轮增长，一家证明了规模可以降成本，另一家提醒我们收入增长不等于现金回收。下一阶段，最值得跟踪的是最终关节用量、同规格净报价、合格交付后的回款，不是整机厂的目标台数。[S3][S4]</p>
+<h2>一、产品边界：整机厂买的是可控关节，不是最大减速比</h2>
+<p>谐波减速器靠波发生器让薄壁柔轮周期性变形，与刚轮在局部啮合；每转一圈，少量齿数差积累成大减速比。它适合轴向空间紧、追求较低回差和轻量化的旋转关节。减速器只是传动件，不等于含电机、编码器、驱动器、轴承和壳体的完整关节模组；模型必须按同一交付边界算单价。GB/T 30819—2024 可用作机器人用谐波齿轮减速器的对照基线，但合标不代表通过某家 OEM 的寿命、跌落冲击或工艺一致性验证。[S1]</p>
+<p>同一台机器人上，几条路线可以并存。 工业机械臂的高负载基座和大臂通常更看重承载、刚性与抗冲击，RV 有优势；腕部、协作臂及轻量高精度关节更可能采用谐波。人形肩、腕等旋转部位可比较两种精密路线；腿部在落地冲击、可回驱性和整机功耗约束下，还会比较低减速比行星或线性执行器。行星可以在效率、成本与耐冲击上占优，但低回差和紧凑大减速比并非无代价；线性丝杠用于合适动作，并不是所有旋转轴的一比一替代。关节自由度只说明运动能力，不能倒推出谐波用量。[S1][S7]</p>
+<p>真正的壁垒在连续批次，而不是样品。 柔轮薄壁成形与热处理、齿形修形、精密磨削、波发生器轴承、总成预紧和润滑都会影响寿命和离散性。样件可做到低回差，却仍可能在交变负载、冲击或温升下失效。考察供应商要索取同规格的扭转刚度曲线、失动量、负载谱下寿命、连续批良率与现场失效率；样品参数、厂房设备数和名义产能不能替代这些数据。[S1][S4][S8]</p>
+<h2>二、需求拆分：工业底盘是真，人形斜率要另算</h2>
+<p>IFR《World Robotics 2026》统计：2025 年全球工业机器人安装 60.33 万台（+11%），中国 35.42 万台（+20%），全球协作机器人约 6.6 万台、占工业机器人安装量 11%。协作机器人已包含在工业口径中，不应再加一遍。IFR 给出 2026 年全球安装 65.5 万台、2029 年 80.6 万台的预测；增长并不会等比例传到谐波，取决于六轴、协作、SCARA 等机型组合和具体轴位。[S2]</p>
+<p>来福谐波招股书引述灼识咨询：2025 年中国机器人用谐波减速器出货约 140 万台，销售额约 13 亿元，按两项取整数据相除约 929 元/台；人形约占出货 11%。这是招股书引用的第三方口径，不是全场景统计，也不同于 IFR 的整机安装量。其 2030 年 2,070 万件、134 亿元是预测；两端相除隐含混合单价约 647 元，较 2025 年低约 30%。所以即便采用偏乐观的出货预测，也不能同时沿用旧的单件价格。把销量、混合价和模组收入分别建模，比直接推广完整市场更可靠。[S5]</p>
+<h2>特斯拉：把四件事分开</h2>
+<p>特斯拉 12 月 3 日股东会上讲到弗里蒙特 Optimus 产线及最终年产百万台的设计目标，不能当成 2027 年产量、2027 年商业交付或已获订单。会上“14 个谐波减速器”来自股东提问，不是特斯拉冻结版 BOM；本次没有核到正式采购份额，也不能用厂商接触、送样或客户代称推导供应商。应依次验证：版本定型 → 工艺验证与稳定良率 → 批量交付 → 客户验收回款。[S7]</p>
+<h2>人形的敏感性：每 10 万台增量有多大？</h2>
+<p>下列是单年度、裸谐波件、未税机械测算，不是销量预测、未获订单，也不含替换件。每个数都可以改：整机实际交付 × 每台采用谐波的轴位数 × 裸件 ASP。单价以厂商公开历史单价作数量级参照，不代表任何客户报价。[S5][S7]</p>
+<p>·       低用量： 每 10 万台 × 5 件 × 300 元 = 50 万件、1.5 亿元。</p>
+<p>·       中间假设： 每 10 万台 × 10 件 × 400 元 = 100 万件、4.0 亿元。若实际交付 30 万台，则是 300 万件、12 亿元。</p>
+<p>·       高用量： 每 10 万台 × 14 件 × 450 元 = 140 万件、6.3 亿元。若实际达到 100 万台，才对应 1,400 万件、63 亿元；这不是可见订单，且高用量和高售价未必能同时成立。</p>
+<p>·       测算纪律： 在 10 万台、10 件的中间假设下，单价每跌 100 元少 1 亿元；每台少 3 个谐波轴位，在 400 元单价下少 1.2 亿元。不能把上述全球/OEM 情景再直接加进中国机构口径；也不能把整机厂自产部分当成供应商可服务市场。[S5]</p>
+<h2>三、供给与竞争：批量同质化，小规格会先比成本</h2>
+<h2>绿的谐波（688017.SH）：头部纯度较高，现金是下一道关</h2>
+<p>2025 年谐波件产量 43.37 万台、销量 42.52 万台（+72.48%）；“谐波减速器及金属件”收入 4.76 亿元、毛利率 36.77%，约占集团收入 83.5%。分类收入包含金属件，不应用 4.76 亿元直接除以谐波销量当作裸件 ASP。末期理论产能 64 万台、利用率 67.76%，好于 2024 年的 42.67%；新一代精密传动项目由 2026 年末推迟至 2028 年末。现有产线仍有一定调度空间，新增高规格产能到底紧不紧，要看型号和良率，而非总台数。[S3]</p>
+<p>2026 年前三季度，收入 5.91 亿元（+45.3%）、归母 1.22 亿元（+30.3%），综合毛利率 32.7%，较上年同期约 36.6% 低 3.9 个百分点；三季度收入同比 +56.1%，归母 +29.1%。9 月末应收账款净额 3.02 亿元、存货 4.27 亿元，较上年末分别约增 55%／50%，同期经营净现金为 −0.71 亿元。订单爬坡可能占用营运资金，但在逾期、去库和回款转好前，不能把负现金简单理解为成长投入。SKF 与绿的签约成立精密部件合资企业，意义是轴承、工艺及全球供应链协同；合资并不证明某个整机客户已下单。[S3][S8]</p>
+<h2>来福谐波（03952.HK）：成本下降已经发生，盈利兑现尚未完成</h2>
+<p>2025 年销量 29.15 万件，裸谐波件均价 571 元，低于 2024 年的 722 元；小规格件均价从 594 元降到 397 元。招股书按同一第三方口径算，2025 年在中国机器人谐波件市场量份额 21.4%、收入份额 12.9%；收入份额/销量份额约 0.60，提示尺寸、渠道和价格组合偏低，不能据此断言同规格比竞品便宜 40%。[S5]</p>
+<p>2026 上半年出货 23.95 万件，设计产能 27 万件、产量 25.69 万件、利用率 95.1%；单件成本 482→351 元（−27%），谐波及其他金属件毛利率 20.7%→29.6%。全公司收入 1.42 亿元（+80.1%），但经调整仍亏 410 万元，经营现金流 −2,085 万元。7 月底在手订单超 40 万件，也不能视作已发货；前五客户占上半年收入 55.8%，因此应跟踪订单转出货节奏、回款和两家以上独立客户复购。两家产能利用率的期间和理论产能定义不同，不能直接作为工厂效率排名。[S4]</p>
+<h2>日本 HDS（6324.T）：成熟精密市场仍然很重要</h2>
+<p>截至 2026 年 9 月的半年度，Harmonic Drive Systems 集团订单 503.86 亿日元（+70.7%），销售 361.24 亿（+29.8%），营业利润 42.05 亿；减速器产品销售 276.36 亿（+26.2%）。日本和欧洲工业机器人销售增长抵消中国市场下滑，半导体设备需求也是订单复苏的重要来源，因此这些数字不能归因于人形。HDS 的强项是成熟应用的可靠性与客户验证；国产的突破口通常是响应速度、交付成本和本地联合设计。Nidec 有 FLEXWAVE 目录产品，Nabtesco 的 RV 是大负载位置的替代路线；双环、丰立和中大力德宜按实际产品与分部披露二次核验，不按“机器人概念”与两家纯度更高的厂商等权比较。[S1][S6][S9]</p>
+<h2>四、利润传导：毛利率不是最后一关</h2>
+<p>单件降本要快于售价下跌。 例如某规格净价 400 元、单件成本 300 元，毛利 100 元；若净价降 15% 至 340 元、成本降 10% 至 270 元，单件毛利只剩 70 元。这时销量至少增约 43%，才能保持原毛利额，且未考虑模具摊销、售后和账期。来福的均价变化包含产品结构，单件成本亦是混合口径；要判断产品真正有无议价权，必须分尺寸、扭矩、寿命以及客户合同看净价和成本。[S4][S5]</p>
+<p>越是扩产，越该监控现金。 健康的路径是定点之后实际复购、同规格良率提高、返工减少、库存周转稳定、回款跟上。危险路径是量增靠低价或渠道压货，良率没稳就投设备，收入先被库存和应收吸收。在下游自研关节的情形中，精密裸件仍可能外采，但模组价值会回到整机厂；不能同时对裸件、模组和整机重复计算收益。[S3][S4][S5]</p>
+<p>资本市场没有给所有机器人传动商同样的价格。 RQData 12 月 4 日收盘：绿的谐波 278.08 元、509.8 亿元市值、约 334 倍 TTM PE；双环传动约 27 倍，但利润池含汽车等业务，不能当作绿的直接可比“合理倍数”。从 1 月 5 日至 12 月 4 日未复权收盘价，绿的 +45.6%、双环 −12.9%、丰立 −41.8%、中大 −39.9%，上证指数 −10.1%。这是观察期价格变化，无分红复权，不是板块指数。结论只到这里：市场已经为个别公司计入显著成长预期，不能用整机新闻替这个预期做现金流验证。</p>
+<p>#</p>
+<h2>五、跟踪清单：哪项证据会让我改变判断</h2>
+<p>先看真实客户，而不是再多一个合作新闻。 2027 年用两家无关联客户的连续复购和实际验收确认人形增量；如果整机排产上行、谐波件份额或轴位数仍下降，说明整机放量不一定利好该路线。对特斯拉仅用公开的版本、产量及交付里程碑，不把未披露供应商写进盈利判断。[S4][S7]</p>
+<p>再看钱什么时候回来。 绿的下一次年报优先核经营现金转正、应收与存货增速是否低于收入增速、第四季度是否主要靠收款而非票据或其他短期项目；来福优先核已披露在手单转发货、经调整盈亏和经营现金流能否同向。若两期仍出现收入明显快于回款且同规格价格继续走低，即使销量增长，也应降低对行业超额利润的判断。[S3][S4]</p>
+<p>最后看谁能跨规格扩客户。 高寿命、低失动量规格、柔轮与轴承的一致性、两次以上复购，才说明认证能转成议价。看好的不是所有“谐波链”一起赚，而是有工业订单做底、能把人形订单变成可复购合格件、又不靠拖长账期抢规模的少数企业。[S1][S3][S4]</p>
+<h2>来源与统计说明</h2>
+<p>S1] HDS 谐波工作原理；国家标准 GB/T 30819—2024。</p>
+<p>S2] IFR《World Robotics 2026》发布；IFR 报告摘要；协作机器人统计。</p>
+<p>S3] 绿的谐波 2025 年报；7 月 10 日监管问询回复；2026 三季报更正后。</p>
+<p>S4] 来福谐波 2026 中期报告，中期财务及管理层披露，订单为 7 月末快照。</p>
+<p>S5] 来福谐波港交所招股章程，历史经营指标与受委托第三方估算分列。</p>
+<p>S6] HDS 2026 年 9 月止半年度财报。</p>
+<p>S7] Tesla 2026 股东大会官方视频；股东大会 SEC 材料。</p>
+<p>S8] SKF 关于与绿的谐波合资的公告。</p>
+<p>S9] Nidec FLEXWAVE 产品；Nabtesco 精密减速机。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
