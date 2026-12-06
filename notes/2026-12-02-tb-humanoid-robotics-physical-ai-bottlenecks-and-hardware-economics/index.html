@@ -1,0 +1,261 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.02 | TB | Robotics | Humanoid Robotics Physical AI Bottlenecks and Hardware Economics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.02 | TB | Robotics | Humanoid Robotics Physical AI Bottlenecks and Hardware Economics</h1>
+<p class="orig">原标题：Humanoid Robotics Market – CEO at a US-based Physical AI &amp; Robotics Company</p>
+<p class="tags">#robotics #physical-ai #ai-demand #hardware #china</p>
+<p class="meta">Third Bridge · 2026-12-02</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>一家美国 Physical AI 机器人公司 CEO 指出，人形机器人真正的扩张瓶颈完全在 AI 软件栈而非硬件供应链：只要有 6 个月时间，借助中国成熟的电机、丝杠、执行器与模具供应链即可实现 1 万台级量产（有轮人形 BOM 成本约 2.5 万-4 万美元，双足约 5 万-6 万美元），欧美已基本丧失独立电机制造与模具供应链。</li>
+<li>商业化经济性上，西方厂商如 Agility 定价 50 万美元买断或 10 万美元/年租赁难以跑通（美国人工基线约 5 万美元/年），目标硬件需压至 2.5 万-3 万美元以下；由于中国厂商（如宇树、普渡等 200 余家）会将纯硬件压成无利润的大宗商品，西方公司真正的利润池在于结合车队调度操作系统与 24 小时运维服务的整包方案。</li>
+<li>技术路线上，当前模仿学习（Imitation Learning）本质上是“大型查表”，一旦偏离分布（OOD）就会失效，行业在单任务上做到 90% 容易、99% 较难，而要实现工业级 100% 可靠性，目前仍需在后台叠加传统确定性控制监管层（Classical Supervisor）来兜底复位。</li>
+<li>受访者认为云端大模型（如 Pi、GR00T）按 Token 推理在现实场景行不通：大型仓库与工厂内部 Wi-Fi 往往仅有 1-2Mbps 带宽且极不稳定，策略必须 100% 运行在机载端侧（如 Nvidia Jetson，Nvidia 正通过免费开源软件栈锁定端侧算力芯片垄断）；而若未来互联网级视频训练突破（如 Google 依托无限算力与 YouTube、或 OpenAI/Anthropic 投入 500 亿-1,000 亿美元级集群），缺乏算力的初创模型公司恐被清出局。</li>
+<li>安全认证与现场部署是除模型泛化外的核心卡点：80 公斤级双足机器人在非结构化环境（家庭、酒店）面临“需主动施力抓取却又不能误伤老人儿童”的端到端安全控制难题，且仓库部署需逐一对接 20 多种不同版本的 SAP/ERP 接口并派驻工程师现场维护。</li>
+<li>因此短期 3-5 年内只有高度结构化的工厂与仓库（如具备自有工厂且能“自产自销闭环”的 Tesla Optimus 与现代汽车/Boston Dynamics）能率先放量（2 年内有望替代部分简单搬运工位），而进入酒店等半结构化场景及家庭仍需漫长时间周期。</li>
+</ol></section>
+<div class="body">
+<p>Client-led • 30 Jun 2026</p>
+<p>Companies: AAPL US, NVDA US, SAP DE, AGLT US</p>
+<p><b>Expert</b> CEO at a US-based Physical AI &amp; Robotics Company</p>
+<h3>Agenda</h3>
+<ul><li>Over 15 years’ experience in the AI and robotics industry, with a strong understanding of the international market and humanoid locomotion</li><li>Knowledgeable on humanoid robots' BOM (bill of materials), TAM and cost structure, noting foundational vs world models</li><li>Strong familiarity with robotics camera system suppliers, as well as automotive and robotics companies' relationships across Europe, China and the US</li></ul>
+<h3>Questions</h3>
+<h3>00:05:17] Do you have an opinion on the debate about the sim-to-real gap and foundational vs world models on the AI side?</h3>
+<p><b>Client</b> [00:05:38]: I guess there are differences in approach. Some companies are training based on a human attaching a whole bunch of sensors to themselves and then performing a task. Then we feed that into the system, and the robot learns from that. Then, you have a world model where people are simulating a lot. You have the sim-to-real gap which has to be overcome. QuantumScape's founder left the company to form Rhoda AI, and it's doing the vast majority of its training on internet-scale video. Then, within 10 hours, it can get to actually performing the task that they were training for, based mostly on the video, or even sometimes they're able to do zero-shot on that. It's a new start-up. It's, I think, relatively small. It's a couple billion valuation. That's, as far as I know, a fairly novel approach they're taking. I think their argument is essentially that. The old way of doing it, where you have sensors attached to a human and they're performing a task, is not going to scale to the number of tasks nearly as quickly as a foundational or world model. Their approach is using internet-scale video, so they think that they've got the fastest path to scale using their approach. I think detractors would flag the tactile gap still how much force do you put on something? All of that still needs to be closed.</p>
+<p><b>Expert</b> [00:07:29]: I think the longer-term idea of using a world model where the robot actually understands its physics, what it's actually up to is a longer-term solution. I think at the moment, especially with imitation learning, you are collecting data and it's basically just imitating. It has no knowledge if the robot moves 1ft to the left and then it becomes out of distribution, the robot has no idea what to do.</p>
+<p><b>Client</b> [00:09:27]: Yes, the robot gets essentially confused.</p>
+<p><b>Expert</b> [00:09:34]: At the moment, I think imitation learning is a very good lookup table. I see the state before and the optimal outcome is X rather than I think longer term actually understanding. I need to pick up a bottle. That is a bottle. This is how I pick up things. At the moment, it's just like, here's an image. I don't even really understand it's a bottle. I just knew to get it from A to B, I just do this action.</p>
+<p><b>Client</b> [00:10:20]: I understand everyone is taking some form of a hybrid approach and it's a spectrum. Some people are more heavily focused on imitation learning, others on using the world model and then there's Rhoda doing the internet-scale video. Are any other companies using internet-scale video?</p>
+<p><b>Expert</b> [00:10:46]: I know people that claim to do it. I can't, off the top of the head, say who they are, but there's at least, in academia, and one or two, like Figure, claim to do it, but I never seen them actually show a video.</p>
+<h3>00:11:43] There are many parallels between this industry and the AV [autonomous vehicle] market. In 2015-16, companies were doing manual object detection and labelling. Gradually, they realised there are so many objects in the world that you can't keep up with them. In the last 2-3 years, companies have taken an AI-focused approach using a foundational model and they can do object classification and identification quickly. They're able to get to, let's say, 99% in the AV world. Then it's the March of Nines. It seems that a very similar thing is happening in robotics and humanoids, where it's relatively easy to get to 99%. Then it's extremely hard to reach 100%. Do you agree with this hypothesis?</h3>
+<p><b>Expert</b> [00:12:46]: I would rephrase that. It's pretty easy to get 90%, to 99% is still hard. 90% is a couple of PhD students, 99% on a particular task is doable, but to get it to 99.999% with a pure foundational model is very hard. To get to 100% ourselves, we actually then just have a supervisor, like an old classical supervisor that sits in the background, that we handwrite with Claude. That looks at what it's doing. When the robot makes a mistake, it can just use classical control to reset itself, and that's how we get to 100% reliability with a secret sauce of a bit of a classical logic in the background, which is not true foundational models. I think that's what a lot of companies do now to get things to actually work in industry.</p>
+<h3>00:13:49] From a TAM perspective, what are the differences in markets? How will they evolve? Many people's approach is essentially that today, or in the next few years, humanoid robots will be able to do relatively simple tasks such as decanting in an automotive factory. Our understanding is that how quickly the industry will be able to add new tasks and functionality to the humanoids will be a rate limiter on demand. If it goes very quickly, then on top of that, that becomes the actual hardware or the Robot 1.0 scale issues. How do you think about the different bottlenecks on the software vs hardware side?</h3>
+<p><b>Expert</b> [00:15:01]: I would say the bottleneck of hardware is zero. If you showed me a Figure robot, 10 years ago, I would not be surprised. That has basically not changed. The supply chain for that has already been set up. You know what I mean? It's batteries, cameras, actuators. They sell millions of those a year, so none of that is new. Funny enough, the only bottleneck is really like a Jetson four processor, but that's really not a bottleneck. I'd say the hardware scaling is just VC money or a factory in China. That's like, if we could sell 10,000 robots, give us six months, so we could easily set up a supply chain and factory to get that going. I think the question mark that I don't think anyone truthfully can answer is how fast we can, as an industry, scale up the AI stack because I think you hit the bottle on the head with the car industry because in 2015, a friend of mine set up an autonomous car company, and we were driving around Palo Alto completely autonomously. He's like, "Yes, we're going to, in two years' time, start selling this."</p>
+<p>Then obviously, 10 years later, "Where's my autonomous car?" I think the big question mark is in the next one or two years, perfect what we have as an industry to work in a warehouse, as you said, like kitting, picking up totes, driving around, putting it down. The question is, how can you go from that? A really big scale, ie, not just selling 5,000-10,000 units per year as a company like to sell 100,000 of them is, can you then scale that up to work also in the back of a kitchen? Can you also scale that up to work in a hotel? I think a lot of that is, can you get these models just to work really reliably without a lot of fine-tuning. The problem you had in classical robotics is there's not enough PhDs and they cost too much money to write all this program to do it classically. Then the question is, how you collect the data? How do you refine these models, so it can just go and work in a hotel and you have 20-40 humanoids? Then you go to your Holiday Inn, and it's just completely automated.</p>
+<p>That is a big, open question. Is that three years? Is that 10 years? No one really knows because no one has the technology yet. A lot of AI people like Figure or your previous company or Skild AI is just like, "Yes, just give us a bit data and it's just around the corner." Whereas if you listen to the Yann, Facebook's head, who's just set up his world model. He's just like "Diffusion of act policies is just basically the wrong architecture," which I semi-agree to, which is just, as I said, a big lookup table. A question mark is, is it a case you just need more data or do the robot industry need even a new architecture like transformer, very good design for large language model? Do we need a new, actual breakthrough in terms of the actual encoding layer or do we need world models or will it actually just work if you give me millions of hours of videos and a big supercomputer? I can produce the biggest lookup table in the world, and it just works. No one knows because no one actually has it working.</p>
+<p><b>Client</b> [00:18:50]: I'm surprised to hear that you don't think the hardware side has a scale issue. We've heard that there are scale issues on actuators.</p>
+<p><b>Expert</b> [00:19:15]: [If I go] to China, and I was like, I need to buy one million actuators. They would just set up a factory for me. You know what I mean? Money solves it. It's not a technology. Unless I confuse that there's no rare earth materials, it's literally just a logistics problem, how to set up a factory to do mass production.</p>
+<h3>00:19:42] Is the TAM for humanoids different from that of intelligent robots?</h3>
+<p><b>Expert</b> [00:19:57]: I know this for semi-fact. There's no profitability in hardware. That is just a commodity. Chinese has nailed that. Basically, there's no business case in there. Then the question mark comes, does the profit come to the people doing the foundational models or to the company that actually sells it to the customer, and I don't think it's a single robot, there's no profit in that, but the profit comes to I can go to a factory. I have an AI operating system for a warehouse, factory, hotel and I can coordinate 50 robots, all working together and you sell that as a package. That is a business model.</p>
+<p>The question mark we have internally at trade shows is, will the foundational model become a commodity like a large language model, where you have DeepSeek, you have Google, you have all of these people and then it's just like a race to the bottom for the people just producing like a Pi or something like that, who's just producing this singular model because robotics has always been cutthroat, and I have seen throughout my career. All these software companies coming out. Be like, "I'm going to do a navigation stack. I am going to do a teleoperation stack." Then they realise they're selling to start-ups that have no money or they're selling to a big company who have all the say and can squeeze their profit margins to zero.</p>
+<h3>00:21:42] I think Agility Robotics came out with its pricing model. It seems it has a path towards the hardware side, costing around USD 50,000-75,000. It can sell you the robot for USD 500,000 or you can lease the robot yearly for USD 100,000. What are your thoughts on this?</h3>
+<p><b>Expert</b> [00:22:05]: Yes, but it's not going to work. That's pie in the sky. No one's paying USD 500,000 for a robot when labour is in America, USD 50,000 per year. That's your baseline. Is it cheaper than the human? People don't really want to replace a human with the same priced robot. They want a robot that is a lot cheaper. We're thinking more like USD 25,000-30,000, and that is also now. Wait until you have Chinese competitors like Pudu and things. Agility can say that now, because they are the first person in the market, but wait until you're four or five years down the line and there's 200 Chinese competitors. What we found at my previous company, is Chinese are very good. If you want to buy a robot with virtually no support, and it's going to be sent to your place of work, then they're always going to win. The profit margin or the advantages is where you are going to a chain or a place, you're like, "We'll sell you 100 robots. We'll manage it, and then you get the premium of 24-hour service." All of this is where we found, as a western company, where the profit margins are, the value-added effectively.</p>
+<h3>00:23:49] There's this concept of token maxing in the general AI space. How much are these robots' operating costs on the software side as they're going through and doing these tasks?</h3>
+<p><b>Expert</b> [00:24:13]: This is where I think some people are delusional or maybe I'm wrong. All these big foundational models, like Pi, GR00T, they all require big servers in the cloud. I'm standing in a warehouse now where you're getting 2Mbps if you're lucky. You're not going to be live-streaming like five videos. Obviously, this might change. Technology does change, but you're not going to be streaming all this data and a big latency. In my opinion, it has to be all onboard, known quantity. You're not going to be charging your users for tokens and burning credits. That's why we've optimised all our policies to be on board.</p>
+<p><b>Client</b> [00:25:00]: They have to be on board. Then there's really no incremental software or the more you use the robot, the more the cost is going to be. Is that right?</p>
+<p><b>Expert</b> [00:25:10]: Yes, this is just my take on it. It's like it has to be on board. The robot has to work actually offline policy, because when you go around the real world, there's so many places that have spotty internet and wifi. You can't say to someone, unless maybe in the home, that, "By the way, if your internet goes out, your factory stops."</p>
+<p><b>Client</b> [00:25:31]: In a factory or home, it's relatively easy to control the wifi and connectivity.</p>
+<p><b>Expert</b> [00:25:39]: No, you're wrong. The factory and the warehouse is the hardest.</p>
+<p><b>Client</b> [00:25:42]: Why?</p>
+<p><b>Expert</b> [00:25:45]: These places are massive.</p>
+<p><b>Client</b> [00:25:50]: At least in the beginning, the robots would be operating in a fairly confined space, maybe even in a cage for some years.</p>
+<p><b>Expert</b> [00:25:56]: Yes, you're right there, but you still to try and get wifi. You could cherry-pick who and where you want to do your deployments, but we've been to warehouses, factories that are in the middle of nowhere and the whole of their site gets 1Gb input, and then they have hundreds and hundreds of workers doing e-mails and stuff. You're sitting there trying to pull a 20GB docker image, and you're like, "Yes, I'm just going to drive to nearest McDonald's, download it on my laptop and then come back to manually transfer it to the robot."</p>
+<h3>00:26:36] When you think about the TAM for humanoids and robots, how do you frame the argument? How do you think about it in the near term in the SAM [serviceable available market]? What's addressable in the next 3-5 years? What are the steps that unlock further TAM? What do you think about the timing?</h3>
+<p><b>Expert</b> [00:26:43]: I think if you look at the TAM, it's literally half the world's output generally. It is ridiculously big, but that is probably quite far away, like 20 years, but it is unbelievable. I'll ignore the timing because as someone asked me when I was standing on a trade booth, Elon Musk has said 10 years ago, "We'd have autonomous cars," so I won't get into that trap. I do think warehouse and factory, just doing very repetitive tasks where you don't really need these internet scale training where you can still use an imitation learning. Takes two days to set up, collect all the data, maybe a third day to fine-tune the model and then it works. You can go to a factory replace half the workers in two years' time.</p>
+<h3>00:28:23] What are the costs for robots that are capable of performing repetitive warehouse tasks?</h3>
+<p><b>Expert</b> [00:28:38]: I think for wheeled humanoids, the BOM cost, so the cost out of a factory, is between USD 25,000-40,000. For humanoid with legs, probably USD 50,000-60,000.</p>
+<p><b>Client</b> [00:28:58]: Those prices include China or ex-China?</p>
+<p><b>Expert</b> [00:29:03]: No, that is going to China, getting your humanoid. If you went to manufactured, 10,000 of them in Asia, ie, China.</p>
+<p><b>Client</b> [00:29:14]: You seem fairly convinced that it's very easy to get to 10,000 units. Could we do that in six months in China?</p>
+<p><b>Expert</b> [00:29:28]: To manufacture it, yes. Is anywhere else manufacture stuff anymore? Ex-China, there's no way you're going to.</p>
+<p><b>Client</b> [00:29:40]: How will you deal with that?</p>
+<p><b>Expert</b> [00:29:43]: You just get it all made in China. There's no other way of making anything nowadays.</p>
+<p><b>Client</b> [00:29:52]: The supply chain doesn't exist outside of China and you don't think it will exist. Is that right?</p>
+<p><b>Expert</b> [00:29:55]: No. It may be in Korea. Maybe in Korea, but it definitely doesn't exist in Europe or America. They have no mould makers left in America, so they literally get all their moulds designed and shipped over from China. You're like, "Why would I bother putting an injection moulding mould on a ship from China when I could just leave it in China who designs and maintains it and get the plastic made there as well? Then ship the plastic over." Then you're like, "Why ship the plastic over? Why buy all the parts from China, ship it somewhere else in the world to put together? I could just get China to put it all together."</p>
+<p><b>Client</b> [00:30:48]: I guess those are the geopolitical issues and the chasm between China and the US in particular. Who is going to make an operating humanoid robot whose hardware is all made in China, but you're operating it in a US-based factory? Yes, it would be impossible.</p>
+<p><b>Expert</b> [00:31:14]: There's two bits for that. I think as long as you're running all your own software, so you could even do final assembly where I think this is the way it probably will go because of Nvidia's chips, and that you'd probably get all of the hardware, like motors, joints, all shipped over as a dumb robot, are then in America or in Europe. You'd install the processor, which would be Nvidia or something like that, with your software. Do the final assembly, but I don't know in Europe or America if anyone even manufactures motors anymore.</p>
+<h3>00:31:51] Do the automotive or adjacent companies have a role to play in humanoids, where they could do final assembly? Schaeffler has been targeting actuators, wiring and connectors businesses.</h3>
+<p><b>Expert</b> [00:32:24]: I don't know if they have a role to play per se, but they do have the technology, the knowledge for setting up assembly lines. I think there's also classically like Samsung, LG and some of these big electronic companies that could also set them up. It's no secret that LG now has the CLOiD bot that they're developing alongside Bear Robotics, in South Korea.</p>
+<h3>00:33:02] I'm thinking about the automotive world, where it's either low or no growth and it's highly cyclical. Over the long term, they haven't been earning more than their cost of capital. We're looking at the robotics industry as twofold, similar to an offence-defence situation. Offensively, you can find revenue growth if you can find a role to play in the manufacturing or the final assembly of these robots. Defensively, these are going to be lower cost. If you don't have a humanoid operating in your factory, you're going to be at a severe cost disadvantage vs your competition. What is your opinion on this?</h3>
+<p><b>Expert</b> [00:33:50]: I think 100%. All automotive companies are very much in the lead, let's say, compared to most industry for doing robotic automation because they're already in it. I know, obviously, Figure is at BMW, and I know of some other companies, Hyundai bought Boston Dynamics. I think definitely the most furthest along, I'd say, is industry in terms of looking at automation because we actually have a pilot with a big OEM car company. When you talk to them, they have 1,200 roboticists, and I think they said they got a fleet of 55,000 robots already. You're like, "Great, you're probably bigger than most robotic humanoid companies now." As you say that, obviously, I can't predict the future, but it wouldn't surprise me if one of these automotive companies or if they all just decide that they're going to buy a robotic humanoid company or do it themselves. Then again, most of them failed doing autonomous cars.</p>
+<h3>00:35:13] Korea-based, Japan-based and Europe-based OEMs all have relationships. There are at least 15 China-based automotive companies that have a robotics unit and have merged many of them with their AV groups. Do you not think that it has been fairly quiet in the US vs others?</h3>
+<p><b>Expert</b> [00:35:44]: Yes. I know some of the American car companies are looking at humanoids in terms of just warehouse operations and things like that, but they haven't really been in the forefront of like, "Let's go and actually try and develop a robot."</p>
+<p><b>Client</b> [00:36:03]: I'm unsure if my thesis is that they should be developing the robot; it's more that they should be coming either for the OEMs, perhaps doing final assembly for the supplying parts, similar to Schaeffler. Schaeffler has a very significant push into this industry. It has deep relationships with many robotics companies, and it's both a buy and a sell relationship. It seems that there is a role for it to play there. Schaeffler started proving it out, and I'm wondering where the rest of the North American industry is. Why aren't they doing that?</p>
+<p><b>Expert</b> [00:36:43]: Then again, the North Americans hated autonomous cars, and they also hated electric cars and hate everything. That's not like a 600-ton 4x4 pickup truck.</p>
+<p><b>Client</b> [00:36:54]: Yes, but this would be a great growth opportunity, in addition to putting it in your warehouse for operations.</p>
+<p><b>Expert</b> [00:37:16]: If you look at it in that perspective, they have most of the technology apart from the AI stack, where they know why they're better at designing mass-produced wiring looms. If they do autonomous cars, they're probably very good at gearboxes and motors and distributed electronics. They have all the technology apart from, let's say, the physical AI stack, but they're also such big companies. Like I say, proper companies worth hundreds of billions that they could just go and buy, something for like USD 5bn, and then be like, "Oh, look, we have the top of the range foundational models," and they could also then equip all of their warehouse operators with their teleoperation data collectors and just try and do it themselves.</p>
+<h3>00:38:15] How do you stack up the best-funded players? Who has the best chance at competing with China? How do you rank the companies such as Figure, Tesla, Agility, Boston Dynamics and Humanoid AI in the UK?</h3>
+<p><b>Expert</b> [00:38:47]: None of them are going to compete in China. It's impossible. It's stacked against you. No one could ever enter that as a robotic company because they put tariffs and everything like that. I think, obviously, you get Boston Dynamics and Figure. They're basically number one in my opinion. Boston Dynamics is just really good at what it does. Agility, I would say, it's very focused on "Let's just pick up a tote to do things." Whereas if you see Boston Dynamics, they're like, "Let's do a backflip, let's do these cool videos," but you haven't really seen them be like, "Let's just do something boring and deliver." The Humanoid company in England is okay. I don't really rate it.</p>
+<h3>00:39:58] Who are the best players in China?</h3>
+<p><b>Expert</b> [00:40:10]: You get like Pudu, Unitree, and then there seems to be 200 companies that are very similar. I haven't really seen, to be fair, an equivalent of a Skild AI or a Physical Intelligence company there. You know what I mean? They obviously got DeepSeek for the LLMs, but I haven't yet seen like that, who is the Chinese equivalent of a foundational robotic company. The Chinese government must have one. I just personally haven't really seen anything come out of that place that generalists or something like that ilk.</p>
+<p><b>Client</b> [00:40:53]: How do you think about big tech partners, platform owners and eventual competitors?</p>
+<p><b>Expert</b> [00:41:05]: Nvidia, I think, is very much, "We want to sell chips," work with partners to try and optimise everyone's software stack to run on Nvidia hardware, and their play is very much like, "We want to sell the GPU, the processing chip for every single robot ever." I think that's their play. They're very much giving away open-source software that is very much highly tuned to their Nvidia Jetson and everyone uses it. I see a lot of companies who are start-up and are like, "We're going to compete with Nvidia and make a processor for robots." You're like, "Great. Come back to me when you actually have a processor I can buy that's cheaper, better and optimised," but no one ever does.</p>
+<p>Then I think you do have some of these companies like Google and things developing foundational models and go back to what we said earlier. I do get the feeling that maybe, like Skild, Physical Intelligence, your previous company, like Rhoda, if someone cracks internet scale learning, you're just like, "Well, you have Google. They have Infinite Compute. They have YouTube." If people know how to train models from the internet, then some of these smaller start-ups, even if they raised USD 1bn, that's not really going to compete with the likes of Google, basically, who already have Waymo. In my mind, I do think these big hyperscalers even like OpenAI and maybe Anthropic, they are more likely to be the people that invent the proper foundational model that other people use, if that's the way it goes.</p>
+<p><b>Client</b> [00:42:59]: If you're one of those players, you're probably going to get taken out. Is this right?</p>
+<p><b>Expert</b> [00:43:06]: Yes, because these company, with OpenAI and their so-called trillion-dollar supercomputers, these hyperscalers and these big LLM foundational model companies that already have USD 50bn-100bn supercomputer clusters. With a so-called, I think, if you hear the rumours, like their own nuclear power plants. I don't think a Skild AI or Physical is going to be able to raise that sort of money and be like, "I need USD 50bn to go and buy myself a massive, great, big cluster." If it takes USD 5m-10m per run to train that LLM, we're just like the things, and then you think a humanoid is probably going to have eventually 10x, 20x, 100x more data. It might end up costing, I don't know, USD 50m-100m to train the actual foundational model eventually. Then unless the company really can scale up massively, it'll only be like Google, Facebook or some of these big, big companies that have billions and billions at their disposal. I think it's that chicken and the egg. Until you have that, what people say is like, the ChatGPT breakthrough. These skilled or these foundational model companies, they're going to have virtually no revenue. Will they be able to go and raise USD 20bn with zero revenue? Who knows? Very small revenue, like a couple billion on a USD 100m revenue.</p>
+<p><b>Client</b> [00:44:51]: It's been done before, but I think it is a tall task to take on some of these more established players.</p>
+<h3>00:44:51] Can we talk about safety? Is it a major problem? What are the key issues there?</h3>
+<p><b>Expert</b> [00:45:21]: Yes. Everyone in the industry is ignoring it. It's, whatever you say, the elephant in the room, no one has an idea of really how to do a humanoid with a foundational model and have a safety criticality at the same time.</p>
+<p>It's a lot easier in a car because in the car, you put all the lidar, everything around it. You can work out the velocity and I'm going 50 miles per hour. There's a wall there. I should brake. Whereas with a physical robot, you have to push, you have to pull, you have to apply, you have to pick up things. It's much, much harder to be like, "All right, how do you write a safety layer that starts to distinguish between I need to pick up an item and I've got to deliberately squeeze it as hard as I can because it's the task I need to do. I just picked up a baby and I just squeeze it as hard as I can. How do you have this black book end-to-end that you can also then look after a baby?</p>
+<p>That comes from my AMR times in restaurants where we would have to deal with this, where you put a robot in and then you have literally children run at it and hug your robot. Which is, when you have an AMR, it's a lot simpler because you're like, "All right, something's in my way, I'll stop." Then when you have a humanoid robot and then a small child jumps onto it or stuff like that, or holds its leg and all of this, you're like, "Wow, this is why I definitely would not try and go to the home." The question is, is to go into a hotel, to go into the home, to do all this, is like, how to get that safety certification? How to make sure your 80-kilo humanoid isn't going to fall on the granny?</p>
+<p><b>Client</b> [00:47:30]: Did you see the video of the robot in China that kicked a kid in the stomach some weeks ago?</p>
+<p><b>Expert</b> [00:47:35]: Yes. I get sent those videos at least twice a week, where there's another one where he did a fly kick to hit the operators. There's always this history of Knightscope back in the day, ran over a baby, also ran into a fountain. At least with a static robot, it's more like driving into each other instead of a big 80-kilo robot that can literally fall into your lap.</p>
+<p><b>Client</b> [00:48:25]: We would put it in the unsolved category. We're not going to leave them fenced in a cage doing a very specific task until we figure out if it's safe to operate freely in the world and its task capacity. Until we start to add multiple tasks and the ability to have generalised intelligence, see a new situation and solve a problem, we're going to be relatively confined. That may take five, 10 or 15 years. Is that right?</p>
+<p><b>Expert</b> [00:49:08]: I don't know if the word constrained, I think it's more the roll-out will be slower. If you could have an LLM intelligence in a humanoid robot now, you could put it online and sell hundreds to millions of them. I think until you get that, you're still having to handhold these deployments, takes a couple of days to train the model, fine-tune it, maybe a week. The problem is capacity, technicians flying around to do the installation, all of this. One of the biggest blocks wasn't customers. It's like, "All right, we have technicians that you literally have to get on a plane, fly to a customer and install it." You can't then just get 1,000 engineers because if you don't have 1,000 jobs, they're sitting around doing nothing, so you have to slowly ramp up, ramp up and that was a big problem with the AMR space. I see the same thing. It's like, "All right, we could do this one task, but how do we go and do another task and another task and another task?" You can't suddenly go and do 600 tasks in two months' time because then you'd have to hire 600 engineers to go out and actually do the installation and all the rest of it.</p>
+<p><b>Client</b> [00:50:28]: Yes, so you'll probably have deployment teams. You'll have to send an expert for each humanoid area to be on that team. Then you can assign a team to go out to each customer, do a certain task and monitor it for a time period to ensure that everything is working properly. You'll always have to leave somebody behind. Will that slow the ramp-up in the near term?</p>
+<p><b>Expert</b> [00:51:04]: You're correct, and I was going to say especially in the warehouse and factory, it's also integration into their warehouse operating system. You also have to integrate into a machine, so you either have to tell it the business logic, after you've done this, you then have to hit a button, and then you have to do this button, or a lot of it is IoT. A lot of it is just like we have an automatic door. When the robot gets near, it can wirelessly open the door. Someone has to sit there and painstakingly take two days to write that custom bit of software, test it, make sure it works. This, especially warehouse and factory, what takes a lot of the time is like integrating into their IoT system/their SAP, all of this like back-end software as well. Unfortunately, there isn't a standard. SAP will have 20 different versions of their same plug-in and they all have different APIs, and then you have to maintain it.</p>
+<p><b>Client</b> [00:52:17]: Yes, they are all customised solutions.</p>
+<p><b>Expert</b> [00:52:18]: Yes, and then the customer then updates their SAP, and then you have to go back out and update your interface to it. This is also one of the biggest blockers to scaling in warehouses and factories, all this integration and maintaining it, etc.</p>
+<p><b>Client</b> [00:52:36]: In the near term, while we're making advancements on foundational models or the ability to add tasks and safety, we have to assume that you have people back in the lab that are solving those problems. Then you have teams out in the field that are solving deployment issues. Will those two things hold us back more than hardware? We can assume that hardware essentially comes down the cost curve as it scales and as functionality is added.</p>
+<h3>00:52:36] Is the real holdback the industry's ability to learn and operate safely in an unknown environment?</h3>
+<p><b>Expert</b> [00:53:06]: 100%, yes and obviously what you said as well. Third one, it's integration into the warehouse operating system. Then obviously, if you go out of there, I think to go out the warehouse and factory, let's say, one of the things I'm interested in is hotels, then you're going to have to be like, "Oh, room 310 just checked out," and all of these caveats that you don't really think about that you either have to hope the LLM will understand or you have to programme it in and all these use cases and corner cases and everything else like that.</p>
+<h3>00:54:02] A real advantage for a company such as Tesla, which is working on the Optimus, is that it's going to design these robots to operate in its own factory, where it already has all the knowledge of the background integration requirements. It could have a relatively fast ramp-up for the next five years. It seems that we have five years to do an integration-type ramp-up and that is the pure bottleneck. Over time, that slowly gets solved. You have enough systems to operate independently. Then in 2030-50, you have to add safety and capability to the actual robots to drive further demand, but in the next five years, you could have 1-2m units of demand that you can satiate. Is this correct?</h3>
+<p><b>Expert</b> [00:54:54]: Yes, 100%. That's where I think I've been on the record, you stay in very structured environment, so a warehouse or factory is very structured. There's no one in the general public there. To start with, you can cordon off certain areas and only trained operators for health and safety goes near the robot, so it's not just like a random person on the street. I think next you go to semi-structured business places like a restaurant or a hotel, and that's less structured. Then the long, long, long lead time is then you go into people's home, then you have the grannies, the babies, as I said. To start with the factories, you're correct. You could have it all taped off, and slowly it gets more complex over time. It could do more tasks. You are right. I think Tesla, Hyundai has a big advantage.</p>
+<p><b>Client</b> [00:56:10]: Eventually, once you've proven the usefulness, you build something for yourself. Then, once you prove the functionality and you are happy with the product, you can talk about selling it outside of your company. Is this right?</p>
+<p><b>Expert</b> [00:56:23]: Yes, exactly. All the companies, you still do pilots externally, but it is better when you can just dogfood, all on site. If you already own the factory, it does make it an advantage of the warehouse.</p>
+<h3>00:56:41] Is there anything else about this entire industry, the automotive companies' role, TAM, deployment timeline and safety that I should be aware of?</h3>
+<p><b>Expert</b> [00:57:03]: I think the interesting one could be, which I'm worried about myself or history has always proven, hardware has never had a profit margin. If you look at cars, if you look at mobile phones, laptop, if you look at the current robots AMR, there's no profit in this industry. It always amuses me when you get a Figure to have a USD 48bn TAM and you're like, "There's no profit." Apple is only profitable because of the Apple Store, but if you look at all the humanoid AMR companies, no one is really very profitable. You look at ABB, which is probably one of the biggest robot companies out there, sold for, what was it, USD 6bn, and they own the robot arm.</p>
+<p>When I see companies and people like trillion-dollar robot companies, maybe, but they'd better figure out a business plan that's not just selling robots [as] the CFO will just look at the bid from robot companies and be like, "All right, they all do the same job, who's cheapest?" Then it becomes a race to the bottom, which is annoying as a robotic founder, but that is basically if your robot can pick up a tote and move it from A to B and in a year or two years' time, there's going to be about 30 robots that could do that. The CFO is just like, "Who is cheaper," or you have to figure out what is the value added, ie, you have a big portfolio of other robots and you can bundle them all together with a warehouse operating system and be like, "We can automate your warehouse and then you can get a good profit margin that way."</p>
+<p><b>Client</b> [00:58:53]: That is frightening, but also not something that we're not used to in the automotive space.</p>
+<p><b>Expert</b> [00:58:59]: Automotive, there's hardly any profit in there, is there? That's why they all start selling your data.</p>
+<p><b>Client</b> [00:59:06]: Yes, you've got to get into the software side to make any real profit.</p>
+<p><b>Expert</b> [00:59:14]: Yes, exactly. Against China, that unfortunately doesn't happen in robotics.</p>
+<p><b>Client</b> [00:59:27]: There could be places to play in the industry where you're selling specific parts and you have scale in them because of your automotive business. You have a cost advantage and you can still earn a reasonable profit on them. Is that right?</p>
+<p><b>Expert</b> [00:59:39]: Don't get me wrong. I think there's plenty of USD 10bn-20bn companies will come out of this. Will there be USD 1tn company is a different play because look at all the car companies, look at all the Motorola or all the mobile phone companies. Apple is only so valuable because they managed to dominate iOS and then make 20% on every single app sales in the world, which is where they made all their money.</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
