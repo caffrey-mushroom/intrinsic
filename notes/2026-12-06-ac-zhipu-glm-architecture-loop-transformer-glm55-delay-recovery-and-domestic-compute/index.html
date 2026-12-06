@@ -1,0 +1,218 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.06 | AC | LLM | Zhipu GLM Architecture Loop Transformer GLM55 Delay Recovery and Domestic Compute</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.06 | AC | LLM | Zhipu GLM Architecture Loop Transformer GLM55 Delay Recovery and Domestic Compute</h1>
+<p class="orig">原标题：大模型-GLM调研：GLM5.5将于年底发布，GLM6或采用国产卡训练 – DeepSeek_Kimi_阿里_美团</p>
+<p class="tags">#llm #china-ai #agents #robotics #china</p>
+<p class="meta">AceCamp · 2026-12-06 07:54 · article 70569967</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>原定11月初发布的3T参数GLM-5.5因预训练万卡调度与Loss收敛问题推迟约两个月至年底发布（现预训练基本完成、进入约两个月后训练），期间推出的过渡版GLM-5.4以750B基座叠加共享28层权重的Loop Transformer实现等效2T–3T智能水平，输出长度缩短10%–14%，单token推理成本介于750B与2T–3T之间，但存在固定循环深度与知识容量上限。</li>
+<li>GLM-5.5将预训练数据由28.5T大幅扩充至100T（其中10%即10T为RSI自进化数据），综合性能对标Claude Fable 5.2，并以泛Coding作为统一接口线性外推至视频生成、3D建模与机械设计等200多个业务场景。</li>
+<li>下一代GLM-6规划6T参数并向RSI L3自主迭代跃迁，当前核心瓶颈是防“reward hacking”的验证器规模不足；受英伟达B卡与海外算力租赁收紧影响，GLM-6有强烈意愿采用国产卡，实测昇腾960等效H卡且2027年后训练可基本适配，但若用国产卡跑3T预训练需约6万张卡、耗时4–5个月（B卡约3万张、3个月），2027年全靠国产卡跑通3T–6T预训练仍极难，悲观情形将退回3T寻找拐点。</li>
+<li>同行中DeepSeek正尝试用国产卡训练8T参数V5模型（近期偶发训练中断），美团（5万张国产卡训万亿模型）与字节亦深度推进国产适配；智谱推理端已部署超10万张国产卡，但在万卡预训练实战调度与数据清洗积淀上仍落后DeepSeek。</li>
+<li>商业化端智谱2026年底ARR目标为30亿美元（冲刺周增1%），2027年ARR预计三分之二以上仍来自Coding与Coding Agent（借L3跃迁把月付费意愿从1–2千元拉升至约1万元），其余增量来自Q2金融/Q3营销/后续法律等垂直Cowork数字员工、泛Coding与端侧/具身智能。</li>
+<li>具身智能价值链中硬件及软硬结合占70%、数据占10%、软件AI占20%，智谱与宇树深入合作但坦言行业有效数据集仅200万–300万小时（距“ChatGPT时刻”所需1,000万小时仍有较大距离）；端侧则联合荣耀与智能穿戴硬件布局意图分发与交易佣金。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>本文核心要点包括：1，GLM-5.5预计年底发布，采用3T参数规模。而GLM-6将基于RSI体系向L3阶段跃迁。2，算力策略转向：受限于英伟达芯片供应，GLM-6或采用国产卡训练，预计2027年后训练阶段可全面适配昇腾960，通过MoE与超节点架构弥补硬件短板。3，商业化目标明确：通过代码能力向科研、设计等垂直领域泛化提升付费深度。4，竞争格局对比：DeepSeek在万卡运营与预训练经验上领先；智谱具备清华系学术集权优势，执行力强且核心团队极度稳定，正补齐超大参数工程短板。</p>
+<h2>正文</h2>
+<p>以下为专家观点：</p>
+<p><b>1，近期发布的GLM-5.4所采用的Loop Transformer架构有何优劣势？该架构在大参数规模（如700B以上或拓展至2-3T）下的实际落地效果？</b></p>
+<p>近期发布的GLM-5.4并非原定的正式版本，而是基于资本端需求推出的过渡版本，原定规划发布的版本为GLM-5.5万亿级模型，但因为预训练遇到一些问题导致delay。智谱前期在后训练领域积累较深，而预训练因缺乏算力起步相对滞后。后训练能力主要建立在三方面核心积累上：一是专家网络数据，包括内部团队针对完整COT进行错误掩蔽标注、顶尖专家（涵盖金融、法律等赛道）众包数据（如来自海天瑞声等供应商），当前专家网络数据贡献了后训练约40%的效果；二是Slime异步RL框架，将后端工程优化迭代周期缩短至2到3天。由于后训练表现突出，一个基座模型通常使用半年。</p>
+<p>在进入下一个万亿级模型阶段时，规划推进的是3T（3万亿参数）模型。布局3T模型的考量在于将其视为增量拐点：OpenAI的GPT-6 Astra等模型可能采用10万亿参数将预测能力做到98至100分，但智谱在算力无法拼过Scaling Law路线的情况下，策略是通过3万亿参数结合后训练及RL优势把模型能力做到95分，从而在模型能力与商业化上实现与SOTA模型抗衡。但因此前团队经验主要集中在后训练，在预训练的数据体量、模型架构、万卡运营能力等方面均存在不足，导致预训练中Loss一直降不下来，整体进度延迟了两个月，发布时间由原计划的11月初推迟至12月底。</p>
+<p>为向资本方交付并验证技术路线，团队先行推出了采用Loop Transformer架构的GLM-5.4。该模型沿用750B小版本基模并叠加Loop Transformer架构。其背后的判断是：GPT-6 Astra采用Loop Transformer机制后，未来模型参数架构必然走向Loop形态；虽然其推理速度相对较慢，但在相同参数规模下增加计算轮次（多思考一次）切实有效。在英伟达高端算力受限的背景下，必须提升参数利用效率。经实测验证，750B基座通过Loop实现了等效2T至3T的智能水平。</p>
+<p>该架构的落地证明了智能获取不完全依赖于盲目堆叠参数，计算深度同样可以置换参数规模，使750B基座跑出2T到3T级别的智能表现。在算力受限的环境下，该架构不仅是一项技术选择，更在商业化层面改变了单位智能的成本结构。当前算力配置上，训练端自有算力为主，推理端则部署了超过10万张国产卡，同时团队在芯片端进行协同设计，自身并不转型做芯片公司。</p>
+<p><b>2，Loop Transformer架构的实现机制是什么，其具体的优势与劣势体现在哪些方面？</b></p>
+<p>Loop Transformer架构是针对算力受限环境设计的，其核心机制在于让同一组神经元反复逐步推演。模型在基座层面将28层结构改为共享权重，并循环执行两轮（其实也尝试过三轮）。第二轮在第一轮输出的基础上继续推演，第一轮构建轮廓，第二轮校准细节，等效于在不增加任何参数的情况下提升了模型的计算深度。</p>
+<p>该架构的优势主要表现在：参数与算力效率显著。以750B参数的基座实现等效两到三轮推演，训推所需的显存带宽维持在750B级别，算力消耗显著低于万亿级稠密模型方案；成本结构大幅优化。单token推理成本介于750B与2T至3T模型之间，但智能水平对标后者，单位智能成本大幅改善，直接利好毛利率；输出效率与推理表现更优。循环版本在基准测试中均有提升，且多数任务的输出长度缩短了10%至14%，实现计算更深但token消耗更少。推理速度峰值可达200 tokens/s，高负载或常规峰值维持在70至80 tokens/s，对Agent场景的多轮调用体验提升明显。</p>
+<p>该架构的劣势主要包括：循环深度固定。缺乏对不同难度任务的自适应能力，无法针对简单任务执行一轮、复杂任务执行三轮，统一采用固定深度；知识容量存在上限。共享权重意味着知识容量并未增加，导致知识密集型任务的性能提升幅度明显小于推理性任务；训练工程复杂度高。循环层的梯度回传、KV Cache管理以及并行切分均显著复杂于标准架构，算子与调度系统需要重构，具有较高的工程门槛；生态适配面临冷启动。推理框架、量化工具及芯片算子均需重新优化，首发期存在一定性能折损。后续计划开源模型权重，API将在完成安全评估后开放以推动生态跟进。</p>
+<p><b>3，GLM 5.5版本是否会延续Loop Transformer架构，当前训练进展如何，此前出现的延期问题是否已解决？</b></p>
+<p>GLM 5.5版本将继续延续Loop Transformer架构。此前出现的两个月延期问题已得到解决，后续预计不会持续延期。预训练工作几乎已经完成，随后将进行为期约两个月的后训练。GLM 5.5为一个3T参数规模的模型。</p>
+<p><b>4，GLM 5.5模型在数据规模与技术能力侧重点上有哪些规划？</b></p>
+<p>GLM 5.5模型在数据与核心能力上的规划包括：</p>
+<p>预训练数据大幅扩充。此前预训练数据量基本维持在28.5T（对应750B模型），本次3T模型直接提升至100T，原生动态数据大幅增强，基座能力提升并结合Loop Transformer架构。</p>
+<p>基准性能维持高水位。在Coding、Math、Science等维度继续维持SOTA水平，对标Fable 5.2以上的顶尖模型水平。</p>
+<p>拓展泛Coding能力。将代码能力作为统一接口，向外线性外推至视频生成、3D建模、机械设计等场景，覆盖200多个真实业务场景，利用泛Coding提升模型的泛化能力与连接能力。</p>
+<p>自进化数据占比提升。在整体100T的预训练数据中，有10%（即10T数据）来自RSI，进一步强化自进化能力。</p>
+<p><b>5，GLM 5.5下一代模型规划大概是怎样的，是否已经开始预训练？</b></p>
+<p>GLM 5.5下一代模型可以暂时成为GLM6，整体架构基于RSI体系设计，目前GLM6尚未启动预训练。RSI共划分为四个阶段：L1阶段为人类设定目标、AI负责执行；L2阶段为人类设定目标、AI执行并由人类进行验收；L3阶段实现AI自主判断、自我进化与自我迭代；L4阶段则是在具体场景中实现多个AI协同解决问题。目前智谱、Anthropic与OpenAI均处于从L2向L3跃迁的阶段，核心在于实现AI的自主判断与自我迭代，其他模型厂商仍处于L2早期阶段。当前向L3跃迁的核心瓶颈在于验证器存在“reward hacking”（奖励作弊）风险，导致模型无法准确自我判断。解决路径在于大规模构建并堆叠多样化的验证器环境，包括人工编写的代码验证器、模型数据验证器及仿真环境验证器等，通过扩大验证器环境规模进行扩展。</p>
+<p>在GLM6的工程实现上，预训练阶段规划采用约6T参数量，利用小模型指导大模型调试参数、数据配比、损失函数及激活参数直至收敛拐点；后训练阶段则重点解决验证器瓶颈，实现AI自主迭代与自我进化能力。该技术跃迁旨在进一步加深商业化付费深度。在能力层面，编程能力将从早期的算法实习生水平提升至相当于2到3年经验的算法工程师水平。对应的人才月薪若从5,000元提升至2万至3万元，用户的付费意愿亦有望从一两千元拉升至1万元左右。鉴于AI编程在2025年于美国爆发、2026年在中国普及后，当前中美两地AI软件普及增速均有所放缓，通过强化代码能力并进一步向科研、设计等垂直领域线性泛化，是拓展整体变现能力的关键。</p>
+<p><b>6，针对下一代大模型训练，在B系列算力获取受限的背景下，智谱在国产算力适配与工程化上有何布局和考量？</b></p>
+<p>GLM-5.5在预训练阶段未使用国产算力，主要由于其参数量达到3万亿，此前适配的国产芯片等效算力仅约为NVIDIA H卡的30%，产能及算力均无法满足需求，且业内缺乏基于国产卡进行3万亿参数级别大模型训练的深厚经验，因此此前主要采用B卡等海外算力。</p>
+<p>针对规划6T参数规模的GLM6系列，预训练与后训练均有采用国产卡的强烈意愿。当前算力供给端面临显著不确定性：一方面，英伟达权限受限，且云厂商海外算力获取承压；另一方面，租赁海外算力渠道的不确定性急剧上升，中介拿卡渠道亦受到限制。若算力受限，模型参数可能需维持在3万亿规模。</p>
+<p>在应对方案上，一方面持续推进与华为、海光、摩尔线程等国产算力厂商的合作。其中，新一代960芯片经测试已能等效H卡水平，2027年后训练阶段基本可采用960。客观评估，仅依靠国产卡完成2万亿至3万亿参数模型的成熟训练至少需要两至三年时间。另一方面，鉴于市场竞争的时间窗口限制，必须通过软硬件系统工程化手段弥补硬件短板，包括构建超节点系统工程解决万卡互联互通及网络带宽瓶颈，同时利用算法优化换取算力空间，例如采用MoE架构以及低精度计算等技术路径。</p>
+<p><b>7，GLM-6在大模型预训练规划中对于算力卡选型是如何考量的，当前行业内基于国产卡训练超大参数模型的进展如何？</b></p>
+<p>针对GLM-6模型，原规划采用英伟达B系列芯片，但受制于供应获取难度增加（阿里等厂商获取亦显紧张），若外部供应无法满足，则存在策略调整。一种激进策略是采用国产卡训练，但行业判断在全国产卡环境下训练6T参数模型极难跑通，即便是3T参数模型在2027年也很难全靠国产卡跑通，因此需要依靠系统工程、超节点架构，以及MoE、低精度算法与算力结合等方式来提升算力支撑能力。</p>
+<p>若悲观情况下外部芯片受限且国产芯片无法达标，将退回至3T参数寻找拐点做RSI；中性预期是达到至少3T参数寻找拐点，实现相应突破并保持在第一梯队（国内对标DeepSeek，海外对标Anthropic与OpenAI）。目前行业内，主要是DeepSeek正在尝试使用国产卡训练8T参数的V5模型，近期虽有训练中断情况，但若该工程链路与理论最终跑通并开源经验，将极大提升国内大模型信心并缩短中美AI差距。</p>
+<p><b>8，针对3T参数量级的模型做预训练，使用英伟达B系列芯片与国产升腾芯片在算力投入数量和训练周期上有何差异？</b></p>
+<p>针对3T参数模型的预训练，如果采用英伟达B系列芯片，大约需要3万张左右，训练周期基本控制在3个月左右。若采用国产卡（如昇腾950DT），卡数需求大约在6万张左右，约为英伟达B卡数量的2倍；其训练周期大约需要4至5个月左右。</p>
+<p><b>9，目前除DeepSeek之外，国内还有哪些头部厂商在推进基于国产算力卡的大模型预训练与适配？</b></p>
+<p>美团曾提及采用5万张国产卡训练出万亿级别参数的模型。字节跳动也在采用国产卡，与华为深度绑定开展大模型预训练与国产化适配。由于英伟达算力供应链存在不稳定性，当前业内头部厂商基本都在推进国产化适配进程。</p>
+<p><b>10，2026年与2027年GLM大模型商业化ARR目标及预期构成是怎样的？</b></p>
+<p>2026年年底的ARR目标为30亿美元，后续计划通过周均增长约1个百分点的节奏冲刺30亿美元目标。</p>
+<p>在2027年ARR构成中，主要分为四大板块：</p>
+<p>第一板块为Coding及Coding Agent，预计贡献三分之二以上。虽然当前Coding普及率已较高且增速有所放缓，但付费深度将随着能力提升而显著增加。若2027年RSI达到相应水平，使模型从算法实习生水平提升至具备2到3年算法工程师经验的能力，客户付费意愿将大幅提高。</p>
+<p>第二板块为Cowork数字员工。海外市场中Cowork增速虽快，但由于受制于具体业务场景，增速不会像Coding爆发期呈现十几倍的增长，在整体ARR中的占比也不会太高。伴随模型能力进阶，针对金融、营销、法律等垂直场景的端到端集成解决方案（如金融领域的咨询分析与审核一体化）将逐步落地，2027年的商业化打法预期为按季度推进，Q2主打金融场景，Q3主打市场营销场景，后续季度进一步覆盖法律等垂直场景。该业务增长确定性强且增速较快，今年增速明显，明年在中国市场会进一步爆发，整体业务完全对标Anthropic。</p>
+<p>第三个板块是泛Coding，以代码能力作为接口，线性平移至科研、设计以及网络安全等领域，这部分依赖于L3阶段能力的突破。</p>
+<p>剩余增量来自物理AI（具身智能）与端侧AI。物理AI方面正与宇树科技等硬件厂商合作；端侧AI方面则与荣耀等手机厂商以及戒指、耳机、手表等硬件厂商合作，共同推动软硬件结合的端侧智能落地。</p>
+<p><b>11，智谱公司与宇树科技在具身智能领域的合作模式是什么，与DeepSeek相比有何差异？</b></p>
+<p>在具身智能行业的价值链分配中，整机与物理硬件及软硬件结合约占70%，具身智能数据约占10%，软件AI部分约占20%。公司与宇树科技合作切入的核心即为这20%的软件AI市场，主要负责研发具身智能模型并提供应用支持。DeepSeek的合作逻辑类似，但目前公司与宇树科技的合作更为深入，目前正处于孵化推进阶段。</p>
+<p>技术路线上，公司采取双轨并行策略：一条是通用AGI路线，通过GLM-Voice等多模态理解生成一体化原生架构及GLM最新模型的原生数据增强，尝试以通用AGI解决具身智能问题；另一条是自研专门的具身智能模型。宇树科技作为硬件载体，承载这两条模型路线的测试与落地。目前具身智能的“ChatGPT时刻”尚未到来，核心瓶颈在于行业高质量数据集匮乏，行业需要约1,000万小时的有效数据，而当前全行业仅有两三百万小时。但在硬件出货量方面，中国具备制造优势，全球80%的人形机器人出货集中在宇树与智元等厂商，市场空间广阔。</p>
+<p><b>12，智谱公司在端侧AI领域的布局逻辑与商业变现模式是怎样的？</b></p>
+<p>端侧AI业务主要通过与荣耀等手机厂商合作，为其训练并部署端侧模型，实现软硬件结合；同时向智能戒指、耳机、手表、抱枕等更多泛硬件载体延伸，承接情绪陪伴、长程任务处理、身体健康管理、日程与行程规划等需求。</p>
+<p>商业模式上，端侧AI本质上获取的是用户注意力，赚取的是需求理解与意图分发的收益。除了与硬件厂商进行分成外，当端侧模型识别用户需求并主动触发服务分发时（例如根据用户需求直接向饿了么、美团导流下单），能够从服务生态方抽取交易佣金与流量分成。</p>
+<p><b>13，相比Kimi或DeepSeek等竞品，公司此前侧重于后训练而在超大参数预训练上推进较慢，这是否会导致在中远期实现AGI的进程上落后？</b></p>
+<p>智谱公司此前优先选择了后训练路径，同时早期也开源了一些模型，为国内行业的技术框架与推理能力提供了基础支撑，但这并不代表预训练的人才密度或基础能力不足。</p>
+<p>当前在超大参数预训练层面确实面临需要补足的工程与技术短板：首先是在超大规模算力集群调度上，缺乏驾驭10万卡级别集群的充分实战经验；其次是预训练数据总量不足，以及在数据动态配比与清洗微调方面的经验仍需积累；最后是在万卡互联互通、网络带宽优化以及超节点等底层基础设施工程技术能力上，仍存在经验不足的问题。</p>
+<p>在预训练和万卡集群运营能力方面，DeepSeek目前处于领先地位。其优势在于实战经验丰富，早期在幻方量化阶段便储备了大量英伟达GPU卡并持续进行大规模训练，团队人员流失率低。相比之下，智谱在万卡集群运营经验和故障处理能力（如断卡问题）上相对欠缺，算力储备的不足也是核心制约因素，目前正处于补足该领域短板的阶段。</p>
+<p><b>14，智谱与DeepSeek在组织形态、人才结构及对头部人才的吸引力上有何差异？</b></p>
+<p>智谱呈现出由清华大学主导的学术风格与技术集权模式。模型研究院约70%的人员来自清华系，内部梯队以清华KEG实验室核心成员，技术决策集中在唐老师等核心团队手中，具备较强的技术延续性、执行力和工程落地性。DeepSeek则更偏向开放的工程师文化与分布式技术创新，重点吸纳工程与算法能力极强、具备ACM竞赛获奖背景的天才型应届生，整体人才密度与创造性较高。</p>
+<p>在头部人才吸引力方面，非清华背景的高端人才更倾向于选择DeepSeek，一方面因其尚未上市具有潜在的资本回报空间，另一方面在智谱内部非清华系较难进入核心圈层；清华系人才中与唐老师团队渊源深厚者会选择智谱，其余则多流向Anthropic或OpenAI等海外头部机构。智谱核心研发团队因研究风格适应度高、追求长远AGI路线以及股权尚未解禁等因素，人员流失率极低；而DeepSeek的技术人才同样极难被外部挖角。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
