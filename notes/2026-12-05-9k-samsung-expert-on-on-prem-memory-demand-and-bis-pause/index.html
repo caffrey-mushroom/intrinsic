@@ -1,0 +1,261 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.05 | 9K | Memory | Samsung Expert on On-Prem Memory Demand and BIS Pause</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.05 | 9K | Memory | Samsung Expert on On-Prem Memory Demand and BIS Pause</h1>
+<p class="orig">原标题：三星电子离职专家|网络安全推动约60%数据向本地迁移并使DRAM、NAND Flash需求分别增加约32%和27%，新增需求难以推迟2027年中旬供需拐点但可将NAND Flash季度降幅由约7%到8%收窄至2%到4%；HBM3E与HBM4预计上涨60%到70%和约75%，三星内地4纳米及5纳米月均约7200片流片因“1119法案”暂停</p>
+<p class="tags">#memory #hbm #semis #bis #china</p>
+<p class="meta">Meritco 久谦 · 2026-12-05</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>久谦访谈三星电子离职专家指出，AI 网络安全担忧正加速云端热/温数据向本地端迁移，预计到 2027 年底本地数据比例将由原预计 20%-30% 升至约 60%（云端保留约 40%）；因分散部署需将 1PB 云端数据扩容至约 1.3PB 本地存储且本地调用仍需 DRAM 配合，预计分别拉动 DRAM 与 NAND Flash 需求约 32% 与 27%。</li>
+<li>2027 年供需周期判断上，新增本地化需求可部分对冲内地企业级 SSD 砍单意向，但因明年原厂在政府压力下推进的约 30 万片 DRAM 与近 30 万片 NAND 新增产能将于年中集中释放，供需拐点仍难推迟；本地化需求主要将 NAND 下行期季度降幅由原预计 7%-8% 收窄至 2%-4%，而 DRAM 有望高位撑至 2027 年底或 2028 年初。</li>
+<li>细分价格与稼动率呈明显分化：服务器存储今年 Q4 预计涨约 10%，2027Q1 放缓至 6%、Q2 仅涨 1%-2%；手机与 PC 端 Q4 已降价 5%-6%，原厂与代理商消费电子库存升至 2.5-3 个月（高于 2025 年 9 月前 2 个月平衡线），原厂正将消费产线稼动率降至 87%-88%（服务器/车载维持 92%-93%）并转产以控制明年上半年跌幅。</li>
+<li>HBM 与 UFS 价格倒挂方面，因传统 DRAM 大涨叠加 HBM 执行一年期长协，目前 HBM3E/HBM4 与传统 DRAM 倒挂显著，预计本轮客户谈判中 HBM3E（原 22.6 美元/GB）与 HBM4（原 27.4 美元/GB）将分别涨价 60%-70% 至 36-37 美元/GB 及涨约 75% 至近 40 美元/GB；消费级 UFS 价格倒挂约 15%-16%，预计需至 2027Q2 末方能拉平。</li>
+<li>产能调控策略上，原厂 CapEx 与设备订单已落定无法取消，因此选择接收设备后推迟爬坡至 2027 年中下旬并严控稼动率（西安工厂 V9 仅属替代 V6/V7 的代际升级以提升企业级 SSD 良率占比，纽约 450 亿美元建厂大概率推迟而非取消）。</li>
+<li>受美国“1119 法案”穿透审查要求影响，三星自 11 月 20 日起全面暂停中国内地 16nm/14nm 以下先进制程新单及在手订单，涉及昆仑芯（约 1,260 片/月，含全套 HBM 与封装）、字节（约 1,100 片/月）、平头哥（约 1,000 片/月）及沐曦/摩尔线程/壁仞/燧原（各 400-500 片/月）等，合计月流片约 7,200 片（占三星 4nm/5nm 总产能 9.5 万片的不足 10%，原计划翻倍至 1.4 万片亦搁置）。</li>
+<li>专家补充称，三星正联合韩国政府游说美国争取消费电子与车载芯片豁免（约两周出结果），若禁令严格落地，受影响内地芯片或被迫回流产能紧张的本土 7nm 节点并降规；另关于 AMD MI450，三星自今年 6 月起承接的为单颗约 710 平方毫米大 Die 偏低端版本（单片晶圆切 20-30 颗，含 HBM 封装后约十几颗），与台积电高阶版本形成补充。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>数据本地化预计拉动DRAM和NAND Flash需求约32%和27%，但新增产能集中释放使2027年中旬供需转弱时间难以推迟，仅能缓和NAND Flash跌幅。HBM报价大幅上调，同时三星内地先进制程月均约7200片流片因新规暂停。</p>
+<h2>要点</h2>
+<ol><li>网络安全推动数据由云端向本地迁移，预计约60%的数据转向本地、40%留在云端，并于2027年年底前基本达到该基准；分散式部署使同等1 PB数据需要约1.3 PB容量，预计拉动DRAM需求约32%、NAND Flash需求约27%</li><li>本地化新增需求可部分对冲内地企业级SSD砍单意向，但难以推迟2027年中旬前后的供需拐点；其主要作用是将NAND</li></ol>
+<p>Flash进入下行周期后的季度降幅由原预计约7%到8%收窄至2%到4%，DRAM则可能延至2027年年底或2028年年初转弱</p>
+<p>3.服务器存储价格当前Q4预计上涨约10%，2027年Q1涨幅收窄至6%、Q2仅上涨约1%到2%；手机、PC及Notebook当前Q4已降价约5%到6%，但原厂通过将产能转向服务器和汽车电子、降低消费电子产线稼动率至87%到88%来控制跌幅</p>
+<ol><li>HBM3E与HBM4仍处于客户谈判阶段，预计分别上涨60%到70%和约75%；按谈判前每GB 22.6美元和27.4美元的价格测算，HBM3E可能达到每GB约36到37美元，HBM4接近每GB 40美元</li><li>2027年预计释放约30万片DRAM和不到30万片NAND Flash新增产能，但CapEx及设备订单已无法取消，原厂将通过延后至2027年中下旬爬坡、降低稼动率及调整产品结构控制供给，避免价格单季度大幅下跌</li><li>“1119法案”后三星于11月20日暂停内地所有16纳米、14纳米以下先进制程新单及在手订单，受影响的4纳米和5纳米客户月均流片约7200片、占三星相关总产能不到一成，原计划订单可翻倍至约1.4万片但目前均已暂停</li></ol>
+<h2>Q:网络安全变化对本地存储需求带来了怎样的影响？能否定量测算其对DRAM和NAND Flash需求的拉动？</h2>
+<p>A:网络安全推动数据从云端向本地迁移，对DRAM和NAND Flash均有拉动作用，主要体现为本地端容量提升。虽然单台本地设备的容量小于网络端，但本地设备数量非常多，因此将数据从集中式云端分散到本地后，所需总容量会增加。按照目前的总体体量测算，数据从云端向本地端转移后，DRAM需求大约可增加32%，NAND Flash需求大约可增加27%，两者增幅基本都接近30%。</p>
+<p>测算逻辑是:如果网络端存储的数据量约为1 PB，将同等数据迁移到本地化存储后，大约需要1.3 PB。以三星为例，一个由约30台设备组成的集群大概需要1 PB量级的数据；如果将其分散到大量本地设备上，为达到相同的数据承载量和网络安全效果，需求基本会升至约1.3 PB。数据量基准一致，但分散式部署会增加容量需求。因此，为满足网络安全需求，原厂不只是简单扩产约12%，在位元数层面至少需要提升约30%。</p>
+<h2>Q:也就是说，将云存储卸载到本地存储后，需要增加约30%的容量才能达到相同效果，是吗？</h2>
+<p>A:是的。</p>
+<h2>Q:未来出于网络安全考虑，云厂商会将所有数据迁移到本地吗？应如何判断这一趋势？</h2>
+<p>A:不会全部迁移。从网络安全角度看，也不可能将全部云端数据转移到本地。云端仍需存储数据库等信息，即基础数据；本地数据、热数据或温数据等较为活跃的数据则会更多迁往本地。大致可以认为，约40%的数据仍会留在云端，约60%会向本地迁移。</p>
+<h2>Q:此前云厂商已有多大比例的数据部署在本地端？网络安全问题出现后，预计多长时间能达到约60%的本地化比例？</h2>
+<p>A:此前没有网络安全问题时，数据会优先部署在云端。随着端侧应用增加，端侧承载的内容越来越多，数据原本也会逐步向端侧渗透，但此前预计渗透率仅为20%到30%。现在约60%的数据需要向端侧渗透，比例明显提升，迁移速度也会因网络安全问题而加快。预计到明年年底前，基本可以达到这一基准；否则，相关安全需求将难以得到满足。</p>
+<h2>Q:本地存储似乎更利好固态硬盘或机械硬盘，而DRAM具有易失性，其需求拉动是否相对较小？为什么DRAM和NAND Flash都能获得约30%的拉动？</h2>
+<p>A:NAND Flash更多用于存储长期数据，这一理解是正确的。但即使数据沉淀在NAND Flash中，实际调用时也必须借助DRAM，否则本地的SoC、CPU或GPU无法快速读取这些数据。数据本地化后虽然不在网络端，但调用速度仍需保持较高水平，特别是热数据，因此也会增加DRAM需求。NAND Flash的潜在提升幅度原本可能更高，但由于快速调用的数据需要经过DRAM，部分需求会折算到DRAM上，最终DRAM和NAND Flash的平均需求增幅都接近30%。</p>
+<h2>Q:新增本地存储需求会体现为AI服务器配置更大的存储容量，还是会单独增加专用存储服务器？</h2>
+<p>A:不需要增加新的存储形态，只需提升容量。本地化存储可以通过增加配置数量实现，例如增加DRAM内存条或SSD。也就是说，在现有服务器或机柜内加配即可，无需额外增加一类专用存储服务器，整体存储形态仍是现有几种模式，不会发生较大变化。</p>
+<h2>Q:目前云厂商是否已经开始向本地迁移数据或增加存储配置？过去一段时间是否已出现这一趋势？</h2>
+<p>A:相关行动刚刚开始。10月以前，云厂商尚未因网络安全问题而采取大规模行动，当时只是顺应市场趋势，主动但缓慢地增加本地化布局。11月以后，网络安全问题促使其明显加快推进速度，因为用户会考虑安全性，如果无法满足安全需求，相关业务将难以继续。目前，这些厂商已经开始采购存储器产品，以配合整体本地化布局。</p>
+<h2>Q:以GB200 NVL72机柜为例，其存储容量也可以升级吗？</h2>
+<p>A:可以。GB200 NVL72采用同样的逻辑，可以直接在机柜内增加存储配置。</p>
+<h2>Q:考虑本地化存储的新增需求后，如何判断2027年DRAM和NAND Flash的供需格局？市场对2027年价格从哪个季度开始下跌存在不同看法，整体较为悲观，应如何判断？</h2>
+<p>A:终端需求可以分为五类:服务器、手机、PC与Notebook、利基型产品和汽车电子。前述本地化存储与网络端存储均归入服务器领域。预计DRAM和NAND Flash整体价格在明年中旬以前仍会上行，但涨幅会持续收窄，并在明年中旬前后达到高点。不同领域的走势并不一致:服务器和汽车电子的带动作用最强、涨幅最高，但涨幅也会逐步收窄；利基型产品相对平衡，价格有涨有跌；手机和PC、Notebook则会持续偏弱。</p>
+<p>消费电子特别是手机端的NAND Flash价格已经有所下跌，后续可能呈现涨跌交替、震荡下行的状态。总体趋势确实向下，但单次跌幅不会太大。手机客户已经采取减少中低端机型、减配、提高终端手机价格等措施，但市场表现仍然不佳，因此无法继续接受存储价格上涨。不过，服务器和汽车电子仍能带动整体平均价格，因此DRAM和NAND Flash的平均价格在明年中旬以前仍有支撑。</p>
+<p>达到高点后，DRAM可能会在高位维持一个季度或更长时间，预计到2027年年底或2028年年初进入下行周期；NAND Flash的承受能力较弱，可能在2027年下半年进入下行周期。这轮下跌不会像上一轮那样迅速跌至很低的水平，速度可能较慢，例如每季度下降约6到8个百分点。原因一是服务器和汽车电子仍较旺盛，只是另外三个领域较弱；原因二是明年虽有新增产能，大约有30万片DRAM和不到30万片NAND Flash产能释放，但这些都是三星、SK海力士、美光、铠侠、闪迪等企业在政府压力下扩产的，原厂仍会努力控制扩产节奏。即使届时供给超过需求，原厂也会及时调节价格和产能释放节奏，尽量保持价格平稳变化，避免单次降幅过大。</p>
+<h2>Q:能否按服务器、手机、PC等类别，进一步说明2027年各季度的价格涨跌幅？</h2>
+<p>A:以服务器为例，当前Q4预计还能上涨约10%，明年Q1涨幅可能降至6%，Q2仅上涨约1%到2%，基本接近持平，这体现了涨幅逐步收窄的趋势。汽车电子略弱，当前Q4约上涨8%，Q1降至约4%，Q2也会趋于持平，达到阶段性瓶颈。利基型产品可能有涨有跌，总体较为平稳。</p>
+<p>PC、Notebook和手机总体震荡下行，每个季度可能有所波动，但当前Q4价格确定会下降，目前几家原厂已经降价约5%到6%。明年Q1跌幅可能收窄至约1%到2%，Q2也可能下降约1%到2%。到明年Q3、Q4，DRAM最多可能阶段性持平；NAND Flash则可能继续下行，按照每季度约6到8个百分点的降幅运行。</p>
+<h2>Q:手机和PC端今年Q4已经降价约5%到6%，后续为何不会持续大幅下降？</h2>
+<p>A:价格不会从现在开始持续快速下跌，而会呈现震荡、跌幅收窄的走势。原厂已经看到消费电子需求偏弱，开始将部分产能切换至服务器和车载领域。例如，美光最近宣布退出移动消费端的部分NAND Flash业务。同时，消费电子相关产线的稼动率也开始下降。服务器和汽车电子产线仍维持在92%到93%左右，而消费电子产线可能降至87%到88%。通过转移产能和降低稼动率，可以帮助供需恢复平衡，因此价格不会持续快速下跌。</p>
+<h2>Q:过去一年，手机端DRAM和NAND Flash价格已上涨三四倍。Q4仅下跌5%到6%，仍难以明显拉动终端需求，存储成本占比依然较高。明年跌幅是否应进一步扩大？</h2>
+<p>A:消费电子端价格在Q4以及明年Q1、Q2会继续下降，但在明年中旬以前，跌幅扩大至9%或10%的可能性不高。如果消费电子领域的产能仍维持原有规模，确实可能出现更大跌幅；但原厂已经将部分产能切换至服务器和汽车电子。即使OPPO、vivo、小米、荣耀、三星、苹果等手机客户减少采购，也会有其他领域吸收这些产能，因此原厂并不十分担心。明年中旬以后情况会有所不同，因为届时所有领域都可能开始减弱，即使继续切换产能，整体仍可能处于过剩状态。</p>
+<h2>Q:将消费电子产能切换至服务器或AI相关场景后，是否会加速企业级SSD市场的松动？近期内地企业级SSD存在砍单意向，这会带来多大影响？</h2>
+<p>A:会加速市场松动，而且这一影响已经出现。原本预计DRAM和NAND Flash都要到2027年年底左右才出现周期变化，现在NAND Flash的拐点已提前至2027年中旬左右，相当于提前约半年。产能向企业级SSD方向切换以及相关砍单预期，都是造成周期提前的因素。不过，目前内地企业更多只是存在砍单意向，实际上尚未真正大规模砍单，海外市场也未发生类似行为。</p>
+<p>内地市场还受到外部限制影响。三星、台积电等暂停内地部分AI算力芯片、GPU及相关芯片的代工，加上内地客户明年采购HBM的难度提高，这两方面使客户不愿囤积过多企业级SSD。因此，内地市场的砍单意向并不完全意味着全球市场需求都在恶化。AWS、G oogle、Microsoft等海外客户目前尚未砍单，可能要到明年下半年左右才会开始采取类似行动，因此不能以内地市场概括全球需求。</p>
+<h2>Q:新增的本地存储需求能否弥补内地企业级SSD砍单造成的需求缺口？进一步看，它是否会推迟2027年的供需拐点，或使价格跌幅小于此前预期？</h2>
+<p>A:可以弥补一部分。数据向本地迁移可以带来约30%的需求增量，而目前内地企业级SSD不太可能砍掉同等规模，因此能够对冲一部分需求减弱。网络安全推动本地化是最近才出现的变量，此前对周期和价格的判断并未充分计入直接向本地迁移的逻辑，因此现在需要将这一新增需求纳入考虑。</p>
+<p>这一变量大概率不会显著改变明年中旬或下旬开始转弱的时间点，但可能缓和跌幅。例如，此前预计NAND Flash从明年中旬进入下行周期后，每季度可能下降约7%到8%；在本地化需求支撑下，降幅可能收窄至2%到4%。DRAM在下半年可能先维持一段时间，NAND Flash则会更快下降。时间点难以推迟，主要是因为原厂新增产能基本会在明年中旬左右集中释放。市场看到产能释放后，对供给和价格的预期会发生变化，价格下行趋势随之形成。即使存在本地化需求，其作用也更可能是缓和跌幅，而非彻底改变时间线。</p>
+<h2>Q:服务器价格当前Q4上涨10%、明年Q1上涨6%、Q2上涨1%到2%的判断，是否不区分DRAM和NAND Flash？</h2>
+<p>A:两者基本一致，走势和幅度大体相近。NAND Flash可能比DRAM低1到2个百分点，但基本仍处于这一范围。</p>
+<h2>Q:目前服务器、汽车电子、利基型和消费电子等产品的原厂及代理商库存水平分别是多少？与前两个季度价格涨幅较大时相比，库存发生了怎样的变化？</h2>
+<p>A:服务器库存目前较少，约为1到1.5个月；汽车电子约为1.5个月；利基型产品约为2个月；消费电子接近2.5到3个月，基本已经高于平衡线。前几个季度的库存量都低于当前水平，服务器当时不足1个月。消费电子从3月以后基本已超过1.5个月，有时约为2个月。总体来看，前两个季度各领域的库存比现在少约0.5到1个月。这里的库存包括原厂和代理商两部分。</p>
+<h2>Q:在2025年涨价以前，消费电子端的正常库存水位是多少？当前库存处于什么水平？</h2>
+<p>A:2025年涨价前的正常库存约为2个月。当前整体库存已略高于这一水平，部分中小容量eMMC及UFS 2.2以下产品的库存可能超过2.5个月，达到约3个月。因此，目前这些产品的库存基本都高于2025年9月涨价前的平衡库存水位。</p>
+<h2>Q:上述库存仅指原厂库存，还是原厂与代理商的合计库存？行业通常会将两者合并统计吗？</h2>
+<p>A:上述数据是原厂与代理商的合计库存。三星、SK海力士等原厂既会自行销售，也会通过代理商销售，两种渠道可能按照6:4或7:3分配。因此，行业判断库存时通常会将两部分合并统计，难以完全拆分计算。</p>
+<h2>Q:明年HBM3E和HBM4的价格谈判进展如何？预计涨幅和每GB绝对价格分别是多少？</h2>
+<p>A:此前出现了传统DRAM与HBM价格或毛利率倒挂，即部分传统DRAM的价格和毛利率反而高于HBM。原因有两个:一是HBM签订的是一年期LTA，一年以内没有涨价；二是传统DRAM价格确实上涨较快。目前已到12月，相关价格正在与AWS、Goo gle、NVIDIA、AMD等客户谈判。HBM3E预计至少上涨60%到70%，HBM4甚至可能上涨约75%。</p>
+<p>谈判前，HBM3E价格约为每GB 22.6美元，HBM4约为每GB 27.4美元。若分别按60%到70%及约75%的涨幅计算，HBM3E至少会达到每GB约36到37美元，HBM4则接近每GB 40美元。目前仍处于客户谈判阶段，这是根据报价涨幅换算的大致价格。</p>
+<h2>Q:SK海力士的HBM价格似乎已先行确定。三星的定价通常会比其更高吗？</h2>
+<p>A:SK海力士的行动更快，因为其HBM市场份额最高，许多大客户的大额订单都集中在该公司，因此会优先与其确定价格。SK海力士可能会向NVIDIA等特别大的客户提供折扣，使价格低于三星；但对于Google、AMD、AWS等其他客户，两家公司的价格预计不会有太大差距。</p>
+<h2>Q:目前UFS是否已出现较明显的价格倒挂？除UFS以及HBM相对传统DRAM的倒挂外，还有哪些产品存在类似情况？UFS倒挂幅度约为多少？</h2>
+<p>A:UFS确实存在价格倒挂，这与消费级产品当前的价格走势有关，倒挂幅度约为15%到16%。除此之外，主要是传统DRAM与HBM之间的倒挂；DDR5、较新的DDR6以及LPDDR等产品目前尚未发生明显的价格倒挂。</p>
+<h2>Q:UFS已经发生价格倒挂，2027年Q1、Q2是否需要通过降价迅速拉平？</h2>
+<p>A:价格会逐步拉平，但不会迅速完成。明年价格总体会向下运行，不过上半年只会小幅下降，更明显的波动可能要到下半年才会出现。已经发生的倒挂预计要到明年二季度末左右、经过约半年时间才能基本拉平，不可能在一个季度内迅速完成。</p>
+<h2>Q:手机厂商与原厂签订长协或保供协议时，目前是按季度议价，还是按更长周期议价？</h2>
+<p>A:目前至少按照半年执行，基本都是半年以上的周期，不再按季度议价。</p>
+<h2>Q:此前签订的两到三年长协中，价格区间下限约为签约基准价格的70%。这一执行方案目前是否不变？若明年NAND Flash价格下跌，客户是否可能违约？</h2>
+<p>A:执行方案不变，因为这类长协已在Q3签订，期限为两到三年，政策不会随意改变。只有价格跌幅非常大时，客户才可能向原厂提出违约。协议虽然锁量、锁价并包含预付款，但预付款不是保证金或定金，最终仍用于抵扣货款，因此实际违约成本并不高，不排除价格极端下跌时客户毁约。不过，预计价格不会发生如此剧烈的下跌，因此客户大概率仍会遵守合同，约定的价格下限也会继续执行。</p>
+<h2>Q:考虑到手机需求偏弱以及原厂控制稼动率，目前各原厂是否已有意暂停或放缓新增产能扩张？</h2>
+<p>A:有。原厂原本就不愿过度扩产，目前公布的扩产规模已经是美国和韩国政府施压后的结果。原厂此前预计明年左右会进入下一轮周期，只是迫于压力制定了扩产策略。目前扩产进度仍受到控制，时间已经延后至明年中下旬左右。不过，设备等已经交付，产能最终仍会扩出来，关键在于实际爬坡节奏。原厂可以适当降低稼动率、放慢爬坡速度，最终目的是维持价格稳定。</p>
+<h2>Q:美光台湾工厂以劳资纠纷为由暂停扩产，是否也包含借此控制扩产节奏的考虑？目前是否会先拖延处理？</h2>
+<p>A:确实存在借此控制扩产节奏的成分。目前劳资纠纷尚未解决，企业会尽量拖延，但这一事件受到广泛关注，最终仍需处理，预计将在一到两周内解决并告一段落。</p>
+<h2>Q:三星西安工厂计划将V9 NAND Flash产能从一万多片提高到四五万片。在NAND Flash行情已经转弱的情况下，这是否属于新增扩产？</h2>
+<p>A:这是相对扩产，而不是总产能的净增加。三星西安工厂总产能有二十多万片，目前以V6、V7、V8为主，V9所占数量较少。将V9从约1万片提高到4万到6万片，实际是将部分V6、V7产能升级为V9，同时减少V6、V7等旧代产品的生产量，并非在原有总量之外直接增加四五万片。这里所说的是产品代际升级。</p>
+<h2>Q:有厂商放弃约450亿美元的纽约建厂扩产规划，这一项目是完全取消，还是仅推迟实施？</h2>
+<p>A:更可能是推迟，而不是完全取消。例如，原计划在2027年或2028年释放产能，可能延后到2029年才开始释放。企业若要争取一定的市场份额，最终仍需扩产。三星、美光、铠侠、闪迪等企业也会继续提升位元产能，只是提升幅度不会那么高。因此，该项目彻底取消的可能性不高，更可能只是向后推迟。</p>
+<h2>Q:原厂是否会要求设备厂延长设备交付周期，以控制扩产节奏？如果设备资本开支已经投入，后续是否还能下修？</h2>
+<p>A:原厂不会故意要求供应商延迟交付。设备订单已经下达，款项也已经支付，原厂会先接收设备，再自行掌握实际爬坡节奏，从而将控制权保留在自身手中。如果设备未交付而仍留在供应商处，等到真正需要扩产时，原厂反而会处于被动状态。本轮周期的CapEx已经投入，向设备和材料厂商下达的订单也已确定，现在取消已经来不及。原厂只能先部署设备，再通过放慢爬坡或控制后续稼动率调节产能释放。</p>
+<h2>Q:美国BIS新规实施后，三星为内地客户流片的状态如何？若客户通过白手套下单，穿透审查流程是否严格？请系统介绍新规、三星的应对、可能的豁免方案，以及内地客户在三星的流片产品和量级。</h2>
+<p>A:这一轮新规是11月19日发布的“1119法案”。法案发布的同时，美国商务部还专门向三星和台积电发函，强调两家公司属于重点管理企业，必须遵守规定并进行穿透审查，确认最终客户身份。11月20日，三星暂停了内地所有16纳米、14纳米以下先进制程客户的代工订单，不仅不再接受新订单，在手订单也一并暂停。受影响范围较广，不仅包括AI算力企业的GPU及相关芯片，还包括部分消费电子处理器以及汽车电子、智能驾驶相关芯片。</p>
+<p>11月22日前后，三星邀请韩国政府官员共同游说美国。目前最终结果尚未公布。根据现有信息，消费电子处理器和车载相关芯片获得豁免的可能性很高，因为很难解释手机、PC、Notebook及普通汽车芯片会直接影响美国国家安全或军事信息安全。AI芯片则是本轮美国商务部重点管理的对象，目前仍处于游说阶段，对外正式结果可能还需要约两周。</p>
+<p>三星的第一种选择是争取AI芯片像消费电子和车载芯片一样直接获得豁免，因为与台积电相比，三星的客户数量较少，仍然需要内地客户。第二种是折中方案，例如现行规定限制16纳米或14纳米以下制程，能否改为限制7纳米或5纳米以下，即相对成熟的节点仍可代工，更先进的节点不可代工；也可能设置数量上限，例如每月1500片以内。第三种可能是美国坚持要求穿透审查，三星不得不执行一层审查，但对于两层、三层以上的白手套，三星大概率仍可能采取相对宽松的处理方式。</p>
+<p>第四种风险是美国商务部自行追查两三层之后的最终客户。如果最终客户是受限制的内地AI芯片企业，三星可能遭受制裁，例如美国不再向三星供应设备、材料和软件，这将对三星产生较大影响。届时，三星将难以继续相关业务。内地客户除三星外也缺少其他海外选择，只能转向ZX公司或HH公司。但内地主要具备7纳米及以上制程，7纳米产能也比较少且较为紧张。原来在三星使用4纳米或5纳米制程的CPU或ASIC，若被迫转向7纳米，可能需要降低算力和产品规格。</p>
+<p>内地客户主要看重三星的4纳米和5纳米制程。4纳米客户包括字节、HWJ公司和HG公司；HG公司同时拥有4纳米和5纳米产品。5纳米客户还包括百度昆仑芯、阿里平头哥、沐曦、摩尔线程、壁仞科技、燧原科技等。这些客户每月流片量并不完全相同，合计约为6 000到8000片，平均每月约7200片。</p>
+<p>三星4纳米和5纳米月产能合计约9.5万片，其中4纳米约3.7万片，分布在韩国华城、韩国器兴和美国Taylor等工厂；5纳米约5.8万片，也分布于韩国和美国的多座工厂。美国工厂不会为内地客户代工，因此内地客户的订单均在韩国工厂生产。内地客户月流片量约7200片，占三星4纳米、5纳米总产能的比例不到一成。如果没有这一禁令，原计划内地订单可翻倍至约1.4万片，既有客户会增加订单，同时也会有新的内地客户导入，但目前这些计划均处于暂停状态。</p>
+<p>分客户看，HWJ公司相关芯片使用三星4纳米工艺，月流片约1500片，采用双Die合封方案。HG公司有两款芯片，分别使用5纳米和4纳米工艺，合计月流片约1300片。昆仑芯是三星在内地的重要标杆客户，与三星合作时间较早，合作范围也较广。大约从2 019年起，昆仑芯多代产品即由三星代工；除晶圆代工外，其HBM采购以及HBM与GPU之间的封装也由三星提供，相当于整套方案均与三星合作。目前昆仑芯月流片量约1260片。</p>
+<p>字节相关芯片使用4纳米工艺，月均流片量约1100片。阿里旗下平头哥相关芯片使用5纳米工艺，在三星的月均流片量约1000片。沐曦、摩尔线程、壁仞科技、燧原科技等客户的数量相对较少，每家每月约为400到500片。所有这些内地客户合计平均每月约7 200片，这是禁令实施前后三星内地先进制程代工业务的大致量级。</p>
+<h2>Q:除昆仑芯采用三星整套方案外，HWJ公司、HG公司、平头哥等客户的HBM是否也从三星采购？后端先进封装是否由三星完成？</h2>
+<p>A:昆仑芯的HBM全部从三星采购，封装也全部由三星完成。HWJ公司、HG公司、字节、沐曦等其他客户除采购三星HBM外，也会采购SK海力士的产品。美光是美国企业，基本不会向内地销售，内地客户也很少采购。其他客户的HBM采购中，三星约占70%，其余约30%来自SK海力士；昆仑芯则仅使用三星产品。</p>
+<p>先进封装方面，HWJ公司、HG公司等过去曾委托日月光、安靠、矽品等海外厂商承接，但从今年开始基本转回内地。原因是内地封装能力已经较强，而且半导体业务转回内地相对更安全。目前主要由三家内地厂商承接，包括盛合晶微、通富微电和长电科技。因此，其他客户的方案与昆仑芯略有不同:昆仑芯的HBM和封装均由三星完成，其他客户则会混合采购HBM，并更多在内地完成后端封装。</p>
+<h2>Q:HWJ公司采用双Die合封方案时，一片晶圆最终能产出多少颗芯片？该数字是否已经考虑良率？</h2>
+<p>A:这些客户的Die面积大多在600多到800平方毫米之间，因此一片晶圆能够切出的Die数量通常为42到49颗，平均约45颗。HWJ公司采用双Die方案，一个GPU成品需要两颗Die，因此最终对应的GPU成品约为22到23颗。该数字按照Good Die计算，已经剔除坏Die并考虑良率。</p>
+<h2>Q:AMD MI450系列一片晶圆究竟能产出多少颗？我们了解到约12到14颗，但此前交流提到二三十颗，差异来自哪里？</h2>
+<p>A:该产品分为不同版本。此前提到的台积电版本使用更先进的制程；三星从今年6月以后承接的是一个偏低端版本。三星版本的性能稍弱，同时Die尺寸也更小。正因为Die更小，一片晶圆可以切出约20到30颗。三星和台积电生产的并非完全相同的版本，因此不同渠道获得的单片产出数量会存在差异。两者不是替换关系，而是补充关系。</p>
+<h2>Q:AMD MI450三星版本和台积电版本的单颗Die面积分别是多少？</h2>
+<p>A:三星版本的Die面积为700多平方毫米，可能在710平方毫米左右。台积电版本的具体面积暂不清楚，但肯定大于三星版本。</p>
+<h2>Q:MI450的结构是否包含8个Compute Die及其他多个Die？它采用Chiplet方案，还是在一个大Die上划分不同功能区？</h2>
+<p>A:相关示意图展示的是芯片内部功能结构，例如部分区域承担算力功能，其他区域可能承担MPU、RF和电源管理等功能，并不代表这些部分都是独立Die。图中展示的是更细分的功能划分。三星版本本身是一颗大Die，并非将多个小Die通过Chiplet方式拼接。所谓XCD、FCD等可以理解为芯片内部的功能结构组，是在同一颗大Die上分区实现不同功能，而不是实际切分为多颗独立芯粒。该版本采用单Die方案，并非双Die或多Die合封。</p>
+<h2>Q:若三星版本的裸Die约为710平方毫米，算上HBM和后道封装后的整体封装面积，一片基板大约能排多少颗？</h2>
+<p>A:算上HBM及相关后道封装后，整体占用面积大约会翻倍。因此，原先裸Die阶段可能对应二十多颗，进入完整封装后大致只剩十几颗，相当于数量约减少一半。</p>
+<h2>Q:NAND Flash晶圆通常会挑选中间区域性能较好的部分用于企业级SSD，边缘部分用于消费级产品。若当前过剩主要集中在品质相对较低的部分，消费电子产能如何转向企业级SSD？</h2>
+<p>A:确实需要从晶圆中挑选品质较好的部分用于企业级SSD，但可以通过工艺代际升级，提高可用于企业级SSD的Die比例。例如，V6一片晶圆可能只有约30%能够用于企业级SSD，V7可以提高到约37%，V8则可以提高到约45%。因此，从V6升级到V7、V8后，工艺代际改善会使一片晶圆中可用于企业级SSD的部分增加，消费级产品数量相应减少。并不是将原本品质较低的Die直接转为企业级产品，而是通过工艺升级间接将更多产能转向企业级SSD。</p>
+<p>以上仅供交流探讨，不构成投资建议</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
