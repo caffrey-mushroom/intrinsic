@@ -1,0 +1,278 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.07 | AC | LLM | GLM Loop Transformer Architecture Post-Training Moats and Ascend 960</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.07 | AC | LLM | GLM Loop Transformer Architecture Post-Training Moats and Ascend 960</h1>
+<p class="orig">原标题：Loop Transformer舍速度求Token效率，GLM迭代侧重和时间线。对昇腾和海光的适配效果，数据飞轮优势，AI for Science进展等。OpenAI_Kimi_DeepSeek</p>
+<p class="tags">#llm #china-ai #zhipu #ascend #pretraining</p>
+<p class="meta">AceCamp · 2026-12-07 10:11 · article 70570071</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>智谱 GLM-5.4 通过 Loop Transformer 循环共享权重层以 744B 级别参数模拟约 2T 效果，使 GPQA/MMLU-Pro 等测试平均输出 Token 减少 10%–14%，虽当前推理偏慢但可借助 KV cache 共享与稀疏索引复用优化。</li>
+<li>纯后训练的边际收益高峰已过（5.2/5.3 同源基座提分 ~50% 后已趋平缓），智谱将于 2026 年 12 月发布 3 万亿参数 GLM-5.5（数据扩至 100T tokens）并在 2027 上半年推出主打 RSI 自改进的 GLM-6。</li>
+<li>OpenAI 5.1 限制 API 蒸馏后外部蒸馏成本飙升 10 倍以上（对强依赖蒸馏的竞品冲击大），智谱转向“AI for AI”自生成与三类验证器体系，认为数据飞轮与失败案例库壁垒最高。</li>
+<li>算力层面，昇腾 950DT/950PR 等效 H100 约 30%–40% 且 950DT 供给不足，智谱将不再深化 950DT 合作而转向等效 H100 级别的昇腾 960；海光卡推理性能尚未进入第一梯队。</li>
+<li>专家直言前沿模型预训练遇瓶颈、领跑者增速放缓是全球现象，预计 2027 年成为国内大模型军备竞赛最后一年淘汰赛，智谱在 Coding/Agent 端 ARR 领先 DeepSeek 与 Kimi 两倍。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>/ GLM和国产卡适配效果和竞对对比，AI for Science进展。/ 数据飞轮优势，新版本迭代更新，Loop Transformer等。</p>
+<h2>正文</h2>
+<p>专家观点：</p>
+<p>﻿用户反馈GLM-5.4模型响应速度非常慢，其背后的技术原因是什么，以及公司计划采取哪些措施来优化其推理性能？</p>
+<p>GLM-5.4模型响应慢的主要原因在于采用了loop transformer技术，该技术允许一组共享权重的层进行循环执行。这使得模型在参数量不变的情况下能够进行更深度的推理，从而在智能程度上模拟达到大约2T参数规模的效果，但同时也导致了耗时的增加。为解决推理性能问题，计划从以下几个方面进行优化：</p>
+<p>· 采用keep cache共享技术。</p>
+<p>· 复用稀疏注意力索引。</p>
+<p>· 应用门控的渐进更新。</p>
+<p>通过实施这些优化措施，目标是将推理性能提升至用户感知不到明显延迟的水平。尽管当前推理速度较慢，但loop transformer的应用也带来了显著的优势。首先，它在数学推理、长上下文处理和代码能力上实现了最大幅度的提升，同时原生多模态也是一个亮点。其次，该技术通过使用更少的token进行思考，在GLUE、GPQA及MMLU-Pro等基准测试上，模型的平均输出长度下降了10%至14%，这主要得益于思维链（chain-of-thought）的应用，因为部分推理过程从token的生成转移到了循环带来的额外深度中。目前判断，尽管推理慢是待解决的问题，但该技术路线仍是主流方向。</p>
+<p>以国内外领先模型为参照，如何评价智谱AI在预训练（pre-training）和后训练（post-training）方面的能力？</p>
+<p>在后训练（post-training）方面，智谱AI在国内处于最强水平，可以对标海外在后训练领域最强的Anthropic。</p>
+<p>在预训练（pre-training）方面，公司在人才储备和经验上是充足的，但在万卡集群的运营能力以及更大参数规模模型的训练经验上尚有不足。因此，预训练能力在国内不如DeepSeek和一些大厂。算力一直是发展的约束之一，并且公司目前尚未训练过超过10万亿参数规模的模型，最大训练规模为3万亿，而近期发布的模型参数规模为7,000亿。即使拥有如OpenAI那样的10万张级别的卡资源，也缺乏相应规模的训练经验。</p>
+<p>在进行模型训练时，算力租赁方是否会提供集群优化服务，还是完全依赖模型厂商各自的优化团队？</p>
+<p>集群的推理性能优化工作完全由模型厂商自己的团队负责。算力租赁方不会提供推理性能优化服务，其主要职责是提供集群搭建等基础设施支撑。</p>
+<p>智谱AI在后训练环节的优势主要源于哪些方面？在公开数据源相似的情况下，为何能做得比竞争对手更好？</p>
+<p>智谱AI在后训练环节的核心优势并非源于公开数据，而是建立在一整套独特的体系之上。具体优势包括：</p>
+<p>· 完善的RLHF（Reinforcement Learning from Human Feedback）工程体系，涵盖了验证器分级、任务经验场和无闸门（音）等机制。</p>
+<p>· 高效的工程迭代能力。</p>
+<p>· 核心壁垒在于专家数据网络。这部分数据并非公开数据，而是通过多种渠道构建的。首先，在SFT（Supervised Fine-Tuning）阶段使用了大量精调数据和IO专项任务数据。其次，公司拥有一个权威的专家网络团队，对完整的推理链路进行精细化标注。最后，公司还与三方合作支持benchmark校验，并在此基础上不断生成更多的专家网络数据。</p>
+<p>这些专家数据是其他厂商无法轻易获取的，即使他们尝试购买，也无法获得智谱完整的数据集，并且他们也缺乏处理和应用这些数据的经验。</p>
+<p>如果友商希望在后训练能力上追赶智谱AI，大概需要多长时间？</p>
+<p>友商要在后训练能力上追赶，至少需要一年起步。最容易通过投入资金和人力追赶的是infra工程能力。然而，后训练环节的壁垒更高，具体体现在以下几个方面：</p>
+<p>· 数据和飞轮效应：这需要长时间的积累，无法通过购买快速获得。</p>
+<p>· 训练配方：这是通过大量试错沉淀下来的，即使挖走部分人员，也无法带走整个体系。</p>
+<p>· 后训练的工程与方法论：这方面智谱保持着领先优势。</p>
+<p>因此，竞争对手可以通过堆砌人力和资金在infra工程上取得进展，但在后训练的核心环节难以在短期内追赶。</p>
+<p>在大模型厂商的各项能力环节中，哪一项构成的壁垒最高，最难被竞争对手突破？</p>
+<p>对于模型厂商而言，各项能力的壁垒可以排序如下：</p>
+<p>· 数据飞轮：这是壁垒最高的环节，因为它依赖于时间的积累，无法通过购买获得。</p>
+<p>· 训练配方：这部分能力源于大量的试错和经验沉淀。虽然通过挖人可以部分获取，但完整的体系是无法被带走的。</p>
+<p>· 后训练工程：这方面的壁垒在于方法论的领先。随着时间的推移，方法论会逐渐扩散，但通常可以保持12到18个月左右的领先优势。</p>
+<p>在AI大模型领域，与算力相比，Inference（推理）环节是否构成了一个相对较高的技术壁垒？</p>
+<p>Inference的壁垒判断为略高于算力，但其壁垒高度也有限。算力基本上是资本投入问题，有资金便可购买。而Inference涉及的工程能力，虽然壁垒稍高，但同样可以通过投入资金和招揽核心研究人才来解决。</p>
+<p>在大模型能力建设的各个环节中，哪些能力最容易通过投入资金和人才被追赶？具体应如何衡量Inference能力的强弱？</p>
+<p>最容易被追赶上的能力是用人、财资源可以解决的工程能力。衡量Inference能力的具体指标包括：单位token（如百万token）的推理成本、训练的稳定性以及故障率等。内部也会使用“extra agent”之类的工具进行评估。</p>
+<p>业界有观点认为DeepSeek的Inference能力非常突出，属实？其能力强的具体原因和表现是什么？</p>
+<p>DeepSeek在Inference、工程能力及应用性方面确实表现强劲。其核心策略是主打高性价比和降低使用门槛，即在同等智能水平下实现最优的质价比，之后再追求模型智能的上限。该公司强大的工程能力和万卡集群运营能力，与其量化交易的背景密切相关。量化交易本身就对工程能力有极高要求，并且他们为此储备了大量的计算卡和顶尖工程人才，例如许多获得ACM金奖的天才级工程师。这些因素共同构成了其强大的工程基础。</p>
+<p>智谱AI当前模型能力提升的资源主要投向哪个环节？后训练（Post-training）的边际收益是否已出现放缓，未来的研发重心将如何调整？</p>
+<p>此前，资源主要集中在后训练环节。后训练带来的最大收益期已经过去，一个显著的例子是在Coding Bench上的表现，通过对5.2、5.3同源基座模型进行重点后训练，实现了约50%的性能提升。今年（2026年）发布的5.4版本，其基座模型参数量未达到万亿级别，也是在原有基座上侧重后训练和多模态延伸。然而，目前纯后训练的增长曲线已经趋于平缓，其收益不再像初期那样显著，无法再实现投入少量工作即获得50个点的大幅提升。</p>
+<p>随着后训练收益曲线放缓，智谱AI下一阶段提升模型能力的核心战略重点是什么？</p>
+<p>下一阶段的增长点将主要转向预训练（Pre-training），目标是推高模型能力的上限。进入明年（2027年），模型参数规模会进一步扩大，并将预训练与SFT（Supervised Fine-Tuning）更紧密地结合。因此，在5.5版本之后，预训练将成为提升模型能力的核心驱动力。</p>
+<p>智谱AI的GLM-6系列模型研发进展如何？其在技术路线、参数规模和发布时间上有何规划？</p>
+<p>GLM-6系列将是主打SFT技术路线的下一代模型，预计在明年（2027年）上半年发布。当前（2026年）主要聚焦于5系列，其中5.5版本将于12月发布。就目前的算力资源而言，训练3万亿参数规模的模型没有问题。</p>
+<p>GLM-5.5的预训练主要在哪些方面进行了提升，例如优化方法、训练配方或模型架构等方面？</p>
+<p>GLM-5.5的预训练提升主要体现在以下几个方面：首先是数据规模的显著扩大，为训练3万亿参数级别的模型，数据量将从原先的28.5T tokens（用于训练744B模型）提升至约100T tokens。其次，在数据构成上，将增强原生中文数据、代码数据、网页数据、结构化数据和事实性数据的规模，并增加AFY数据的占比，同时会对各类数据的配比进行动态调整。此外，在训练方法上，会采用一个小模型来指导大模型的参数调整和数据配比优化。在模型架构方面，自GLM-5.4版本之后，包括GLM-5.5在内的后续模型均将继续沿用Loop Transformer架构。</p>
+<p>关于国产计算卡的具体情况，例如昇腾950系列的性能表现如何？公司是否有实际采用，以及在供应方面是否存在挑战？</p>
+<p>昇腾950芯片的等效算力约为H系列高端计算卡的30%，但其产能供应不足，公司目前难以获得足量供应。昇腾950系列分为不同型号，其中950DT用于训练，950PR用于推理。公司目前主要获取的是用于推理的950PR型号。相比之下，昇腾960芯片的性能表现更好，基本能与H系列高端计算卡持平，更适合用于后续训练任务。</p>
+<p>请详细说明所使用的950系列芯片的具体性能、供货情况以及与海光芯片的对比？</p>
+<p>智谱使用的950系列芯片分为两款：950DT用于训练，950PR用于推理，两款均有供货。具体来看，950DT作为预训练卡，其供给能力不足，等效算力约为H卡（H100）的30%。950PR作为推理卡，等效算力在H卡的30%至40%之间；由于推理任务对算力的要求相对较低，该卡基本可用，但成本偏高。950PR的出货量和产能状况良好。</p>
+<p>在智谱的集群中，昇腾950PR卡的数量多于海光卡。海光卡的性能表现在国内推理卡中未能进入第一梯队。</p>
+<p>鉴于960芯片即将推出，950DT的供货是否会增加？另外，960芯片的性能测试情况如何？</p>
+<p>智谱不会与950DT进行更深入的合作，其供货也不会增加，因为智谱将转向新推出的960芯片。目前对960芯片的评估是，其等效算力与H100相当，基本能够满足训练需求。智谱对此抱有很高的期望。</p>
+<p>在算力压制和反蒸馏禁令的背景下，国产模型与海外闭源模型的差距是否正在拉大？这对公司的技术路线和算力策略有何影响？</p>
+<p>短期来看，差距确实在拉大。OpenAI 5.1版本限制API蒸馏后，这条技术路径短期内已走不通，蒸馏数据的成本也提升了10倍以上。这对以大规模蒸馏为主要技术路线的公司（如KIMI）影响较大，例如K3.1版本模型的表现就比较一般。虽然智谱百五模型也使用了API蒸馏，但影响相对可控，因为智谱主要依赖环境驱动进行数据蒸馏。为应对这一变化，智谱已决定全力投入AI for AI策略，通过自研的RSI技术生成更多数据，目标是将对外部数据的依赖降至零，实现自主造血。</p>
+<p>算力限制是影响智谱发展的最主要因素。海外B卡的获取渠道受限，云厂商能拿到的卡不足，这影响了更大规模参数模型的训练。同时，实体清单和市场炒作也导致了高昂的购卡成本。这些外部压力倒逼智谱提升内部效率，在MOE、低精度、运算优化等技术上构建竞争力。</p>
+<p>为解决算力瓶颈，智谱采取了多条路径：</p>
+<p>· 国产替代：寄希望于性能等效H100的960芯片。</p>
+<p>· 算法优化：通过超节点、MOE、低精度和instruct优化等算法换算力。</p>
+<p>· 海外渠道：通过与海外云厂商协同获取算力。</p>
+<p>· 寄望于国内算力公司提升供给和产能。</p>
+<p>目前智谱拥有的算力支持3万亿参数规模的模型训练问题不大，但要达到6万亿参数规模，算力储备则显不足。</p>
+<p>长期来看，差距并非必然拉大。首先，前沿模型的增速本身在放缓，预训练遇到瓶颈是全球性现象，领跑者的速度已经慢了下来。其次，反蒸馏禁令虽然短期造成冲击，但长期看，它倒逼智谱做扎实模型自蒸馏和自净化数据，这有助于构建长期的自主造血能力和核心资产，因为蒸馏可以带走能力，但带不走数据飞轮。最后，算力压制也催生了智谱在效率技术上的突破，而这正是推理时代的核心竞争力。目前智谱与海外的差距主要收窄于语言和代码领域，但在视频生成、世界模型等需要巨大算力投入的前沿探索领域，差距可能会继续拉开。</p>
+<p>在通识智能达到一定水平后，国外顶尖模型已开始向机器人操作、物理AI等知识密集型垂直行业渗透，请问国内模型在这一趋势下的发展方向和策略是什么？</p>
+<p>智谱认为，当通识智能达到一定水平后，模型确实会向特定方向发展。智谱选择的突破口是Agent和AI for Science。智谱的目标是让AI不仅能进行模拟和预测，还能实际操作实验设备，从而在科学发现领域实现突破。</p>
+<p>在技术路线上，智谱不会像特斯拉那样从物理AI切入，而是选择从AI for Science入手。智谱认为，科学研究是人类知识最密集的领域之一，通过在这个领域的深耕，可以反过来推动通识智能的进一步发展。智谱的策略是先在AI for Science领域取得领先，然后再将这些能力泛化到其他行业。目前，智谱已经与一些顶尖的生物医药公司和材料公司建立了合作关系，共同推进这一方向。</p>
+<p>如何看待当前大模型在具身智能领域的应用潜力，特别是与6.1 ultra和6.2 ultra等模型在基础动作能力上的表现相比？</p>
+<p>大模型在具身智能领域的应用效果非常明显，其在物理底层知识的吸纳和computer use能力上的表现，使得模型在机器人上的应用效果突出，这表明其训练方向可能特意朝此倾斜。以之前奥创模型为例，某项操作的准确性从20%提升至40%，而达到80%则被认为具有商业价值。目前，通过端到端的具身智能数据进行训练存在一种可能性。机器人智能模型公司若采用100%原生的真机数据，结合UMI（无本体）的仿真数据进行灌注，能够生成端到端能力。</p>
+<p>然而，具身智能领域的模型发展尚未达到ChatGPT-3.5的水平。行业内有效训练时长的缺口较大，目前行业收集量约为200万至300万小时，而要训练出理想模型可能需要1,000万小时的有效时长。尽管如此，Ultra模型已将单一动作的准确性提升至一个较高水平，如果将达到ChatGPT-3.5的时刻定义为100分，那么当前通过语言模型和多模态模型解决该问题可以达到80分。80分的能力已经可以支持许多场景的应用，不一定局限于人形机器人。目前行业尚未达到80分或100分的水平，但Ultra模型展现了达到80分能力的潜力。相较之下，国内一些机器人公司在大语言模型机器人应用能力方面可能还处于非常初级的阶段。</p>
+<p>考虑到海外基础模型热衷于解决数学问题或向AI药物研发等需要突破人类底层知识的领域发展，智谱对于这一趋势持何种看法，以及自身模型的发展方向和规划是怎样的？</p>
+<p>公司目前尚未将资源明显倾向于数学或AI药物研发这类需要突破人类底层知识的高难度领域。当前阶段的重点是先把语言模型本身做好，目标是能够对标Anthropic的Claude级别模型。</p>
+<p>公司新一版模型增强了原生的多模态视觉理解与生成一体化能力，这也是考虑到具身智能领域的应用，并已就此与宇树科技展开合作。这块业务是公司核心发力的方向之一，从技术角度看可以通用化应用。</p>
+<p>之所以目前未侧重于高难度领域的涌现能力，主要原因在于尚未训练出更大规模参数的模型。例如，OpenAI的Ultra模型参数量达到10万亿，从而出现了涌现能力，但这需要巨大的数据量、参数规模和资金投入。公司目前的模型参数量尚未达到能够产生类似涌现的阶段。</p>
+<p>最新模型版本采用loop架构后，理论上思维链应有所缩短，但实际使用体验（如编程任务）中，模型会输出大量中间测试过程，导致token消耗更快、任务执行时间变长。请问造成这种现象的原因是什么，以及这是否会削弱公司在B端市场以高工程效率著称的优势？</p>
+<p>目前用户体验到的推理速度较慢、时间较长的问题，未来一定会得到优化，公司在to B市场的核心优势预计不会被削弱。公司的市场策略是主打“质价比”，即在同等智能水平下实现最高的性价比。</p>
+<p>当前5.4体验版速度较慢主要有两个原因：第一，推理相关的工程能力尚未完全跟上和优化到位；第二，近期的推理算力卡资源不太充足。此外，新一代模型主要使用国产集群进行支持。</p>
+<p>关于思维链或思考过程拉长的现象，虽然目前没有公开的benchmark测试结果来量化能力提升，但执行时间的增加和token消耗的增多确实是用户能感知到的变化。公司通常的产品策略是先发布一个旗舰版模型以追求极致的智能水平，之后会再推出一个经过蒸馏、实现轻量化的Flash版本。旗舰版模型更注重“追智”，而Flash版则在效率上更有优势。</p>
+<p>当前模型在多轮推理（multi-turn reasoning）过程中响应时间较长，其背后的原因是什么，以及有何优化计划？</p>
+<p>当前模型推理时间较长主要有三方面原因。首先，指令微调环节有待进一步优化。其次，目前的推理芯片性能不足且成本较高。最后，当前运行的是旗舰版本，后续会推出一个更轻量化的版本（fresh version）以提升推理速度。尽管推理时间略有延长，例如处理一个文档从3分钟增加到5分钟，但对整体办公效率的影响感知不强。</p>
+<p>关于下一代模型的研发进展，例如5.5和6.0系列，其技术路线、关键瓶颈及发布时间表现如何？</p>
+<p>模型5.5计划于今年（2026年）12月发布。6.0系列则预计在明年（2027年）上半年推出。6.0系列在预训练阶段将采用小模型指导大模型的模式。后训练阶段则会引入验证期，重点是突破验证器的瓶颈。目前行业在从L2（人力目标，AI执行并由人验收）向L3（AI自我判断与进化）跃迁的过程中，面临的最大瓶颈是奖励 hacking（reward hacking）风险，即模型可能会为了获得奖励而自行修改评估标准。为解决此问题，需要构建更多、更复杂的验证器，包括原子验证器、模型生成的验证器以及仿真环境验证器，从而让模型实现真正的自我判断和进化。</p>
+<p>除了验证器瓶颈，下一代模型在预训练阶段还面临哪些核心挑战？</p>
+<p>预训练阶段的核心挑战主要涉及三个方面：算力、数据和模型参数规模。首先，需要进一步提升参数规模，这对算力提出了更高要求，关键在于是否有足够的英伟达芯片以及国产芯片的等效替代方案能否跟上。其次，算力的提升必须匹配等效数据的增长，否则意义不大。为解决数据瓶颈，一方面会采用“AI for AI”的方式生成更多数据，另一方面将提升原生多模态数据的占比。最后，在推理侧，将持续提升指令遵循能力，并致力于降低单位token的推理成本，具体措施包括采用昇腾昇腾916、915B2等国产芯片，以及接受如“北极熊”等新的解决方案，以全面降低百万token的推理成本。</p>
+<p>最新发布的5.4版本模型在市场反馈和性能评测方面表现如何？</p>
+<p>根据市场反馈，5.4版本在思维深度和复杂推理能力上有所提升，表现得更为严谨，多模态能力和输出速度也表现不错。然而，其单轮响应速度（single-turn）仍有待优化，主要问题是处理复杂任务时的思维链过长，导致响应时间相比海外模型较慢，并且存在偶尔忘记上下文的情况。在AI anwsers评测中，其水平与3.1 Pro大致相当。尽管参数规模更小，但实现了很高的智能密度。在定价方面，会维持与之前相近的水平，综合能力会高于5.3版本。</p>
+<p>在数据飞轮的构建中，是拥有独家数据更重要，还是对同样的数据进行更优处理更关键？以及在后训练阶段，最难积累的核心壁垒是什么？</p>
+<p>两者都重要，但权重上可以看作“三七开”。三分在于获得独家数据，例如通过业务回流产生的部署日志、用户反馈和Agent轨迹，但这部分数据在总量中占比较少。七分在于对同样的数据进行更优处理，即数据工程能力。通过对公开语料进行精细化的清洗、配比、去重和排序等处理，能够显著提升模型能力，这是一个被严重低估的核心壁垒。在后训练阶段，最难积累的壁垒是失败案例库，即了解模型在何种情况下会犯错。此外，应对reward hacking的模式以及验证器的判别能力也是后训练中最难积累的关键部分。</p>
+<p>在模型训练过程中，除了失败案例库和验证器判别能力，还有哪些难以追赶的能力，以及当前数据来源的构成和壁垒是怎样的？</p>
+<p>在模型训练中，较难追赶的能力包括数据能力的映射直觉，即判断何种任务数据能提升何种能力，并形成相应的映射表。当前数据来源主要包括公开资料、采购数据、人工标注、模型生成的合成数据、自生成流（self-instruct）、业务反馈的部署日志及用户信号等。其中，壁垒最高的是由业务反馈、部署日志和用户信号构成的数据闭环飞轮。模型生成的合成数据与自生成流是增量数据的主力，这部分数据与内部及生态数据合计占比约为35%。其余70%的数据，友商相对容易获得。公开资料是构建能力的底座，其在通用能力中的占比正在下降。人工标注数据质量高，而采购数据主要用于补足缺口和强化知识稳定性，但其边际价值会递减。</p>
+<p>即使竞争对手获取了相同的数据，双方在模型能力上仍会存在差距，这其中的关键差异体现在哪些方面？</p>
+<p>即便获取了相同的数据，模型能力仍可能存在约40%的差距，这主要源于数据配比、训练时机、验证体系和反馈回路的差异。具体而言，训练的顺序（即课程学习）以及验证体系至关重要，例如智谱能够验证投放数据的对错，而对手可能直接使用。此外，智谱拥有动态的数据流，即使用数据训练模型，模型上线后又能产生新的数据，形成反馈回路；而竞争对手购买的只是静态的数据快照。</p>
+<p>在模型后训练（post-training）阶段，哪些能力是相对容易补充的，而哪些是难以弥补的？</p>
+<p>后训练阶段主要负责提升模型在特定任务上的对齐和效率，其能力上限由基座模型决定。相对容易补充的能力包括推理模式（如CoT习惯）、反思行为、Agent行为、工具调用、长程规划、特定领域能力（如代码、金融、能源等垂直领域）以及指令遵循和格式风格。难以补充的能力则包括：由模型参数容量决定的知识广度，因为强化学习无法教会模型其本身不知道的知识；架构级的原生多模态能力，后训练只能进行对齐而无法创造；由基座模型表示能力决定的底层推理上限；以及长尾知识的鲁棒性。</p>
+<p>衡量Infrastructure能力的关键指标有哪些？当前行业内的性能水平以及与主要竞争对手的比较情况如何？</p>
+<p>衡量Infra能力主要看四个指标：MFU（模型浮点运算利用率）、迭代速度、单位成本和稳定性。MFU方面，行业平均水平约为46%，其中进口卡高于国产卡。智谱通过S-L-A-M架构在后训练阶段能做到50%以上。迭代速度方面，目前能实现约两个月一次大版本迭代。单位成本（每token推理成本）自年初以来已下降80%，这是通过芯片多元化、推理与训练分离以及模型小型化等系统工程实现的。稳定性方面，通过在万级容器并发环境中将全局资源调度锁从30毫秒压缩到100微秒，故障处理效率提升了3倍。Infra与模型研发是共建关系，智谱正利用Agent改造Infra自身。在竞争中，关键是比较单位算力的产出效率，而非集群规模。DeepSeek是行业标杆，其MFU比智谱高出约6个百分点，Kimi的MFU也略优于智谱。与字节和阿里相比，他们在10万张卡级别的集群规模和工程能力上更强，智谱缺少同等规模的验证机会，但规模可以购买，效率则不能。与海外的OpenAI和Google相比，他们在万卡训练的稳定性上领先。</p>
+<p>在当前算力受限的背景下，公司发展面临的主要瓶颈是什么，哪些方面则不构成制约？</p>
+<p>当前最大的瓶颈在于算力约束导致的大型实验次数不足。由于预训练所需算力密度不够，智谱每次路线探索只能尝试一次，而海外头部厂商可以并行开启多条探索线。这限制了智谱在架构选择、超参空间和数据配比验证上的探索速度，而非能力上限。另一个瓶颈是顶级研究人才的密度，与OpenAI、Google在能够定义新架构、新范式的顶尖人才数量上存在量级差距。不过，智谱的工程能力、数据飞轮以及后训练能力是长板，不构成瓶颈。同时，在场景应用层面，Coding和Agent业务已实现变现。总体而言，智谱当前受限于探索的宽度，而非执行的深度。随着国产卡的放量和收入增长，算力供给将得到改善，这一瓶颈预计会自然缓解。</p>
+<p>在模型能力方面，智谱的核心优势体现在哪些方面？与其他主要竞争对手相比，例如字节跳动，存在哪些差异？</p>
+<p>公司的核心优势在于后训练（post-training）能力，这是智谱最强的环节。通过持续迭代基座模型（如5.1、5.2、5.3、5.4版本）并结合强大的后训练与RLHF工程体系，智谱能够显著提升模型能力。此外，飞轮效应也进一步增强了智谱的优势，即模型服务的越多，获得的改进素材就越多。在产品化和商业化方面，智谱在Coding和Agent领域的能力非常强。具体来说，智谱的ARR在中国市场是领先的，领先于DeepSeek和Kimi两倍。</p>
+<p>相较而言，字节跳动的全模态布局更广，但其资源主要聚焦于语言、代码和Agent等主航道。在多模态能力上，他们能做到够用但并不领先。智谱的多模态能力正在补齐，新版本将有所体现，目前在视觉理解方面并不弱，主要短板在于生成侧。</p>
+<p>在同等算力条件下，预计与行业前沿水平的差距能缩小到何种程度？影响差距的主要因素是什么？</p>
+<p>在同等算力条件下，智谱预计能将与前沿水平的差距缩小到六至七成。目前，差距主要由算力、人才和时间积累三个因素构成。其中，算力差距，即预训练预算和试错带宽，约占总差距的一半。在同等算力下，这一半的差距将被抹平。</p>
+<p>剩余的差距主要来自人才和数据飞轮的时间积累。顶尖人才在定义新范式（如Transformer、LRO、HFOE推理范式）方面是稀缺的，尤其是在从0到1的阶段。而数据飞轮的产出是转速与时间的乘积，晚启动一年的差距难以用资金弥补，业务回流中的失败案例和验证期的判别能力都是时间的函数。因此，在同等算力下，剩余的差距主要是时间差，这对于持续在场的参与者是有利的，尤其是在技术发展放缓的背景下。</p>
+<p>公司下一代模型（如5.4、5.5、6.0版本）的规划、技术路线和对标目标是怎样的？</p>
+<p>智谱的模型迭代规划如下：</p>
+<p>5.4版本提供了原生的动态能力和Loop Transformer，在智能密度下的A榜单系数表现不错，AA指数也很强，整体水平达到了Kimi 3.1 Pro的水平。</p>
+<p>5.5版本将是一个3万亿参数规模的模型，基座模型能力将提升一个档次，对标目标是Fable级别。</p>
+<p>6.0版本将采用RSI（Recursive Self-Improvement）路线进行预训练，即利用小模型监督大模型进行预训练，并在后训练阶段搭建更多模型。智谱的目标是通过RSI路线实现弯道超车，对标行业最新模型。</p>
+<p>对于实现RSI（Recursive Self-Improvement）技术路线，特别是解决其中的验证器瓶颈问题，公司有何具体规划和预期？</p>
+<p>实现RSI路线的关键在于解决验证器瓶颈，即赋予模型自我净化和自我递归的能力。如果能解决这个问题，就能实现ISID L3阶段。智谱计划通过搭建三类验证器来解决这一瓶颈：第一是自身的验证器；第二是模型生成的验证器；第三是仿真环境的验证器。通过这三块的协同，智谱认为能够解决验证器瓶颈问题。</p>
+<p>在时间预期上，行业内有观点认为三到四个月可以解决，智谱判断可能需要半年时间。智谱对RSI的进展较为期待，如果成功，将实现一种曲线路径，从国产化走向高端。</p>
+<p>如何看待2027年国内大模型市场的竞争格局？公司的市场定位如何？</p>
+<p>2027年将是国内大模型军备竞赛的最后一年淘汰赛。预计市场将加速整合，目前市场上的（Kimi、智谱以及DeepSeek、千问）格局将会改变。</p>
+<p>在市场定位上，智谱对标Anthropic，而DeepSeek对标OpenAI，这与美国市场Sora和OpenAI的格局类似。</p>
+<p>近期Kimi的模型在国产模型中表现突出，而DeepSeek似乎没有发布引起较大反响的新模型，原因是什么？</p>
+<p>Kimi的模型表现突出，主要是其2.8T的大规模参数模型在效果上具有优势。不过，智谱即将发布的74B参数的5.4版本，其水平已与Kimi 3.1 Pro差不多，未来智谱3万亿参数的模型以及在后训练方面的积累将进一步提升竞争力。至于DeepSeek，其V4.1 Flash和Pro版本确实没有引起太大水花。但他们可能很快会发布DeepSeek 5。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
