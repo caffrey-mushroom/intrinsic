@@ -1,0 +1,396 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.08 | 9K | LLM | DeepSeek ARR Ramp Ascend 950 Procurement and Pre-Training Compute Bottleneck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.08 | 9K | LLM | DeepSeek ARR Ramp Ascend 950 Procurement and Pre-Training Compute Bottleneck</h1>
+<p class="orig">原标题：Merit 国产算力调研VI(2026-12-08 20:00:00)</p>
+<p class="tags">#llm #deepseek #china-ai #ascend #compute</p>
+<p class="meta">Meritco 久谦 · 2026-12-08</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>截至11月底，该国内头部大模型厂商 ARR 估算达 12 亿美元出头，较 9 月上浮约 20%，当前仍维持约 10% 的月度增速。</li>
+<li>近期收入增长完全由 B 端 API 调用量驱动（11 月 Token 用量较 9 月增 30%+），11 月中下旬部分工具费用减免后以量补价，新增客户集中于中小型主机、一人公司及金融客户。</li>
+<li>模型侧当前仅推进 V4 小版本迭代，下一代大基座模型仍卡在训练条件与算力瓶颈上；若模型智能水平提升 20%+，参数量需扩 40%–50%，算力需求近似线性放大。</li>
+<li>受访专家披露存量算力名义约 10 万张卡（4 万张昇腾 910B、2 万张 H800、3 万张 H20、数千张 A100 及不足 1 万张租赁算力），但 910B 无法成熟用于大规模预训练，实际可用于下一代训练的 H 系列卡仅约 2–3 万张，B200/B300 极少。</li>
+<li>针对外界关注的昇腾 950DT，专家澄清此前披露的对比数据仅为单节点实验室样本，当前实际测试规模仅约 2,000 张左右（华为 8,000+ 卡超节点的约 1/4），尚未形成大规模生产集群。</li>
+<li>中长期初步预算计划采购约 10 万张昇腾 950 系列卡用于攻关预训练适配，但具体型号（PR/DT）、交付年度与节奏尚待确认，且远难完全覆盖下一代参数扩张所需的算力缺口。</li>
+</ol></section>
+<div class="body">
+<h2>音频信息</h2>
+<p>音频标题: 261208 - Merit 国产算力调研VI</p>
+<p>相关标的：undefined</p>
+<p>议题：</p>
+<p>完整音频链接：http://mw-meeting.oss-cn-shanghai.aliyuncs.com/audio/1796733785129-261208%2520-%2520Merit%2520%25E5%259B%25BD%25E4%25BA%25A7%25E7%25AE%2597%25E5%258A%259B%25E8%25B0%2583%25E7%25A0%2594VI_20261208_204220.mp3</p>
+<h2>音频纪要总结</h2>
+<h2>专家访谈纪要</h2>
+<h2>1. ARR表现与业务增长驱动</h2>
+<h3>a) 截至11月底，最新ARR达到什么水平？</h3>
+<ul><li>截至11月底，ARR估算约为<b>12亿美元出头</b>。</li><li>相较9月份，ARR整体上浮约<b>20%</b>。</li><li>当前月度增速可能仍维持在<b>10%左右</b>。</li><li>该数据为截至11月的ARR估算值，并非单月收入。</li></ul>
+<h3>b) ARR增长主要由哪些业务驱动？</h3>
+<ul><li>增长核心仍来自<b>API业务</b>。</li><li>当前收入结构以<b>B端业务</b>为主，C端产品占比仍较小。</li><li>B端业务具备两方面优势：</li></ul>
+<ol><li>公司是国内少数能够获得相对充足算力的厂商之一。</li><li>API产品价格具备一定竞争力。</li></ol>
+<ul><li>国内B端需求较此前有所增加。由于国内大模型发展速度相对海外偏慢，每次模型性能提升后，获客表现通常较为乐观，进而推动业务增长。</li></ul>
+<h3>c) 近期增长主要来自价格提升还是用量增长？</h3>
+<ul><li>最近两个月的收入增长主要由<b>调用量增长</b>驱动，用量增幅超过<b>20%</b>。</li><li>产品价格整体波动不大，未形成明显的提价贡献。</li><li>11月中下旬开始，部分工具费用有所下调或减免，带动整体成交单价略有下降。</li><li>尽管单价有所下降，但用量增长幅度更大，因此最终收入仍保持增长。</li><li>按Token用量计算，以9月为基准，11月相较9月的增长幅度约为<b>30%以上</b>。</li></ul>
+<h3>d) 新增客户主要来自哪些类型？</h3>
+<ul><li>新增客户主要包括：</li></ul>
+<ol><li>中小型主机相关客户。</li><li>类似“一人公司”的小型创业主体。</li><li>部分金融行业客户。</li></ol>
+<ul><li>访谈未给出新增客户与老客户扩量对收入增长贡献的明确比例，现阶段仅能判断整体增长主要由用量提升推动。</li></ul>
+<h2>2. 基座模型迭代与训练进展</h2>
+<h3>a) 下一代基座模型目前处于什么阶段？</h3>
+<ul><li>当前正在推进<b>V4的小版本迭代</b>。</li><li>下一代基座模型的大版本迭代仍在解决训练相关问题，尚未进入顺畅的大规模预训练阶段。</li><li>下一代模型仍会继续推进，预计参数规模将进一步扩大。</li></ul>
+<h3>b) 下一代模型训练面临的主要卡点是什么？</h3>
+<ul><li>当前最核心的制约因素是<b>算力不足</b>，具体体现在：</li></ul>
+<ol><li>国产卡暂时无法大规模、成熟地用于预训练。</li><li>可获得的高性能训练算力正在减少。</li><li>现有算力中，可真正用于下一代模型训练的卡数量有限。</li></ol>
+<ul><li>数据是仅次于算力的制约因素：</li></ul>
+<ol><li>当前可直接使用的新增高质量数据较少。</li><li>自建高质量训练数据的成本较高。</li><li>访谈中提到，部分可用于后续训练的数据构建成本可能达到“10多万元”或“单条超过1万元”，但原始表述口径不够清晰，具体成本仍待进一步确认。</li></ol>
+<ul><li>训练稳定性和后训练收益未在本次访谈中被明确列为首要卡点。</li></ul>
+<h3>c) 模型能力提升对参数量和算力需求有何影响？</h3>
+<ul><li>如果希望模型智能水平提升约<b>20%或20%以上</b>，参数量可能需要增加约<b>40%-50%</b>。</li><li>算力需求预计会随参数规模近似线性增长。</li><li>因此，下一代模型的参数扩张将进一步放大训练算力缺口。</li></ul>
+<h3>d) 为什么需要继续开发中小模型？</h3>
+<ul><li>中小模型开发的核心目标是解决<b>推理成本和推理效率问题</b>。</li><li>后续模型和应用优化将重点围绕：</li></ul>
+<ol><li>文本处理规模。</li><li>推理效率。</li><li>单位推理成本。</li></ol>
+<ul><li>在大模型预训练算力受限的背景下，中小模型可在特定业务场景中承担更高性价比的推理任务。</li><li>本次访谈未进一步披露中小模型重点强化的具体产品场景。</li></ul>
+<h2>3. 存量算力规模与结构</h2>
+<h3>a) 当前存量算力总规模是多少？</h3>
+<ul><li>当前存量算力合计约为<b>10万张卡</b>。</li><li>存量算力以自建为主，租赁算力规模相对较小。</li><li>主要结构大致如下：</li></ul>
+<ol><li><b>昇腾910B：约4万张</b>。</li><li><b>英伟达H800：约2万张</b>。</li><li><b>英伟达H20：约3万张</b>。</li><li><b>A100等老型号：数千张</b>。</li><li>另有少量其他型号或测试阶段算力。</li></ol>
+<h3>b) 现有算力中有多少可以用于训练？</h3>
+<ul><li>10万张存量卡并不都能直接用于下一代模型预训练。</li><li>昇腾910B约占存量算力的<b>40%</b>，但国产卡目前仍难以大规模用于预训练。</li><li>H系列中，能够实际用于训练的算力约为<b>2万-3万张</b>。</li><li>因此，从总卡数看存量规模较大，但从可用于大模型预训练的有效算力看，供应仍然紧张。</li></ul>
+<h3>c) 自持与租赁算力如何分布？</h3>
+<ul><li>租赁卡数量预计在<b>1万张以内</b>，占整体算力比例较低。</li><li>租赁算力主要为昇腾系列，也包括与国家超算平台合作获得的算力。</li><li>其余绝大部分算力为自建或自持算力。</li></ul>
+<h3>d) 英伟达B200、B300的持有规模如何？</h3>
+<ul><li>B200、B300等新一代英伟达卡持有量很少。</li><li>受访者未掌握具体数量，但确认相关规模较小，不构成当前算力结构的主要部分。</li><li>当前绝大多数存量算力已由910B、H800、H20和少量A100覆盖。</li></ul>
+<h2>4. 昇腾950及其他国产算力进展</h2>
+<h3>a) 目前昇腾950DT是否已大规模投入使用？</h3>
+<ul><li>950DT尚未正式、成熟地大规模投入实际业务。</li><li>此前发布的950DT推理测试数据更偏向<b>实验室样本或单节点调试结果</b>，不能等同于大规模生产集群的真实业务表现。</li><li>现阶段仍属于打样、调试和验证阶段。</li></ul>
+<h3>b) 当前掌握的950DT规模大约是多少？</h3>
+<ul><li>受访者对具体数量并不完全确定，先后提及：</li></ul>
+<ol><li>可能在1,000-2,000张以内。</li><li>较可能约为2,000张。</li><li>也曾提到可能达到3,000张。</li></ol>
+<ul><li>综合判断，当前实际测试规模大约为<b>2,000张左右</b>，但具体数量仍需进一步核实。</li><li>该规模约相当于华为所披露8,000多张卡超节点的四分之一，距离理想可用规模仍有明显差距。</li></ul>
+<h3>c) 950系列未来的重要性如何？</h3>
+<ul><li>华为下一阶段的主力产品预计将转向<b>950系列</b>。</li><li>后续公司也将提高950系列在算力采购和部署中的占比。</li><li>但950当前仍需解决成熟度、可用规模以及大规模预训练适配等问题。</li></ul>
+<h3>d) 910C、920C等国产卡目前的使用情况如何？</h3>
+<ul><li>本次访谈未确认公司今年是否已形成规模化的910C采购。</li><li>受访者未掌握920C的具体存量和部署数据。</li><li>目前能明确确认的国产算力主体仍是约4万张910B，以及少量处于测试和调试阶段的950系列卡。</li></ul>
+<h2>5. 未来算力采购计划与预训练适配</h2>
+<h3>a) 2027年计划采购多少算力？</h3>
+<ul><li>按照初步预算，计划采购约<b>10万张昇腾950系列卡</b>。</li><li>未来采购的核心仍将是国产昇腾卡，主要原因是海外高性能算力卡获取困难。</li><li>原始访谈中“2027年”和“明年”的时间表述存在交叉，10万张950的准确采购年度及交付节奏仍需进一步确认。</li></ul>
+<h3>b) 计划采购的是950PR还是950DT？</h3>
+<ul><li>本次访谈未明确回答10万张采购计划具体对应950PR还是950DT。</li><li>具体型号、配置比例及用途拆分仍有待后续确认。</li></ul>
+<h3>c) 除950外，是否还会采购其他国产卡？</h3>
+<ul><li>本次访谈未明确说明是否会规模采购其他国产卡。</li><li>从当前规划看，采购重点较明确地集中在昇腾950系列。</li><li>由于其他类型高性能卡较难获得，预计国产算力仍将是未来增量的主要来源。</li></ul>
+<h3>d) 新采购的算力将主要用于训练还是推理？</h3>
+<ul><li>核心目标是推进国产卡用于<b>预训练</b>。</li><li>当前国产卡在大规模预训练中的适配尚未完全解决，后续仍需持续推进软硬件适配和训练体系建设。</li><li>新采购的10万张卡未来既可服务训练，也可以在模型训练完成后用于推理。</li><li>相较之下，当前推理侧压力并非最核心问题，最主要的短板仍是高质量、可连续使用的预训练算力。</li></ul>
+<h3>e) 10万张新增卡是否足以满足未来需求？</h3>
+<ul><li>按照下一代模型参数量增长40%-50%、算力需求近似线性增长的判断，10万张新增卡仍可能难以完全覆盖长期算力需求。</li><li>海外高端算力卡难以获得，而国产卡同时面临行业需求旺盛、供给紧张和预训练适配尚未成熟等问题。</li><li>本次访谈未进一步说明在10万张950仍不足的情况下，公司将采取何种补充方案。</li></ul>
+<h2>6. 核心结论与待确认事项</h2>
+<h3>a) 本次访谈的核心结论是什么？</h3>
+<ul><li>商业化保持较快增长，截至11月底ARR约为<b>12亿美元出头</b>，增长主要由API业务和调用量提升推动。</li><li>B端仍是主要收入来源，新增需求来自中小创业主体、金融客户等群体。</li><li>价格并非当前增长驱动力，部分工具价格下降后，收入仍依靠用量增长实现提升。</li><li>模型侧正在推进V4小版本迭代，下一代基座模型的首要瓶颈是训练算力，其次是高质量数据。</li><li>名义存量算力约10万张，但真正可用于大规模预训练的有效算力明显少于总量。</li><li>国产算力已成为增量主体，但当前910B和950系列仍未完全解决大规模预训练问题。</li><li>中长期计划采购约10万张昇腾950系列卡，但型号、采购年度、交付节奏和训练适配进度仍不明确。</li></ul>
+<h3>b) 哪些信息需要后续进一步核实？</h3>
+<ol><li>ARR的统一计算口径及月度收入对应关系。</li><li>新客户与老客户扩量对收入增长的具体贡献比例。</li><li>中小模型重点强化的产品场景。</li><li>高质量训练数据的单位成本及统计口径。</li><li>950DT当前实际持有数量及可用规模。</li><li>910C、920C等国产卡的采购与部署情况。</li><li>10万张950的采购年度、具体型号及交付节奏。</li><li>新增算力不足以覆盖长期需求时的补充方案。</li></ol>
+<h2>结构化总结表格</h2>
+<div class="tbl"><table class="t wrap"><thead><tr><th>业务维度</th><th>核心指标</th><th>当前情况</th><th>主要驱动/制约</th><th>后续规划</th></tr></thead><tbody><tr><td><b>商业化</b></td><td>ARR</td><td>11月底约12亿美元出头</td><td>API业务、B端需求增长</td><td>月度增速可能维持约10%</td></tr><tr><td><b>收入增长</b></td><td>近期用量增幅</td><td>最近两个月增长20%以上</td><td>调用量提升为主要贡献</td><td>持续扩大API使用规模</td></tr><tr><td><b>Token用量</b></td><td>9月至11月增幅</td><td>约30%以上</td><td>新客户进入、老客户扩量</td><td>具体贡献比例待拆分</td></tr><tr><td><b>价格</b></td><td>成交单价</td><td>整体波动不大，11月中下旬略降</td><td>部分工具费用下调或减免</td><td>以量增抵消单价下降</td></tr><tr><td><b>客户结构</b></td><td>新增客户</td><td>中小型主机客户、一人公司、金融客户</td><td>国内B端需求增加</td><td>继续拓展B端场景</td></tr><tr><td><b>模型迭代</b></td><td>当前阶段</td><td>推进V4小版本迭代</td><td>大版本受训练条件限制</td><td>继续推进下一代基模</td></tr><tr><td><b>模型扩展</b></td><td>参数需求</td><td>能力提升约20%或需增参40%-50%</td><td>算力需求近似线性增长</td><td>下一代模型参数规模扩大</td></tr><tr><td><b>训练瓶颈</b></td><td>首要制约</td><td>算力不足</td><td>国产卡暂不能大规模预训练</td><td>推进国产卡预训练适配</td></tr><tr><td><b>数据瓶颈</b></td><td>高质量数据</td><td>可用新增数据少、构建成本高</td><td>数据生产成本较高</td><td>成本口径待进一步确认</td></tr><tr><td><b>存量算力</b></td><td>总卡数</td><td>约10万张</td><td>可训练算力占比有限</td><td>优化训练资源配置</td></tr><tr><td><b>910B</b></td><td>存量</td><td>约4万张</td><td>大规模预训练能力受限</td><td>持续推进适配</td></tr><tr><td><b>H800</b></td><td>存量</td><td>约2万张</td><td>获取增量困难</td><td>主要用于高性能训练</td></tr><tr><td><b>H20</b></td><td>存量</td><td>约3万张</td><td>更偏推理用途</td><td>承担推理需求</td></tr><tr><td><b>A100等老卡</b></td><td>存量</td><td>数千张</td><td>性能相对落后</td><td>继续用于适配场景</td></tr><tr><td><b>租赁算力</b></td><td>规模</td><td>1万张以内</td><td>以昇腾及超算合作为主</td><td>作为自建算力补充</td></tr><tr><td><b>950DT</b></td><td>当前规模</td><td>约2,000张，具体待核实</td><td>尚处实验和打样阶段</td><td>后续提高部署占比</td></tr><tr><td><b>海外高端卡</b></td><td>B200/B300</td><td>持有量很少</td><td>获取难度较大</td><td>非主要增量来源</td></tr><tr><td><b>未来采购</b></td><td>昇腾950</td><td>初步预算约10万张</td><td>国产算力成为核心来源</td><td>年度、型号和交付节奏待确认</td></tr><tr><td><b>算力用途</b></td><td>训练与推理</td><td>当前主要短板在预训练</td><td>国产卡训练适配尚未完成</td><td>训练后可复用于推理</td></tr></tbody></table></div>
+<h2>新版prompt提炼之后的转译</h2>
+<p><b>提问者：您知道保密信息对您具有约束力，并同意不会在访谈中透露任何此类信息或其他保密信息。请问您同意还是不同意？</b></p>
+<p>回　答　者：同意。</p>
+<p><b>提问者：您能听到我的声音吗？</b></p>
+<p>回　答　者：您能听见我说话吗？</p>
+<p><b>提问者：能否介绍一下截至11月底最新的ARR情况？我了解到，9月份、10月份公布的数据已超过10亿美金，目前的情况如何？</b></p>
+<p>回　答　者：目前相较于9月份处于上浮20%左右的区间，约为12亿美金出头。</p>
+<p><b>提问者：您所说的口径能否具体定义一下？是11月的收入，还是过去4个月、4周的收入乘以12再除以3？</b></p>
+<p>回　答　者：这是截至11月的ARR估算结果。</p>
+<p>回　答　者：每个月可能仍保持10%左右的增速。</p>
+<p><b>提问者：相对于绝对增速而言，主要由哪些因素驱动？主要还是API业务的增长吗？</b></p>
+<p>回　答　者：对，核心还是API业务的增长。C端产品的占比还比较小，目前主流仍是B端业务。现阶段，B端应该是少数能够获取较充足算力的厂商，价格也比较有竞争力。</p>
+<p>从国内市场情况来看，相较于此前，市场对B端的需求有所增加。由于国内的发展速度相对于海外没有那么快，因此模型性能每提升一步，获客情况都相对比较乐观，这也是带动增长的主要原因。</p>
+<p><b>提问者：能否进一步拆分这一增长？以11月的收入为例，新增客户与老客户用量扩大分别贡献了多少？价格和模型组合又发生了怎样的变化？</b></p>
+<p>回　答　者：后半部分听得不太清楚，您是问新老客户的增长情况吗？</p>
+<p><b>提问者：对。第1是新老客户的拆分情况，第2是这一增速中，价格和用量分别发生了怎样的变化？</b></p>
+<p>回　答　者：按照最近2个月的整体情况来看，增长主要来自用量变化，用量增长了20%多。价格整体波动相较此前并不大。</p>
+<p>从11月中下旬开始，部分工具的价格有所下降，例如部分费用计算有所减免，因此整体价格也略有下降。不过，将成交单价的下降与用量相乘后，最终结果仍呈增长趋势。</p>
+<p>从新老客户情况来看，目前新增客户主要包括一些中小型主机、类似于1人公司的创业主体，以及部分金融相关客户。按照token用量计算，如果以9月为基准，11月相对于9月的增长幅度，我记得大概是30%多。</p>
+<p>回　答　者：到了一个水平。</p>
+<p><b>提问者：这个是新用户的一个怎样的结构？</b></p>
+<p><b>提问者：如果您熟悉这方面的影响因素，可以详细讲一讲；如果不是特别熟悉，我们可以跳过这个问题。</b></p>
+<p><b>提问者：我们再谈谈模型训练方面的问题。下一代基座模型目前处于哪个阶段？目前还会沿用V4底座进行预训练，还是已经启动新底座的预训练？</b></p>
+<p>回　答　者：目前正在推进针对V4的小版本迭代，但对于下一代基模这类大版本迭代，现在仍在解决训练方面的问题。</p>
+<p><b>提问者：目前训练方面的主要卡点有哪些？</b></p>
+<p>回　答　者：国产卡目前仍无法大规模用于预训练，同时可获得的算力确实也在减少，主要问题是算力不足。</p>
+<p><b>提问者：如果对制约因素进行排序，包括无法获得足够的连续算力、训练稳定性、高质量数据，以及后训练收益，您会如何排序？能否分别说明这些卡点的影响有多大？</b></p>
+<p>回　答　者：目前，如果要将智能水平提高20%、约20%多，参数量可能需要增加40%-50%，对算力的需求也会近似线性增长。下一代模型肯定需要继续推进，而且参数规模会更大。</p>
+<p>从现有算力结构来看，存量算力虽然合计有10万张，但其中910B这类卡约占40%，即4万张左右；H卡中可以用于训练的，可能只有2万-3万张左右。对于下一代模型的迭代而言，算力比较紧缺，这是最主要、最核心的制约因素。</p>
+<p><b>提问者：对于小模型，目前会重点提升哪些应用场景？</b></p>
+<p>回　答　者：你们想了解的是产品场景吗？</p>
+<p><b>提问者：是的。一般在训练或后训练阶段，可能会针对某些场景进行强化后训练。由于您刚才提到下一代大模型的开发存在一些卡点，因此想进一步了解小模型会重点针对哪些场景进行提升？</b></p>
+<p><b>提问者：针对第4个底座模型，我们还会在哪些方向开发中小模型？这些方向是否存在卡点？我们为什么选择这些方向？</b></p>
+<p>回　答　者：主要是为了解决推理成本问题。下一代模型及后续应用场景仍将围绕文本数量、推理效率和成本展开。目前较大的问题首先是算力，其次是数据，因为现阶段可用数据不多，新增数据的成本也很高。如果自行构建可用数据，真正用于后续的数据，基本成本为10多万元，超过10000元一条，成本很高。</p>
+<p><b>提问者：模型方面可以稍后再讨论，我们先重点了解硬件。您刚才提到，DS目前的存量算力是10万张卡，其中910占40%，是这样吗？请拆分一下现有存量算力，包括自持和租赁的规模。</b></p>
+<p>回　答　者：租赁卡的具体数量较难统计，大致在1万张以内，占比较小。自建算力方面，今年以来国产卡的增量较多，主要来自昇腾的交付。目前910B已交付4万张左右。其次是H系列卡，其中H800大约有2万、2万张左右，H20约有3万张。此外，还有几千张此前采购的老卡，例如A100。目前存量算力的结构大致如此。</p>
+<p><b>提问者：今年没有采购910C、950DT等型号的卡吗？</b></p>
+<p>回　答　者：950DT目前还没有正式、大规模、成熟地投入使用。</p>
+<p><b>提问者：目前950DT的存量大概有多少？前段时间我们看到，DS发布了在950DT上进行推理并与竞品对比的数据，我理解竞品应该是B200。DS目前掌握的950DT数量大概是多少？</b></p>
+<p>回　答　者：发布的数据与实际业务使用的数据并不相同。发布的数据只是样本，可以理解为偏实验室性质的样本。具体数量我暂时想不起来，可能是3000张，应该在1000—2000张以内。这实际上是单个节点的调试结果，并非大规模推理节点集群。</p>
+<p><b>提问者：明白。那目前存量算力里的910……</b></p>
+<p>回　答　者：不好意思，我解释一下950DT的情况。因为华为本身……</p>
+<p>回　答　者：根据其公布的信息，这是一个由8000多张卡组成的超节点。但目前实际可用规模尚未达到理想水平。我记得应该是2000张左右，约为1/4的样本规模，仍处于类似打样的阶段。明天他们的主力肯定是950，届时会加大这方面的占比。</p>
+<p><b>提问者：目前存量中连920C也没有吗？</b></p>
+<p>回　答　者：相关数据是有的，但我没有看到这么细。920B的数据我手头刚好有，但确实没有看到920C的具体数据，因此不了解920C这部分的细节。</p>
+<p><b>提问者：您提到租赁的卡在1万张以内，主要是什么类型的卡？</b></p>
+<p>回　答　者：主要还是昇腾系列，包括与国家超算开展合作的卡。</p>
+<p><b>提问者：所以我们掌握的英伟达B200、B300比较少，是吗？</b></p>
+<p>回　答　者：很少。</p>
+<p><b>提问者：大概是什么量级？</b></p>
+<p>回　答　者：这类规模较小的数据，我目前确实没有掌握。刚才提到的已经涵盖了绝大部分，部分细节过于具体，我还没有来得及统计，相关数据也比较难获得。</p>
+<p><b>提问者：明白。整个27年，DS计划采购多少算力？不同类型的卡将如何分配？</b></p>
+<p>回　答　者：核心还是采购昇腾卡。按照初步预算，950预计采购10万张卡。其他类型的卡也比较难获得，因此核心仍是采购昇腾卡，并推进预训练。目前预训练还无法使用此前的卡，需要继续推进相关工作。至于其他推理卡，由于此前采购的卡，包括这10万张卡，后续也可以用于推理，因此目前在推理方面反而没有。</p>
+<p><b>提问者：您提到的这10万张卡是950PR还是950DT？</b></p>
+<p><b>提问者：明年除了采购950以外，还会采购其他国产卡吗？</b></p>
+<p>回　答　者：但是只有100000张卡。</p>
+<p><b>提问者：如果明年只采购100000张950，显然远远无法满足算力需求。在海外算力卡无法获得、国产算力卡又被其他公司全部采购的情况下，我们将如何应对？</b></p>
+<p><b>提问者：今天先请教这些问题，一些细节下次再探讨，今天先到这里。</b></p>
+<p>回　答　者：好的。</p>
+<h2>原文转译</h2>
+<p>各位领导晚上好，欢迎大家参与本次访谈，我是九天咨询的客户经理肖鹏，负责本次访谈。非常荣幸邀请到专家参与此次访谈，我会先念一段声明。本次电话会议仅服务于九天咨询客户及受邀客户，仅供研究交流，不构成投资建议。相关人员应自主做出投资决策并自行承担投资风险。九天咨询不因使用本次内容所导致任何损失承担任何责任。专家发言内容仅代表专家个人观点，不代表本公司观点。本次会议内容不得涉及国家保密信息、内部信息、未公开重大信息、商业秘密、个人隐私，不得涉及可能引发不当炒作或引起股价异常波动的敏感信息。不得涉及影响社会或资本市场稳定的言论。未经九天咨询事前书面许可，任何机构和个人不得以任何形式复制、录音、刊载、转发、转播、引用本次会议内容。否则由此造成的一切后果及法律责任由该机构或个人承担。本公司保留追究其法律责任的权利。感谢您的理解和支持。专家您好，在开始我们今天访谈前，请您就以下陈述表明我同意或不同意。您知道保密信息对您有约束力，并且同意不会在访谈中透露任何此类信息或者任何其他的保密信息。</p>
+<p>我就回答同意是吧</p>
+<p>专家能听到是吧</p>
+<p>能听到</p>
+<p>喂</p>
+<p>喂我能听到能听到</p>
+<p>专家能听到吗</p>
+<p>喂可以可以</p>
+<p>没有声音了喂</p>
+<p>线上的各位领导稍等一下专家调试一下设备</p>
+<p>喂现在能听到吗</p>
+<p>喂</p>
+<p>我又换了一个入口这个系统经常出问题</p>
+<p>喂现在可以吗</p>
+<p>专家现在能听到声音吗</p>
+<p>好的好的我看到了 哎，专家老师，那您能听得到我的声音吗？专家老师。</p>
+<p>你能听见我说话？</p>
+<p>喂喂喂。</p>
+<p>你好，请不要挂机，您拨叫的用户正在通话中。</p>
+<p>Please hold on, the subscriber you dialed is busy now.</p>
+<p>你好，请不要挂机，您拨叫的用户正在通话中。</p>
+<p>喂喂喂。</p>
+<p>喂，现在能听到吗？</p>
+<p>喂？</p>
+<p>喂？ 喂 喂 這是誰的聲音 這是我的</p>
+<p>喂</p>
+<p>哎 專家 專家老師 現在能聽到嗎 專家老師</p>
+<p>喂 能聽到嗎 喂</p>
+<p>您可以聽到嗎 老師</p>
+<p>可以啊 你們能聽到嗎</p>
+<p>哦 我現在能聽到 我現在能聽到</p>
+<p>好</p>
+<p>好 您稍等一分鐘啊 客戶是您上一下</p>
+<p>哎 專家 您現在能聽到我的聲音嗎</p>
+<p>我現在可以了 我這系統</p>
+<p>哦 好的好的好的 哎 現在跟連老師 不好意思 今天技術上出了點小問題啊 然後我們今天主要分為兩部分 先讓黃老師跟您請教一下就是整個大模型軟件這一塊 然後後面關於整個國產算力跟咱們國產大模型適配這一塊我再跟您聊啊 那黃老師先開始吧</p>
+<p>哎 好好 專家好 我這邊的話主要是負責模型這一塊的 能不能就是 首先就是能不能給大家介紹一下目前這個就是截至11月底最新的一些ARR的情況啊 然後因為我知道就是9月份10月份的時候公佈過一版是超過10億美金 那目前是個什麼樣的情況 您了解嗎</p>
+<p>目前大概是相對於9月份來說 差不多是上浮了20%左右的區間 就12出頭這樣子</p>
+<p>OK啊 就是說您說的是目前是 就您這口徑能幫忙定義一下嗎 是11月的這個收入還是過去四個月的 四週的一個收入去去乘以12除以3</p>
+<p>11月 就是截至到11月的ARR的一個 一個估算吧 這個估算的一個結果 對</p>
+<p>OK OK 了解了解 OK 明白 OK 那基本上就是 每个月可能还是10%左右的这样一个一个增速。了解，您了解的也就是这个增速，就相对于，嗯，怎么说呢，绝对的这个这个增速的话，主要是由哪些那个因素去驱动的呢？是是主要还是那个，呃，这个这个API这些这些这个增长？</p>
+<p>对，其实核心，核心还是API的增长。C端的一个产品占比还比较小，所以说整整体的主流还是一个，因为，呃，因为现在，呃，怎么说呢，这个，目前应该是，B端应该是比较少数的能够获取到比较足够算力的这样一个厂商嘛，然后价格上也会有比较有竞争力，所以说，呃，所以说而且最近的话，我们国内的一个情况，其实大家对于这个B端的一些需求的话，相对于之前来说，就是说因为我们的发展可能本身相对于海外的话也没有那么快，那么那么我们的模型性能每发展一步的话，其实获客的话相对来说是比较乐观的，主要主要是这个原因，然后，呃，然后带动的一个一个增长。</p>
+<p>嗯嗯，明白明白。呃，就不知道您聊不聊就是能不能还把这个增长能再拆一下呢？就是说，呃，就比方说以11月这个收入为例吧，呃，实际上在增长是，一是说新增的客户跟老客户用量扩大之间的贡献，以及呢，呃，价格跟模型组合的一个变化情况是什么样？您能大概去拆一拆吗？</p>
+<p>呃，后面有些听得不清楚，这个系统好像有点模糊。一个是新老客户的增长情况。</p>
+<p>对，第一是新老客户的一个breakdown，然后第二个是说，呃，这个增速里面，呃，价格跟那个量的变化又分别是怎么样一个变化？</p>
+<p>呃，其实，光是最近的，如果是按照最近的两个月的整体的一个情况来看的话，呃，这个，其实主要的还是在量，就是还是在量上面会有一些变化，就是说增长了20%多，然后价格其实整体波动并没有，就是说相对之前来说吧，并并没有那么的一个一个大的一个变化。然后，呃，主要的一个，当当然其实因为后面调了一个这个，呃，就是说从11月中中下旬开始嘛，然后这个，呃，其实也相当于说部分的工具的话也便宜了一些，就是说，呃，比如说这个费用的计算减免了一些，那其实这个，呃，整体来看的话，这个这个价格也稍微有点有点有点下降，但其实对整体的一个成交的话，呃，这个单价的下降跟这个量的一乘的话，其实最终最终的结果还是一个增长的一个趋势。那么新老客户，新老客户其实目前，主要的一个，呃，新增的一些，就目前新增的一些客户来看的话，其实，呃，一些中小型的主机吧，然后一些，呃，比如说一些，呃，类似于一人公司这样的一些创业主体啊，还有部分的一些，呃，金融相关的一些，呃，这部分的新增的群体会稍微多一些。那么，按照token的用量来算的话，就是说，这部分的增量大概是，呃，最近的，如如果如果说我们相对于说上你刚才提提到以9月份作为基准的话，那么11月份，呃，相对于9月份的增长，这个数字，我记得大概应该是在百分之三三十多。 到了一个水平。这个是新用户的一个怎样的结构？</p>
+<p>明白，那没关系，那这样就是，呃，因为...</p>
+<p>哦。</p>
+<p>没关系。对对，我的意思就是说，呃，如果您是比较熟悉这块后面的这个因素的话，就多讲讲，如果说您也不是说特别熟悉的话，其实也也可以说不是特别熟悉啊，对，这样这样我就跳过这个问题了，对。</p>
+<p>好。</p>
+<p>嗯，这样吧，就是，那或者我们讲讲这个模型训练方面的问题，就是说，咱们下一代的这个基座模型目前是处于一个，呃，哪个步骤啊？是，呃，我们目前是还在会沿用V4这个底座去做预训练呢，还是说已经会会启动一些新的底座的一个一个预训练？然后目前想了解一下目前处于这个什么阶段？</p>
+<p>如果是，如果是相对于...其实目前，呃，针对于V4的一些小版本迭代的话，是有一个，是有在推进，但是我们说的大版本的那种级别的，比如说下一代基模的，其实现在还是，还是在解决这个训练的问题。</p>
+<p>嗯，了解，是，您说的这个问题卡点主要是在哪些方面呢？</p>
+<p>我们的国产卡现在还是没有办法大规模用来做预训练。然后可获得的算力确实也在减少。算力不够，算力不够。</p>
+<p>对对对，呃，其实我想问就是制约的这个瓶颈啊，就是说如果你得去排排序的话，呃，我就举几个例子，就是说拿不到足够连续算力，训练稳定性，高质量的数据，以及这个后训练的一些收益啊，就是您您会去，呃，怎么去排序这几个卡点，然后能不能就分别再展开一下这卡点到底有多大？</p>
+<p>其实现在的情况是这样的，就是说，如果要增加20%的一个，差不多20%多的一个智能水平吧，然后我们的参数量可能要增加百分之四，四五十的一个水平，那么其实你对算力来说的话，这个增长也是差不多可以线性的去推。呃，所以说下一代模型的话，肯定要要要去做下一代模型，这个参数的规模会更大，那么其实我们现在的算力，比如说，题纲里面提到的这个算力结构，就是说，呃，存量算力结构的话，其实加起来虽然说有十万张，但是里面可能大概，呃，比如说像910B这类型的卡也占了40%吧，四万张左右，那么其实还有H卡的话可以用来训练的，可能也就是两两三万张左右的一个水平。其实对于迭代下一代的模型来说，这个算力是比较紧缺的，这个是第一个最大的一个因素。呃，其实核心其实还是在这里。</p>
+<p>呃，明白明白，了解。嗯，了解。呃，要不我再问一些那个，或者说，那就小模型来说吧，就是说目前我们会往哪些应用场景去去做提升呢？</p>
+<p>还是针对...你们想了解的是产品的场景吗？</p>
+<p>呃，对，就是说咱们一般训练或者后训练的时候可能会针对性的去针对某些场景，我们想特，呃，主要针对一些场景去做一些加强的这个后训练嘛。然后因为，对，因为您刚刚说的就是大模型，下一代大模型制作有一些卡点，那我就问... 那针对第四这个底座起起座模型来说，我们还会在哪些方向去做一些这个做一些中小模型出来，然后做这些方向的话有没有一些卡点，或者说为什么我们想做这些方向？</p>
+<p>主要还是解决这个成本的问题，就推推理成本，所以说下一代的后面的一个场景的话还是针对文本的数量和这个推理效率，就这个成本在这方面去做。其实目前目前确实比较大的问题，如果算很大的问题，第一个肯定还是算力，除了算力之外就是数据了，因为现在数据可用的不多。主要还是这些，而且新增的数据成本也很高，然后现在大概一些可用的数据如果自己去构建的话，真正用到后面的基本的十过万块过万一条的，是一个很高的一个一个成本。</p>
+<p>OK，好的。那模型这块咱可以放后面去聊哈，那咱主要还是先聊一下就是整个硬件这面来讲的话。那您其实也刚才提到了咱们DS这边存量算力是10万张卡，然后我记得您说910就占了40%是吧，要不然您现在把就是咱们现有的这个存量算力帮我们拆一下吧，然后有多少是自持，有多少是租赁的，这一块先帮我们拆一下吧啊。</p>
+<p>目前租赁的卡的话，租赁的卡比较难统计具体多少张卡数，然后大概的一个数字也是在1万张以内，因为这个占比很小。那么自建的自建的话，自建的卡数的话，其实也是今年以来吧，然后国产卡的起量会比较多，主要是昇腾的交付会比较多，然后910B的话现在已经已经是交付了4万张左右了，那么这是一个目前来看的一个一个，第二呢是H系列的卡，H800的话大概有2万2万张左右，然后H20的话也3万张左右。然后还有还有几千张那个之前的老的卡，像A100这种这种卡，大概这个目前的存量的卡的结构是这样子的。</p>
+<p>哎，那咱们今年这边没有一些910C啊，950DT这样的卡吗？</p>
+<p>950DT的卡的话，就是说没有正式的可以，就是说没有大规模的成熟的在用。</p>
+<p>嗯，那咱们这块存量大概有多少呢？因为前阵子我们也看发了就是在咱们这个950DT上做推理，然后跟一个竞品去比，我理解那个应该是B200，就是对呀，那咱们现在这边950DT掌握的量大概是</p>
+<p>这个不一样的，这个这个是不一样的，这个是发出去的数据和实际业务在用的是不一样的数据来的。然后发出去的数据的话是一个样本，就你可以理解是偏实验室的样本。目前的话这种这种这种卡的话目前是，哦这个具体的数字我还真想不起来，反正几千，应该是在3000一两千张以内吧，其实是一个节点的一个一个一个调试的结果，不是大规模的这种推理节点集群。</p>
+<p>嗯嗯嗯嗯，我懂我懂。明白。那咱们现在这个存量算力里910</p>
+<p>这我不好意思，我解释一下吧，我解释一下吧，因为可能刚才950DT的话是这样的，因为华为它本身它 自己公布的，它是几千张卡，八千多张嘛，八千多张卡的一个，一个一个一个超节点嘛，然后，但实际上的话你最终你现在在可以用的，其实没有没有到它的这么理想的规模的，其实还是一个，相当于说，我记得应该是两千，大概四分之一左右的这样的一个样本嘛，在，反正再打样，类似于打样这样的一个一个阶段吧，然后明天的话，明天的话他们主力军肯定是950的嘛，到时候就会加大这方面的一个占比，是这样的一个情况。</p>
+<p>嗯嗯嗯，OK。那咱们现在存量里连920C也没有吗？</p>
+<p>啊这这个数据我，这个数据是有，但是我没有看到这么细。就920系列的，920B的话是因为我手头刚好有，但920C的话我确实没有看到。但是，所以说这块的话，920C的话这部分的细节我我确实也没有。</p>
+<p>嗯嗯嗯，OK。那您说那个租赁的卡一万张以内，这块主要是什么类型的卡呢？</p>
+<p>还是昇腾系列的，就跟国家超算的一些合作之类的，这种类型的。</p>
+<p>所以咱们咱们这边就掌握的像英伟达的那种B200，B300其实是比较少的是吧？</p>
+<p>很少。</p>
+<p>大概是个什么量级啊？</p>
+<p>这种这种这种，这种小比较小的我确实没有，还没有没有掌握。因为我刚才跟你讲的那些都是绝大部分了，就是说一些细节的话，对有一些太细节了我确实也没有没有来得及去去统计，也比较难去获得这种</p>
+<p>OK，明白。那咱们整个27年咱们DS这边整个计划的采购算力是个什么样子，然后不同卡咱们是怎么分配的呀？</p>
+<p>核心还是采购昇腾的卡吧，然后大概初步的预算的话，950这种的话是十万张卡</p>
+<p>这个级别了。其他的，像其他的卡的话也比较难获得。核心还是，核心还是采购昇腾的卡，然后推进这个预训练，因为现在预训练还没有办法，就是说用嘛，就是还是推进这方面的。其他的，其他推理的卡的话目前来看，因为因为本身之前的这些卡，你比如说像十万张卡的话后面也是可以用来做推理的。所以说在推理上的话其实现在反而没</p>
+<p>嗯，您说这十万张是950PR还是950DT啊？</p>
+<p>嗯... 那我们明年除了采购950以外还有其他的一些国产卡吗？ 但是只有十万张卡的。</p>
+<p>呃。</p>
+<p>专家您里面再调试一下设备，就又听不见声音了，好好好，好行。</p>
+<p>呃，专家稍等稍等。</p>
+<p>咱咱们稍等一下啊，线上领导也稍微等等一下啊。</p>
+<p>喂。</p>
+<p>专家咱再聊聊一下，因为那个线上同事说刚才听不见您声音了这样。</p>
+<p>呃咱先往下聊吧，如果他们听不到应该会再说的啊。</p>
+<p>呃那就算。</p>
+<p>呃我能听见您声音，您听不见我吗？</p>
+<p>啊，好行啊。</p>
+<p>对，然后那个您说就如果明年只采购十万张的950来讲的话，</p>
+<p>那对于咱们这个算力需求肯定是远远不够的嘛，那咱们这块怎么解决这个问题啊？</p>
+<p>像您说就是海外的卡也拿不到，国国产的卡呢又被其他家都包圆了嘛是吧，那咱们这块怎么应对呢？</p>
+<p>嗯。</p>
+<p>嗯。 Okay.</p>
+<p>Okay, okay.</p>
+<p>好呀,那我们今天先跟您请教这些问题吧,然后一些细节我们下回再探讨一下吧,咱们今天先到这里啊。</p>
+<p>好的。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
