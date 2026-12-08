@@ -1,0 +1,208 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.07 | TB | Software | Databricks vs ClickHouse Real-Time OLAP Trade-Offs and AI Revenue Proxy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.07 | TB | Software | Databricks vs ClickHouse Real-Time OLAP Trade-Offs and AI Revenue Proxy</h1>
+<p class="orig">原标题：US Data Infrastructure, Analytics &amp; Database Management Space – Databricks &amp; ClickHouse – Former Senior Executive, Go-to-market Strategy at Databricks Inc</p>
+<p class="tags">#software #cloud #data #ai-infra #saas</p>
+<p class="meta">Third Bridge · 2026-12-07</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>前 Databricks GTM 高管探讨 OLAP 数据基础设施市场从批处理向实时分析的演进，指出纯批处理（每日一至两次更新）占比已明显缩小，当前中间层实时自动化、实时看板及 AI 推理工作负载构成增长最快的部分。</li>
+<li>专家建议通过 Databricks、Snowflake 及三大云厂披露的 AI 收入增量变化，作为跟踪企业实时与非批处理数据负载加速的最直接量化代理指标。</li>
+<li>产品架构上，Databricks 主打微批处理（Micro-batching）及广谱企业数据平台整合，而 ClickHouse 专注于毫秒级超低延迟场景，在单位延迟性能下的计算成本效率优于 Databricks。</li>
+<li>在真实竞争中，Databricks 极少将超低延迟专项场景（如实时游戏、高频预测市场、可观测性遥测、金融反欺诈及多模态实时推荐）作为主攻切入点，销售团队通常主动避开这类重度垂直低延迟负载。</li>
+<li>对于初创企业而言，早期往往直接采用 AWS 或 Azure 原生数据库，但当数据源复杂度与连接系统数量跨过阈值后，才会出于总拥有成本与统一治理考虑迁移至 Databricks 或 Snowflake。</li>
+<li>在可观测性（Observability）赛道，Databricks 目前并无对应核心产品线，企业客户仍主要依托 Datadog 等专业厂商满足监控与遥测分析需求。</li>
+</ol></section>
+<div class="body">
+<p>Client-led • 12 Aug 2026</p>
+<p><b>Expert</b> Former Senior Executive, Go-to-market Strategy at Databricks Inc</p>
+<h3>Agenda</h3>
+<ul><li>Around 10 years' experience in the US enterprise software and information technology, with niche expertise in data infrastructure, analytics and database management</li><li>Well-positioned to comment on Databricks' go-to-market strategy, noting OLAP (online analytical processing) batch vs real-time cases and high concurrency vs low latency and cost efficiency</li><li>Well-versed in commenting on Databricks' data infrastructure, Databricks vs ClickHouse for specific use cases, highlighting how to leverage Postgres</li></ul>
+<h3>Introduction</h3>
+<p><b>Expert</b> [00:05:38]: We want to better understand the OLAP [online analytical processing] category, especially focusing on the real-time use cases. We would also like to have a high-level view of the market trends, as well as how much of the market was batch vs real-time 12-24 months ago.</p>
+<h3>Questions</h3>
+<h3>00:05:42] What does the mix of batch vs real-time cases look like? What are the key drivers behind the change?</h3>
+<p><b>Expert</b> [00:06:21]: My expertise on the delineation between batch and real-time will be somewhat limited. Let me first actually before I start that. In your mind, what would be the delineation between batch and real-time?</p>
+<p><b>Client</b> [00:06:46]: I'm referring to the analytics of it, not the ingest. One could be continuously intaking data, but if you query it and it takes 30 seconds or a minute, that's not a real-time analytic query. We're talking about milliseconds-type of latency. Am I clear?</p>
+<p><b>Expert</b> [00:07:14]: It would be hard for me to predict because I know that that means different things. Ultra-low latency that… The delineations I usually see are the ultra-low latency stuff is things like for real-time gaming or real-time recommendations on product websites that required a lot of data to be processed at once. I think there's this middle category of anything that might run automations, that might run any kind of real-time analytics, real-time dashboards or frankly, AI. I think AI is probably the biggest category of, I would say, that middle part of real time. Then honestly, I don't know of a lot of batch use cases, honestly, these days. Those will be like the once a day, twice a day updates of data, like data table.</p>
+<h3>00:08:43] Let's think about millisecond latency vs everything else. I want to know more about the direction rather than precision. Let's say 90% of use cases require millisecond-level latency. It probably isn't true. Has it gone from 90/10 to 50/50 or from 100/0 to 30? I am trying to get a directional sense of how it changed over 12 months.</h3>
+<p><b>Expert</b> [00:09:23]: Honestly, the best proxy for that is, I think, to just look at the delta change in AI revenue streams for data management companies that publish it. To me, that is the most direct indicator of how much of that bucket has changed. I think the good news is that because most companies these days want to get credit for AI revenue towards their multiples, they will break that out separately. Whereas previously, it would have been like product lines that are more broken out by what the topic of the software is, like it's a little bit more towards business. I think most people these days, at least, for the time being, will break out AI revenue totally separately. That is the best proxy you'll see. I don't know what the number is off the top of my head, but that is generally the best proxy that I can think of. That would be like a Databricks or a Snowflake or AWS or any of those hyperscalers, that breakout will be the best proxy you have.</p>
+<h3>00:10:43] What was your focus at Databricks? What were your categories or areas of focus?</h3>
+<p><b>Expert</b> [00:10:52]: Go-to-market strategy. Primarily around sales motions, segmentation, investments within segments. In order to maximise revenue, how do you shift investments within go-to-market teams and a bit of like new motion design around engineering, for co-sells with partners that kind of some.</p>
+<h3>00:11:33] Are you familiar with OLAP [online analytical processing] as a category?</h3>
+<p><b>Expert</b> [00:11:42]: That's the entire category that Databricks is in.</p>
+<p><b>Client</b> [00:11:47]: What percentage of OLAP use cases are high concurrency and low latency? What percentage of the OLAP market is that?</p>
+<p><b>Expert</b> [00:12:05]: I'm honestly not sure.</p>
+<p><b>Client</b> [00:12:12]: Are you familiar with a company called ClickHouse?</p>
+<p><b>Expert</b> [00:12:16]: Yes.</p>
+<h3>00:12:17] How do Databricks and ClickHouse differ?</h3>
+<p><b>Expert</b> [00:12:29]: My understanding is primarily ClickHouse focuses on ultra-low latency. What that means from my understanding is that it's, for a unit of performance, they will tend to be more cost-efficient for low latency. From what I understand, it's not that like one product can't perform at the latency that the other can't between ClickHouse and Databricks, but it's that one is optimised for low latency and so holding everything else constant. Again, this is my understanding, I've never done a comparison between the two myself using the product, so my understanding is that ClickHouse can be more cost efficient for that focus.</p>
+<p><b>Client</b> [00:13:18]: I think it's true on the cost efficiency side. I'm not 100% sure on the performance side because Databricks does micro batching. That's not true exact real-time, but pretty close. How much of the category needs true real-time vs where micro batch processing sits?</p>
+<p><b>Expert</b> [00:13:51]: You're trying to create a market map around that. I honestly don't know that. I can think through the types of use cases that would need it, in general. Where I came across it was like in the real-time gaming market, for example.</p>
+<p><b>Client</b> [00:14:14]: Gaming is a really good… Polymarket, like real-time prediction markets.</p>
+<p><b>Expert</b> [00:14:20]: Exactly.</p>
+<p><b>Client</b> [00:14:21]: Like observability where you're picking up telemetry data, that sort of stuff.</p>
+<p><b>Expert</b> [00:14:23]: Fraud in financial services.</p>
+<p><b>Client</b> [00:14:25]: Yes, financial services is a big one, too. Yes, exactly.</p>
+<p><b>Expert</b> [00:14:32]: Then generally recommendation engines that have to parse a lot of information like pictures, sound and a bunch of different data types, all to come together with one recommendation, that's also low latency or just high volumes of data. Those are generally the types of use cases that require ultra latency. Now, what is the threshold that looks like you need ClickHouse vs if there is even is one because there are a couple of factors typically. It's not just like the pure latency, it's for what kind of data and how many data sources, what are those types of data sources, all those things can generally come together to create a complexity that at some point, it's just worth it for you to use a product that's optimised for that. It's similar to a lot of super early start-ups. Will just start by spinning up an AWS database or Azure database. At some point, the company gets large enough where their data is complex enough, the number of systems of record they're connecting, all those things get broad enough that it would move you to use a Snowflake or Databricks, because it's more cost-efficient to do that, and it's worth it to use multiple software. It's kind of like that same idea, I think, we have.</p>
+<h3>00:15:51] How often did Databricks compete against ClickHouse for more specific use cases?</h3>
+<p><b>Expert</b> [00:16:01]: I wasn't that close to know how often that happened. I wouldn't say that like I heard it personally like that much. I also know that it's grown a lot in the months that I've been out of Databricks. It's possible that answer would be different right now.</p>
+<h3>00:16:39] Another way to look at it, from a competitive landscape, not a sales standpoint, is how often it would happen, and again, directional is more important than precision. Let's say you characterise the amount of Databricks workloads that would typically be lost to a real-time OLAP vendor. How frequently would it be like, "Okay, there's a certain portion of the Databricks workload that ClickHouse is often coming up in conversation?" It doesn't have to be ClickHouse, just real-time focused. Did this conversation ever come up?</h3>
+<p><b>Expert</b> [00:17:20]: I personally just didn't hear that much, and that could just be because there's a little bit of confirmation bias there in the sense that AEs would not go after those use cases, you may not hear it. You would want your AEs to know the use cases that are worth it or not. Typically, for those sort of specialised type of use cases is not really where you're trying to land in an account. You shouldn't be trying to compete on a specialised use case, and so it would be a matter of like, are you competing on expand use cases? I think that, generally, where that would matter is if there's just a very, I don't know how often you would totally lose a customer business over something like that.</p>
+<p><b>Client</b> [00:18:16]: You would lose the entirety of it. It's just like a sliver of the use cases. It's definitely a portion of it, but not a whole thing.</p>
+<p><b>Expert</b> [00:18:21]: Yes, exactly. In cases like that, you may just avoid that pass and that use case anyways, like in a typical sales motion. It's hard to say that if the AE had tried, how often would they win or lose? It's hard to say.</p>
+<h3>00:18:39] Are you familiar with Postgres?</h3>
+<p><b>Expert</b> [00:18:45]: Yes. It depends on what you're trying to (talking over each other) from a technical perspective.</p>
+<p><b>Client</b> [00:18:52]: At what point do you need to add Databricks if we have an application that leverages Postgres, from a scale standpoint?</p>
+<p><b>Expert</b> [00:19:14]: I'm not sure.</p>
+<p><b>Client</b> [00:19:15]: Are you familiar with the observability category at all?</p>
+<p><b>Expert</b> [00:19:33]: A little bit, yes. I don't believe it's a product family that Databricks has provided.</p>
+<p><b>Client</b> [00:19:43]: It's not, yes, it's not.</p>
+<p><b>Expert</b> [00:19:44]: Yes, exactly. I know the MongoDBs of the world and Datadog are other examples of that, yes.</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
