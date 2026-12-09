@@ -216,7 +216,13 @@ class Sanitize(HTMLParser):
             self.out.append("<br>")
             return
         if tag == "a":
-            href = safe_url(attr.get("href") or "")
+            raw = (attr.get("href") or "").strip()
+            # In-page entry links. Anything else stays on the http(s) allowlist.
+            if re.fullmatch(r"#post-\d+", raw):
+                self.out.append(f'<a href="{esc(raw)}">')
+                self.stack.append("a")
+                return
+            href = safe_url(raw)
             if not href:
                 self.stack.append(None)
                 return

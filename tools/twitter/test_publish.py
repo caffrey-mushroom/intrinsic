@@ -96,6 +96,25 @@ class PublishTest(unittest.TestCase):
         self.assertIn("<h2 id=", text)
         self.assertIn("</h2>", text.split("UNIQUEPARAGRAPH")[0])
 
+    def test_in_page_post_links_survive_and_other_schemes_do_not(self):
+        html = (
+            "<h2>Highlights</h2>"
+            '<p><a href="#post-100">跳至完整条目</a></p>'
+            '<div id="post-100"><h4>条目</h4><p>正文</p></div>'
+            '<p><a href="#p100">旧锚点</a>'
+            '<a href="javascript:alert(1)">丢弃</a></p>'
+        )
+        added = publish(self.repo, html, "2026-12-09", "pm", "2026-12-09T21:53:34+08:00")
+        self.assertEqual(added["status"], "add")
+        self.assertEqual(added["posts"], 1)
+        text = self.page("2026-12-09-pm")
+        self.assertIn('<a href="#post-100">跳至完整条目</a>', text)
+        self.assertIn('id="post-100"', text)
+        self.assertNotIn('href="#p100"', text)
+        self.assertNotIn("javascript:", text)
+        self.assertIn("旧锚点", text)
+        self.assertNotIn('href="#post-100" target="_blank"', text)
+
     def test_same_day_morning_and_evening_are_distinct(self):
         publish(self.repo, V2, "2026-11-08", "am", "2026-11-08T21:30:00+08:00")
         publish(self.repo, V2.replace("V2TEXT", "PMTEXT"), "2026-11-08", "pm", "2026-11-08T14:19:37Z")
