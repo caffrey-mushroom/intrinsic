@@ -1,0 +1,229 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.09 | AC | Cloud | China CDN Leader Token Factory, Edge Nodes and Security Margin Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.09 | AC | Cloud | China CDN Leader Token Factory, Edge Nodes and Security Margin Check</h1>
+<p class="orig">原标题：CDN龙头Token工厂和安全产品增长空间，核心业务利润率和节点扩展，带宽成本挑战，行业竞争格局展望等。</p>
+<p class="tags">#china #cloud #cdn #security #ai-demand</p>
+<p class="meta">AceCamp · 2026-12-09 11:27 · article 70570185</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>网宿科技国内约 1,800 个节点中超 80%（1,000+）已下沉至三四线城市城域网边缘机房，将单 G 带宽成本从一线 IDC 机房的 20–30 万元压降至几万甚至数千元，支撑毛利率持续提升。</li>
+<li>安全业务连续数季保持 20%+ 同比增速（季度环比约 10%），但超 95% 客户来自 CDN 存量客户搭售，增长天花板受限。</li>
+<li>网宿正参股合作建设江苏“Token 工厂”并探索按调用次数向电商、教育类客户收费，但目前仍在建设中，最快预计 2027 年 Q2 才能观察到边际变化，后台暂未出现明显增量加速。</li>
+<li>专家明确指出，当前 AI 仍以批处理与查询为主，未打破手机与 PC 屏幕限制，尚未成为引爆全网流量的杀手级应用，单靠 Token 服务难以推动网宿从 45–50 亿元体量实现翻倍跨越。</li>
+<li>真正能带来 CDN 流量数量级跃升的催化需等待售价 200 美元以下、重量 200 克以下且舒适佩戴的消费级 AI 眼镜普及。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>/ CDN大厂各业务线利润率和运营近况更新。/ 行业竞争格局展望，安全产品增长空间等。</p>
+<h2>正文</h2>
+<p>专家观点：</p>
+<p>﻿今年网宿科技的安全等产品的表现，以及token等新增长业务的情况，能否介绍一下目前的大致情况？</p>
+<p>目前CDN市场的竞争格局相比前几年发生了较大变化。网宿科技主要在加强边缘节点向边缘算力的改造，边缘节点能够满足当前AI的需求，以及边缘算力租用的需求。同时，安全产品和AI安全相关的高毛利产品销售也在持续加强。目前CDN市场上，网宿科技的主要竞争对手包括一些新上市公司，如协创、美利云、润泽科技、利通电子等，这些公司也在做边缘算力和节点相关业务。</p>
+<p>能否简要介绍一下CDN行业目前的情况？</p>
+<p>原来CDN是从IDC向CDN节点边缘化的过渡过程。在这个过程中，腾讯、阿里等巨头以云计算整体解决方案切入市场，并进行了多年的价格战。但现在情况已经发生变化。最初大家自建IDC节点，通过自建IDC增加GPU算力，将节点改造成出租算力的节点，这是第二阶段的玩法。第三阶段则是拥有节点、IDC和CDN边缘节点后，具备算力能力支持，不再仅仅租用节点或出售算力，而是以TOKEN或AI智能体的形式，以纯服务的方式对外销售。网宿科技也在向这个方向转型，从纯资源型运营商向服务型运营商转变。</p>
+<p>过去七八年国内CDN行业发展不太好，主要是因为互联网大厂都自己做，独立厂商发展受限。现在情况是否有变化？CDN业务目前还是不太赚钱吗？</p>
+<p>过去七八年，国内独立CDN厂商发展确实不太好，主要原因是云巨头切入市场，高举高打，对云计算和CDN进行降维打击，并率先发起价格战。在这个过程中，许多老牌CDN公司如蓝讯、地联、金山云等竞争能力逐渐下降，每个季度都在亏损，且难以扩展更多边缘节点。CDN的核心竞争力在于资源和算力下沉能力，老牌公司因价格战难以盈利，在边缘节点扩充上逐渐落后，最终被市场边缘化。网宿科技在此过程中始终保持较高的毛利水平，尤其是在从IDC核心节点向边缘节点迁移能力方面表现突出。</p>
+<p>边缘节点具体指什么？</p>
+<p>边缘节点是指将CDN的转发节点从原有的IDC机房迁移到城域网的边缘。例如，从三大运营商每个省的核心节点逐步迁移到区县、区局等更边缘的位置。这样做的好处非常明显：首先，机房成本大幅下降；其次，IDC带宽成本——这是CDN公司最大的一项成本支出——远高于城域网带宽。</p>
+<p>带宽成本能差多少？</p>
+<p>带宽成本可以相差几十倍。</p>
+<p>带宽是付给三大运营商的吗？</p>
+<p>带宽租用费用是付给三大运营商的。</p>
+<p>在上海、北京、深圳等一线城市，与边缘地区（如内蒙古或更边缘的二线城市）相比，带宽成本大概是多少？</p>
+<p>边缘有物理和逻辑上的两个层面。物理上的边缘是指将高成本机房从北上广深和东部沿海发达省份迁移到中西部省份。网络架构上的边缘则是从光纤骨干网的省级节点逐步向地市级甚至区局级的边缘节点迁移。这样做的好处是机房和带宽成本大幅下降。如果节点放在三大运营商的IDC核心机房，需要按照IDC带宽付费。在北上广深、杭州、苏州、南京等地，一个G的带宽可能需要几十万、二十万、三十万不等。如果迁移到中西部地区，或者在北上广深的远郊区县，如上海的嘉定，带宽成本会明显降低。即使同样是IDC机房，带宽也有几倍的差价。</p>
+<p>CDN行业的核心竞争力在于资源和算力的下沉能力，边缘节点的布局和带宽成本控制是决定公司盈利能力的关键。</p>
+<p>如果我迁移到北京，可能更多会用到廊坊、保定这些周边地区的资源，那带宽成本可能就会降到10万以下。同样是联通、电信、IDC核心机房的带宽，价格差异却非常大。我这里说的还只是北上广深的周边地区，如果进一步迁移到北方联通主导的区域，比如内蒙古、陕西等地，价格还会有明显下降，但即便如此，带宽价格依然属于IDC的价格范畴。</p>
+<p>更大幅度的成本下降，来自于将国内1800个节点尽可能多地从IDC机房迁移到城域网机房。城域网是现在家庭宽带用户和政企客户都已经完成全光纤改造的网络环境，大家都在城域网里，网络拓扑上已经没有太大区别。一旦节点迁移到城域网机房，尤其是三、四线、四、五线城市的城域网机房，带宽成本就会从几十万降到几万，甚至几千。当然，不同地区之间也存在较大价差，比如在甘肃省联通的四五线小地方，带宽价格比北京城域网还要低一个数量级。</p>
+<p>这就是30万、10万和3万的区别。IDC带宽贵的30万，便宜的可能10万，而城域网可以做到3万。</p>
+<p>这也是为什么无论是做云计算还是做CDN，都有很强的动力将更多节点部署到边缘。这也是CDN必须依靠边缘计算来支撑更多节点资源的原因。比如网宿现在全球大约有3000个节点，其中1800个在国内。国内已经有超过80%的节点部署在边缘，这也是网宿一直坚持做CDN的原因。像蓝讯已经退出，地联也基本退出，传统CDN公司很难盈利，主要原因一是带宽成本高，二是节点规模不如网速。网速如果整体实力和腾讯云、阿里云、字节跳动相比，还是有差距，但单从节点能力来看，国内1800个节点的水平完全不逊于腾讯云和阿里云。</p>
+<p>腾讯和阿里比网宿强的地方在于他们做完整的云计算，需要更多资源，所以在IDC里还要放很多资源，也自建了很多超算中心。网速则不需要这样做，因为网宿没有自有应用，只做流量生意，有点像互联网上的顺丰快递，不自己生产内容，所有内容都是转发，所以需要覆盖全国31个省、3个运营商、更多的节点。为了提升网络转发效率和服务响应水平，包括应用时延，网宿会尽可能贴近用户，把节点更多下沉到边缘。这是网速从2015年开始在行业内最早做的，到现在已经超过十年。网速一直在把能力尽可能向边缘部署。过去几年，虽然业务收入一直维持在45亿到50亿多一点，但毛利水平逐年提升，这与网宿尽可能少用IDC资源密切相关。</p>
+<p>为什么其他公司做不到边缘化部署？大家也都很清楚带宽成本的问题。</p>
+<p>其实不管是地联、蓝讯、金山，还是腾讯、阿里、字节，没有哪家公司不想这样做。但这里面有一个问题，首先是前期是否能投入资金建设一些暂时看起来无用的节点，但这还不是最核心的问题。最核心的问题是，你需要有一个完整的团队，去全国31个省、3个运营商、325个地市，专门做这件事。团队要到每个地市、每个运营商区局去谈，看有没有光改后闲置的机房。光改是工信部过去几年推动三大运营商必须完成的工作，在这个过程中，原来用网线支撑的网络都升级成了全光网络。全光网络建成后，三大运营商有很多老机房就空闲出来了，因为设备集成度高了，不再需要那么多分散的汇聚层机房。这些机房闲置后，运营商一线区局的业务人员也需要增收，所以他们也希望利用这些闲置机房。网速是最早和他们谈合作的公司，其他公司比网速慢了好几步。等他们想做的时候，这些闲置机房已经被网速、阿里、腾讯谈过了。区局的人发现这些资源有利可图，谈判时的要价也就提高了，这时候市场上已经没有可以捡漏的机会了。你再去租机房，虽然比IDC便宜，但如果像地联这种本来就亏损的公司，就很难有能力先建几百个城域网机房。慢一步、两步、三步，后面就步步落后。现在腾讯和阿里也在抢这些城域网机房，谁先谈，商务条件就会比后来者好很多，成本也低很多。网速目前在31个省、325个地市，至少有二百六七十个地市有边缘节点。</p>
+<p>边缘节点里网速不会放很多资源，别人也可以去用吧？</p>
+<p>不是这样的，这些改造后的闲置机房每个都很小，一般只有二三十平米，原来主要是做程控电话等用途。</p>
+<p>机程控交换机不能扩建吗？</p>
+<p>不能扩建，因为这些房子的面积本身就很小，而且大多建在居民小区或者写字楼的设备间，空间有限，无法扩建。</p>
+<p>网宿从2015年就开始做这项工作，腾讯和阿里也比较早发现这个机会，他们在2017、2018年也开始做，所以网宿去到很多地方时经常会遇到彼此。</p>
+<p>其他第三方CDN没有做这项工作吗？</p>
+<p>对，其他第三方CDN很少参与，基本上只有网宿这三家。字节参与得更晚，火山引擎建设时间较晚，因为字节的发展也比较晚。</p>
+<p>字节的策略和网宿、腾讯、阿里都不一样。由于起步较晚，采取了自建和租用两种方式并行。对于全国排名前50的城市、计划单列市、省会城市等发达地区，字节都是自建节点。其他地区则采用合作和租用的方式，租用各家的节点，包括金山、网速等，只有腾讯和阿里租用得相对少一些。字节和网速等都属于第三方。</p>
+<p>现在边缘节点你们规模有多大？</p>
+<p>网宿现在全国有1800个节点，其中有1000多个已经边缘化。</p>
+<p>腾讯、阿里有多大规模？</p>
+<p>腾讯和阿里的节点总规模和数量比网速小，但节点能力远远超过网速，因为他们拥有很多超算中心和高防IDC机房，而网速没有这些，因为网速没有自己的应用。网速主要负责转发和加速，更注重边缘节点，而腾讯和阿里更注重核心节点。</p>
+<p>在边缘节点方面，你们的能力和他们相比如何？从带宽来看呢？</p>
+<p>如果只比边缘节点，网宿的能力并不比他们差，甚至可能更强。带宽方面也差不多。但总体带宽他们远远高于网宿，不是十倍，二三十倍都有。核心节点他们的规模是网宿的几十倍，但边缘节点和网宿差不多。边缘节点现在还是赚钱的，核心节点则不赚钱，但核心节点也是不可或缺的，否则就无法开展业务。核心节点和边缘节点可以类比为城市里的五星级酒店和快捷酒店。IDC节点就像希尔顿、万豪这样的五星级酒店，边缘节点则像锦江、如家等快捷酒店。不同需求需要不同类型的节点。</p>
+<p>CDN业务现在收入多少？</p>
+<p>CDN是主要收入来源，占比超过一半。</p>
+<p>CDN收入占比多少？毛利率是多少？</p>
+<p>CDN收入接近70%。毛利率不高。</p>
+<p>网速的安全产品主要有哪些？</p>
+<p>主要有三类产品：第一类是传统Web安全，包括防御DDoS攻击、防爬虫、蠕虫病毒等；第二类是AI安全，网宿很多边缘节点租给人工智能公司作为边缘推理或算力应用，需要针对AI应用做安全适配，每个签约客户都要定制，不像Web安全是通用的；第三类是边缘模型安全，网宿所有边缘节点都部署了边缘算力服务器，客户有需求时，无论落到哪个省市的边缘节点，都能满足推理和AI智能体调用需求，因此每个边缘节点都要部署对应的安全支撑能力。</p>
+<p>第三类安全和AI安全有什么区别？</p>
+<p>第三类是边缘模型安全，针对边缘节点，无论是推理、计算还是存储，都要保证安全。AI安全是全网的，无论边缘还是核心节点，只要用了网宿的CDN，都要支撑AI调用。第三类只针对边缘模型。</p>
+<p>目前销售端来看，95%以上的安全产品客户都是CDN主业的客户。</p>
+<p>一起搭着卖的吧？</p>
+<p>对，一起卖的。你用了网速的CDN，自然也会多多少少购买网速的安全产品。但如果你一点都不用网速的CDN，只是觉得网速现在在卖零信任或者SaaS产品，有些客户可能因为和网宿当地销售关系较好，比如本地国企或制造业企业，也会购买，但这类客户占比不高。</p>
+<p>网宿用CDN的客户，安全这块空间还有多大？包括现在增长怎么样？</p>
+<p>增长还是不错的，连续几个季度都保持了20%以上的增长速度。但它的天花板基本上已经可见，因为主要还是来源于主业的存量用户。它不像专业的安全厂商，可以覆盖全国、全行业的各个领域，网速基本上很难做到。</p>
+<p>同一个客户，他的安全收入增长空间还大吗？现在因为对安全的需求高了。</p>
+<p>网宿的收费都是基于服务式、订阅式的模式。如果你是我的存量用户，CDN业务在增长，那我的安全收入也会同比增长。但现在CDN的价格比前几年好很多，尤其是针对中小客户，全行业普遍有涨价。但对于规模化客户，特别是投标类项目，价格依旧很敏感。如果为了拿更多市场份额，很难直接调价。对于中小客户，单价不是那么敏感，调价空间还可以。网宿也会根据客户类型分为能调价和不能调价，区别对待。</p>
+<p>这块现在是20%的增长，但这两个季度环比增长还更快一些。这个环比增长主要是什么业务？像三季度环比都有10个点增长。</p>
+<p>现在每个季度能增长20%，和环比10%增长并不矛盾。每个季度环比10%增长，过几个季度同比就是40%的增长。我觉得现在的增长速度比环比还要快一些。</p>
+<p>安全和人工智能，其实对CDN公司来说都是锦上添花，因为它们都不是CDN公司的核心本质。CDN公司的核心还是做流量生意的商业模型。如果CDN公司要有质的提升或阶段性的收入跨越，关键还是看全网流量生意有没有出现杀手级应用或爆点。AI并不是这样的爆点，因为AI更多解决的是批处理，无论是查询、计算等，并没有真正增加每个终端用户的大流量重度应用，所以没有颠覆CDN行业的本质。无论是为了降低成本、增加效率，还是将节点边缘化，目的都是为下一轮流量爆发做准备。安全业务不会带来流量爆发，AI智能体也不太可能，因为没有真正让用户大流量消耗的杀手级应用出现。</p>
+<p>目前来看，虽然网速在全行业各方面条件都准备得很好，但终端用户的应用设备起了决定性作用。无论是看视频、玩游戏、用AI智能体，还是其他用途，最终都在手机的六点几寸屏幕或PC的十几寸显示屏上操作。这样的终端设备对流量的消耗并没有数量级的提升，所以真正让CDN流量爆发的，必须有杀手级应用出现，也就是客户端终端设备需要发生本质变化。</p>
+<p>去年和前年开始，90寸以上的大屏幕开始广泛进入家庭，价格比手机还便宜，越来越多进入普通家庭，对4K和8K视频的需求有明显趋势。无论是点播平台还是剧院下线后的电影后台，很多用户已经在观看4K以上码流，这对CDN流量生意有很大推动作用。但电视机受限于使用位置的固定，还不是真正的杀手级应用。</p>
+<p>真正的杀手级应用，目前看到的是中美一些创业企业在解决更好体验的眼镜类设备，要突破三个痛点：价格不超过200美金，佩戴舒适性要能持续一到两小时以上，重量要降到200克以下。如果这样的终端设备普及，替代原有手机屏幕，会对流量起到很好的催化作用，真正迎来杀手级应用，这对CDN公司才是实质利好。</p>
+<p>你们对现在卖token这块业务增长有多快？</p>
+<p>token是网宿很看好的一块业务，包括网宿在江苏与其他公司参股合作，也在建设token工厂。但坦率讲，AI变化太快，现在大家对token的收费模式还没有完全研究明白。未来我看到token模式也可能很快被替代。网宿网速一直在这方面做好准备，也希望与大模型公司合作的token工厂能带来明显的增收效果。我预计可能在明年二季度会看到一些变化，因为江苏的工厂现在还没有建好。</p>
+<p>这块现在收入单季度有多少了？</p>
+<p>在工厂上线前，网宿还是按现有模式在做，所有边缘节点都具备相关能力。目前主要看商业客户租用时希望将多少业务放到网宿的节点上。网宿已经和一些电商、教育、互动类客户签了框架性合作协议，但随着应用和客户需求变化，实际落地时间还不确定。网宿也在观察后台数据，看协议中约定的收费方式是否有明显的增量和加速趋势。目前从销售和后台反馈来看，还没有特别明显的变化。</p>
+<p>网宿CDN公司做token业务相比其他公司，有什么额外优势吗？比如有边缘节点做token业务，能让利润更高吗？</p>
+<p>有优势。网宿的边缘节点能力在全行业是领先的。原来的收费模式是单纯的流量模式，比如客户跑500兆，通过节点扩容可以跑到800兆或1T，自然收入增加。而token模式或AI智能体应用，都是根据与客户谈好的不同方式收费，比如按调用次数或双方认同的算法收费。即使流量没有增加，但调用次数达到收费临界点，也可以增收。不过这种增收很难让网速从四五十亿的公司变成八九十亿或一百亿，只有全网所有节点平均流量大幅提升，收入才会有明显增长。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

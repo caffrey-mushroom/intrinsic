@@ -1,0 +1,253 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.08 | AC | Memory | Kioxia GP2 Low-Latency Flash and GPU Memory Expansion Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.08 | AC | Memory | Kioxia GP2 Low-Latency Flash and GPU Memory Expansion Architecture</h1>
+<p class="orig">原标题：kioxia推出第二代低延迟闪存，单盘iops超过三星</p>
+<p class="tags">#memory #ssd #kioxia #hbm #nvda</p>
+<p class="meta">AceCamp · 2026-12-08 21:24 · article 70570160</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>铠侠于 2026 年 11 月公布基于 GB200 NVL72（144 块 XD8 SSD 合计 1,105.92TB）的 GPU 闪存扩容验证，并发布面向小块随机读的第二代专用盘 GP2。</li>
+<li>GP2 采用第三代 XL-FLASH（CBA 键合，介质读取延迟 ~3 微秒、不到 BiCS8 TLC 十分之一），将 512 字节随机读推升至 1,800 万+ IOPS（较 GP1 翻倍），达到三星 PM1763 测试值（692 万 IOPS）的 2.6 倍。</li>
+<li>不过三星 PM1763（26 年 7 月）与美光 9650（26 年 2 月）均已量产并披露 2.3–2.8 亿 IOPS 多盘系统成绩，而铠侠 GP2 计划 2027 年末才提供评估样品，近期项目交付仍由三星、美光占优。</li>
+<li>在技术分工上，单块企业盘顺序读仅 28GB/s，约为单卡 B200 HBM 带宽（8,000GB/s）的 1/286，因此高频读取的稠密模型权重仍必须留在 HBM，闪存主要承接向量库、图数据及部分可复用 KV 缓存。</li>
+<li>配套软件（GDS/BaM/SCADA/Tutti）及 NVIDIA CMX 平台正显著压低 KV 缓存卸载至 SSD 的首字延迟与服务成本，推动存储层级从“纯容量”向“算力内存扩展层”演进。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>2026年11月26日，铠侠（母公司铠侠控股，东京证券交易所：285A）公布了GPU闪存扩容的系统验证进展，以及第二代专用SSD GP2。</p>
+<p>系统验证采用一套英伟达（NASDAQ：NVDA）GB200 NVL72机柜服务器，包含18个节点，每个节点配置8块现有型号XD8 SSD。144块盘的单盘容量为7.68TB，合计1105.92TB。借助英伟达SCADA软件，系统支持512字节粒度访问，官方披露其架构有望支持2万亿个512字节向量。同期发布的GP2则面向GPU直接访问闪存，公布的512字节随机读取性能超过1800万IOPS，接近前代GP1的两倍。</p>
+<p>两项进展都针对HBM容量有限、成本较高的问题。推理需要访问的数据越来越多，行业正尝试把部分数据存入闪存，让GPU按需读取。铠侠既参与这种访问方式的系统验证，也在开发适合小块读取的专用SSD。</p>
+<h2>正文</h2>
+<p>2026年11月26日，铠侠（母公司铠侠控股，东京证券交易所：285A）公布了GPU闪存扩容的系统验证进展，以及第二代专用SSD GP2。</p>
+<p>系统验证采用一套英伟达（NASDAQ：NVDA）GB200 NVL72机柜服务器，包含18个节点，每个节点配置8块现有型号XD8 SSD。144块盘的单盘容量为7.68TB，合计1105.92TB。借助英伟达SCADA软件，系统支持512字节粒度访问，官方披露其架构有望支持2万亿个512字节向量。同期发布的GP2则面向GPU直接访问闪存，公布的512字节随机读取性能超过1800万IOPS，接近前代GP1的两倍。</p>
+<p>两项进展都针对HBM容量有限、成本较高的问题。推理需要访问的数据越来越多，行业正尝试把部分数据存入闪存，让GPU按需读取。铠侠既参与这种访问方式的系统验证，也在开发适合小块读取的专用SSD。</p>
+<h2>01 GPU直接访问闪存的系统验证</h2>
+<p>2026年11月铠侠系统验证与GP2产品披露</p>
+<p>系统验证与新盘开发分别解决两个问题。XD8是一款PCIe 5.0企业级SSD，用它验证GPU直接访问闪存的可行性；GP2则进一步提高小块随机读取性能。前者考察整套系统如何工作，后者改善其中的存储设备。</p>
+<p>把数据放入闪存，首先是容量上的考虑。B200单卡配备180GB HBM，带宽最高8000GB/s；GB200 NVL72整柜HBM约13.4TB，总带宽约576TB/s。作为对照，一块美光9650企业级SSD最高可提供30.72TB容量，顺序读取速度为28GB/s。与单卡HBM相比，容量约为171倍，带宽却只有约1/286。闪存适合保存总量大、每次只需访问一部分的数据，高频访问的数据仍需尽量留在HBM中。</p>
+<p>B200、GB200 NVL72与单块SSD的容量和带宽</p>
+<p>扩展GPU可访问的数据容量，主要有以下三条技术路线。铠侠本次涉及其中的访问软件与专用SSD两部分。</p>
+<p>GPU扩展可用数据容量的三条技术路线</p>
+<p>让GPU更高效地访问SSD，已有多年的软件积累。2019年的GDS减少CPU在数据搬运中的参与，让数据从SSD直接进入GPU内存；2022年公开的BaM进一步让GPU线程发起存储请求，并用缓存合并请求；SCADA提供了便于存储厂商接入的工具。2025年的AGILE在深度学习推荐模型实验中，通过异步访问和计算重叠，相对BaM实现最高约1.75倍性能。这些改进主要减少GPU等待数据的时间。</p>
+<p>存储硬件也在沿不同方向发展。美光9650、三星PM1763提高通用企业级SSD的性能；Solidigm D7-P5810侧重写入性能和耐久；铠侠XL-FLASH采用专用低延迟介质。闪迪与SK海力士的HBF则通过堆叠和封装增加带宽，披露的规格包括8层或16层堆叠、最高512GB容量、0.4—3.0TB/s带宽及UCIe接口，评估样品计划在2027年提供。</p>
+<p>本次GP2的重点是提高小块随机读取性能。与之配套的系统验证，则检验GPU如何通过软件和互联访问这些数据。</p>
+<h2>02 GP2的小块读取性能与XL-FLASH</h2>
+<p>GP2公布了随机读取和顺序读取两项指标，分别对应不同的访问方式。</p>
+<p>GP2随机读取与顺序读取的工作方式</p>
+<p>1800万次512字节读取，折合约9.2GB/s的数据量。它衡量的是大量小块随机请求下的处理能力；28GB/s则是顺序读取大块连续数据时的速度。GP2更值得关注的指标是前者，因为GPU按需访问向量、图数据等内容时，会产生大量小请求。</p>
+<p>与GP1相比，GP2的主要规格变化如下。</p>
+<p>GP1与GP2：随机读取、介质及接口比较</p>
+<p>GP1与GP2都采用PCIe 6.0接口，公布的写入耐久上限均为50 DWPD。GP2改用第三代XL-FLASH，随机读取指标从最高1000万IOPS提高到超过1800万IOPS。新介质是重要变化，具体提升还涉及控制器、固件和并行访问设计，铠侠尚未披露各部分的贡献。</p>
+<p>第三代XL-FLASH采用CBA技术，将存储阵列与外围电路分别制造后再键合，使两部分可以各自优化。铠侠披露的原型指标为：平均介质读取延迟约3微秒，不到BiCS8 TLC的十分之一；位密度比第二代提高约70%；512字节读取能效提高约135%。</p>
+<p>密度提高，有助于在相同面积内提供更多容量；读取能效改善，有助于控制密集访问时的功耗。这些进展为扩大低延迟闪存的应用提供了条件，整盘成本和系统收益还要看后续产品。</p>
+<p>XL-FLASH已有七年开发历史。2019年8月首代产品公布的介质读取延迟低于5微秒，面向DRAM与普通闪存之间的需求；2021年，铠侠发布采用XL-FLASH的FL6。2026年3月宣布GP系列开发方向，8月发布GP1，11月公布第三代XL-FLASH及GP2。</p>
+<p>XL-FLASH与GP系列发展时间线：2019—2027年</p>
+<p>从XL-FLASH到GP系列，铠侠持续围绕低延迟介质开发专用SSD。这项技术积累是GP2区别于普通TLC企业级盘的主要特点。</p>
+<p>GP2的规格面向小块、高并发访问。超过1800万IOPS对应512字节随机读取；约3微秒是第三代闪存介质的读取延迟；最高50 DWPD表示在规定条件下，每天可写入相当于整盘容量50倍的数据。较高的耐久适合频繁更新的数据，E1.S、E3.S形态与直接液冷设计则面向高密度服务器部署。</p>
+<h2>03 低延迟闪存的竞争格局</h2>
+<p>比较铠侠、三星与美光，需要分别看单盘指标、多盘系统表现和交付进度：</p>
+<p>GP2公布的小块随机读指标高于三星PM1763的单盘测试值；三星、美光则已披露约2.3亿至2.8亿IOPS的多盘系统成绩。商业化方面，三星PM1763于2026年7月宣布量产，美光9650于2026年2月宣布量产，GP2计划2027年末前提供评估样品。GP2有较高的性能指标，三星、美光在近期项目中具备交付优势。</p>
+<h2>单盘指标 GP2公布值约为PM1763测试值的2.6倍</h2>
+<p>三家SSD的512字节随机读取与产品进度</p>
+<p>同为512字节随机读取，GP2超过1800万IOPS，三星PM1763在SCADA测试中约为692万IOPS，数值之比约2.6。两者采用不同平台，GP2也尚处开发阶段。铠侠另称GP2的IOPS约为自家CM10的2.5倍，这项对照支持其专用设计的性能优势。</p>
+<p>三星PM1763在同一白皮书中，相对前代PM1753的单盘IOPS提高约86%。三星通过通用TLC SSD提高性能，铠侠则使用XL-FLASH开发专用盘。两种设计的适用负载、成本和容量仍需结合具体产品比较。</p>
+<h2>多盘系统 三星与美光已披露聚合IOPS</h2>
+<p>三星、美光与铠侠的多盘系统披露</p>
+<p>三星测试显示，一块GPU连接14块SSD时，聚合性能已接近该GPU侧PCIe通路的实际上限。在这套配置下，继续增加SSD性能，需要同时考虑GPU侧链路能否接收更多请求和数据。</p>
+<p>因此，单盘性能提高的一项潜在价值，是以更少的SSD满足同样的请求量。</p>
+<p>达到2.8亿IOPS的盘数线性测算</p>
+<p>按单盘指标作理想线性测算，达到2.8亿IOPS，GP2约需16块，按三星PM1763约690万IOPS计算则需41块。GP2能否在实际系统中达到这一结果，需要多盘测试。若成立，减少盘数可能降低设备、端口和空间需求；总成本还需加入单盘价格、容量与功耗。</p>
+<h2>顺序读取 三家指标接近</h2>
+<p>三家PCIe 6.0 SSD顺序读取与容量</p>
+<p>三款产品的顺序读取速度都接近PCIe 6.0 x4的带宽上限。对主要搬运大文件的负载，GP2公布的顺序读指标缺少明显优势。它更适合争取大量小块随机访问的需求，客户还会同时比较容量、写入性能、功耗和价格。</p>
+<h2>竞争判断</h2>
+<p>GP2的优势在于较高的小块随机读指标，以及铠侠在XL-FLASH上的技术积累。较少的SSD能否承担同等请求量，是后续系统测试值得验证的一个方向。</p>
+<p>GP2的主要限制是交付时间、容量和价格尚不明确，也未披露可直接比较的多盘系统IOPS。三星、美光已有量产产品和相应的系统测试成绩。</p>
+<p>对近期项目，客户通常优先选择能够交付并完成验证的产品。GP2后续能否获得订单，要看它在交付时能为客户节省多少整体成本：既包括SSD本身，也包括端口、机柜空间、功耗和运维。性能领先只有落实到这些收益上，才容易形成产品溢价。</p>
+<h2>04 哪些数据适合存入这层闪存</h2>
+<p>数据放在哪一层，取决于访问频率、每次读取的数据量，以及能否通过缓存和预取减少等待。</p>
+<p>按访问方式划分计算与存储的数据分工</p>
+<p>向量库和图数据的总量可能远超HBM容量，但一次计算只需访问其中一部分。铠侠本次披露的架构有望支持2万亿个512字节向量，总数据量约1024TB。GPU按需读取、缓存和并行发起请求，是利用这类大容量数据的关键。</p>
+<p>频繁重复读取的大量稠密模型权重，对带宽要求更高，通常应优先留在HBM中。若每一步计算都要从SSD重新加载大量权重，GPU会花较多时间等待。低频专家或其他卸载方案则需按实际访问方式评估。检查点的大块写入与低频恢复，本来就是SSD的重要用途。</p>
+<p>KV cache是另一项受到关注的需求，它保存模型已经计算过的上下文信息。以Llama 3 70B为例，英伟达披露128K上下文、单用户的KV缓存约为40GB；按同口径线性估算，8K约为2.5GB。并发用户增加后，HBM占用还会继续上升。活跃请求需要快速访问KV，暂时闲置的缓存，以及可供兼容请求复用的相同前缀，则有机会存入容量更大的内存或闪存层。</p>
+<p>英伟达已推出面向上下文数据的CMX平台，采用BlueField-4 STX、DOCA Memos与Spectrum-X组网。其技术文章称，token吞吐和能效最高可达传统存储方案的5倍。据《首尔经济日报》报道，三星正在增加面向英伟达的V-NAND供货。软件方面，Tutti通过调整KV数据布局、GPU发起I/O及访问调度，在指定测试下，相对启用GDS的SSD版LMCache，将首字延迟降低78.3%，可承载请求率提高至2倍；在LooGLE、0.5 QPS测试点，服务成本降低27%。</p>
+<p>Tutti的KV缓存实验：相对GDS版LMCache的性能与成本</p>
+<p>Tutti的结果说明，KV缓存存入SSD后，数据布局和调度方式会显著影响效率。存储性能要通过软件才能充分利用，因此，专用SSD的开发需要与GPU访问机制和系统验证配合。</p>
+<p>铠侠同时提供其他相关产品。英伟达3月的技术说明在本地SSD与共享存储之间，定义了G3.5上下文内存层，用于保存KV cache；相关CM9产品配置包括25.6TB、PCIe 5.0、3 DWPD和E3.S形态。铠侠开源的AiSAQ则用于SSD上的向量搜索，单机规模可扩展至48亿个向量。结合GPU构建索引时，1024维向量的索引构建步骤相对纯CPU约快20倍，端到端构建时间从31天降至4天，速度约为原来的7.8倍。</p>
+<p>AiSAQ的48亿向量规模与GPU加速索引构建</p>
+<p>这些产品对应不同需求：GP2侧重小块随机读取，CM9提供较大容量的企业级存储，AiSAQ改善SSD上的向量检索与索引构建。</p>
+<h2>05 结论</h2>
+<ol><li>铠侠本次同时公布了系统验证与GP2。系统验证采用现有XD8，考察GPU访问PB级闪存的可行性；GP2则面向更高的小块随机读取性能。</li><li>GP2与GP1采用相同代际的PCIe接口，第三代XL-FLASH是GP2的重要变化。其原型披露约3微秒介质读取延迟、约70%位密度提升和约135%读取能效提升，为专用SSD开发提供了基础。</li><li>GP2公布的512字节随机读IOPS约为三星PM1763测试值的2.6倍。三星、美光已有多盘系统成绩和量产产品；GP2仍计划在2027年末前提供评估样品。近期采购中，三星、美光的交付进度更有利。</li><li>向量库、推荐特征、图数据和部分KV缓存，是闪存扩容的主要应用方向。访问频繁、持续需要高带宽的数据，应尽量留在HBM中；缓存和预取决定其他数据怎样与计算配合。</li></ol>
+<h2>资料与说明</h2>
+<p>事件与产品规格以2026年11月26日前后公开披露为主，资料核验截至2026年11月30日。产品发布、功能评估样品和量产按不同阶段列示。</p>
+<p>容量采用十进制：1TB＝1000GB，1PB＝1000TB。IOPS为每秒操作次数，带宽为每秒传输量；闪存芯片、整盘与系统基准分开标注。三星白皮书带宽按512字节与IOPS反算，134.16对应GiB/s，约144.05GB/s。</p>
+<p>盘数采用1800万与690万IOPS作理想线性测算，并向上取整，分别得到16块与41块。测算用于比较理论盘数，实际配置还受链路、容量、延迟和负载影响。</p>
+<p>正文中的CPU指通用处理器，GPU指并行计算处理器；HBM是高带宽内存，DRAM为系统内存所用的动态随机存取存储器；SSD为固态硬盘；KV cache保存已计算上下文的键和值，SLO为服务时延等目标。</p>
+<h2>图表及数据来源</h2>
+<p>铠侠：Kioxia and NVIDIA Collaborate to Expand Effective High-Bandwidth Memory Capacity with SSDs，2026年11月26日，系统配置及注1；XD8产品简报，接口规格。</p>
+<p>铠侠：KIOXIA GP2 Series SSD Delivers New Levels of Performance for GPU Memory Expansion，2026年11月26日，Key features、Notes；美国版2026年11月25日，注3对比对象为铠侠CM10。</p>
+<p>铠侠：Kioxia Announces KIOXIA GP1 Series Super High IOPS SSDs for AI Applications，2026年8月4日，产品指标及评估样品计划。</p>
+<p>铠侠：Kioxia to Showcase XL-FLASH Generation 3 Technology，2026年11月25日，原型延迟、位密度、读取能效及注1、注2；What is CBA Technology，技术原理。</p>
+<p>东芝存储/铠侠：XL-FLASH发布资料，2019年8月；FL6系列SCM SSD发布资料，2021年9月14日，样品状态及产品用途；GP系列开发公告，2026年3月17日。</p>
+<p>英伟达：GB200 NVL72产品规格；HGX AI Factory参考架构，Components表1；Grace CPU内存共享资料。容量和带宽比较按各自设备级别列示。</p>
+<p>英伟达：GPUDirect Storage: A Direct Path Between Storage and GPU Memory，2019年8月6日；GDS Design Guide；Expanding AI Storage Access with NVIDIA cuObject and the NVIDIA SCADA Server SDK，2026年9月30日。</p>
+<p>Zaid Qureshi等：GPU-Initiated On-Demand High-Throughput Storage Access in the BaM System Architecture，2022年公开，ASPLOS 2023，系统设计与访问模式。</p>
+<p>Zhuoping Yang等：AGILE: Lightweight and Efficient Asynchronous GPU-SSD Integration，SC’25，2025年8月修订版，DLRM实验。</p>
+<p>三星电子：Evaluating GPU-Driven Storage Performance with Samsung PM1763 NVMe SSD，2026年5月，第4—7、9页，单盘、多盘及平台配置；PM1763量产公告，2026年7月8日；Enterprise SSD产品页。</p>
+<p>美光/Ryan Meredith：SC25 performance breakthrough: 230M IOPS in a single server，SC25展示资料，The demo；9650 NVMe SSD Product Brief，2026年2月修订版，第3页；2026年3月量产公告注3确认2026年2月12日9650宣布量产。</p>
+<p>SK海力士：SK hynix Unveils First HBF Standard Specifications with Sandisk，2026年8月4日，堆叠、容量、带宽、UCIe；Sandisk：HBF标准合作公告，2025年8月6日，样品计划。原文“2027年样品”未作为已实现事实。</p>
+<p>英伟达/Moshe Anschel等：Introducing NVIDIA BlueField-4-Powered CMX Context Memory Storage Platform for the Next Frontier of AI，2026年3月16日，G1—G4、G3.5及CMX性能口径；STX新闻稿另采用最多4倍能效口径。</p>
+<p>Lee Seok-jin，《首尔经济日报》：Samsung, Nvidia Expand NAND Alliance as V10 Supply Begins，2026年7月20日，三星V9产能占比及英伟达供货；不支持CMX获得三星超六成V-NAND产能。</p>
+<p>Shi Qiu等：Tutti: Making SSD-Backed KV Cache Practical for Long-Context LLM Serving，2026年5月5日，第3节、第4.1节、第4.3节及图14；27%成本下降对应LooGLE、0.5 QPS，相对LMCache-GDS。</p>
+<p>英伟达/Afroze Syed、Ivan Goldwasser、Jason Tichy：Accelerate Large-Scale LLM Inference and KV Cache Offload with CPU-GPU Memory Sharing，2025年9月5日，Llama 3 70B、128k、单用户KV约40GB。</p>
+<p>铠侠：KIOXIA Achieves 4.8 Billion High-Dimensional Vector Search Database on a Single Server, with 7.8x Index Build Time Acceleration via GPUs，2026年3月17日，正文与注1，19.66TB、1024维、索引28.4天至1.4天、端到端31天至4天。</p>
+<p>三星CMM-D、SK海力士CMM-DDR5、铠侠XL1产品资料，2026年公开版本；Solidigm D7-P5810产品简报。</p>
+<p>作者测算：1105.92TB＝144×7.68TB；1024TB＝2万亿×512字节；9.216GB/s＝1800万×512字节；171倍≈30720/180；286倍≈8000/28；16＝ceil(280/18)，41＝ceil(280/6.9)。</p>
+<h3>风险提示：上述内容均为笔者个人观点，投资者需风险自担。</h3>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

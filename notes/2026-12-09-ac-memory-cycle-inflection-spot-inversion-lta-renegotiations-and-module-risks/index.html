@@ -1,0 +1,217 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.09 | AC | Memory | Memory Cycle Inflection: Spot Inversion, LTA Renegotiations and Module Risks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.09 | AC | Memory | Memory Cycle Inflection: Spot Inversion, LTA Renegotiations and Module Risks</h1>
+<p class="orig">原标题：存储走弱对模组厂风险判断，渠道砍单风险展望，近期原厂价格谈判更新。长约执行情况，大厂议价能力等。佰维_江波龙_长鑫_三星_闪迪</p>
+<p class="tags">#memory #nand #dram #china #supply-chain</p>
+<p class="meta">AceCamp · 2026-12-09 13:48 · article 70570192</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>尽管 26Q4 合约价仍持平或微涨（北美涨 10%–15%、国内持平或微涨 3%），但存储市场拐点已现：eMMC 等现货率先下跌，DRAM 现货报价更从 3,000+ 急跌至 2,400，传三星计划 27Q1 进一步降价。</li>
+<li>需求端全面承压：26Q3 PC 出货同比降超 20%、安卓手机低端降量明显（若 27 年不降价预计再跌 20%）；企业级方面国内 BAT 已将 2027 年存储当量需求预测较初期下调近一半，海外亦开始吸纳从国内转出的货源。</li>
+<li>长协（LTA）正面临倒挂与重谈考验：国内非 BAT 客户已开始主动与原厂协商压减提货量（预付款转未来货款并压价），佰维与闪迪签署的 0.30+ 美元/GB 锁价长协已低于长鑫企业级 0.27 美元报价而面临亏损风险。</li>
+<li>供给侧，晶圆与建厂扩产周期长达 1.5–2 年导致合资厂难以临时撤建，原厂主要通过调降稼动率（投片由 100 片降至 70–80 片）应对；闪迪因缺少 DRAM 捆绑能力且急需保出货量，议价最弱、最容易让价妥协。</li>
+<li>长期格局上，长鑫因出口合规风险几乎无法进入 G7 数据中心市场；武汉厂商（长存）凭借约 60% 消费级份额主导国内消费市场，但客户为防垄断大概率将其国内合理份额上限控制在 50%–60%。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>/ 存储价格走势，长协谈判和砍单可能性。/ 模组厂受跌价影响判断，渠道订单风险等。</p>
+<h2>正文</h2>
+<p>专家观点：</p>
+<p>﻿请介绍一下当前存储市场的最新情况，特别是2026年第四季度的价格谈判结果以及对2027年第一季度的展望？</p>
+<p>2026年第四季度的价格谈判基本已经完成。国内市场方面，受武汉某厂商影响，价格基本与上一季度持平。海外品牌在国内的定价策略也以持平或微涨为主，涨幅约在3个百分点左右，大型DO（Designated OEM）客户的价格则维持不变。北美市场第四季度的价格上涨了10%至15%。</p>
+<p>然而，市场已显现出临近拐点的迹象。从散存市场来看，部分产品如eMMC的现货价格已经开始下跌。市场普遍关注2027年第一季度的合约价走势，较好的情况是能够维持持平或微涨，这将有助于持有高价库存的厂商进行消化。</p>
+<p>近期市场也出现了一些新的变量。首先，由于东南亚地区针对部分GPU的进口限制，导致该区域的需求有所减少。其次，有消息称国内可能批准H200的进口。这两项因素都对国内市场的需求端产生了一定影响。</p>
+<p>从宏观角度看，PC、手机和服务器这三大主要应用领域的需求前景如何？</p>
+<p>从宏观层面分析，PC和手机等消费类市场表现疲软，而企业级市场也面临需求下调的压力。</p>
+<p>在PC和手机领域，2026年全年出货量中大部分降幅集中在第三和第四季度。由于上半年价格较低，厂商并未减量；下半年存储器价格上涨带动终端产品售价提升，从而抑制了需求。国内安卓手机市场，除特定厂商因供应链体系相对封闭而受影响较小外，其他主要品牌如ovx、h等均面临显著的出货量下滑，尤其是在以低端机型为主的市场。PC市场同样不容乐观，第三季度出货量已同比下降超过20%，第四季度降幅可能更大。市场预测，如果2027年价格不出现回落，PC和手机的出货量可能在2026年的基础上再减少20%，目前消费类市场的需求主要由苹果等高端产品支撑，虽然出货台数在减少，但销售收入并未出现大幅下滑，这表明对于存储厂商而言，以存储当量计算的总需求实际上是在萎缩。鉴于市场前景不明朗，部分PC和手机厂商采购策略趋于保守，采取按需采购模式，以规避高位库存可能带来的减值风险，甚至有厂商在2027年第一季度不提货也能满足生产需求。</p>
+<p>在企业级市场，国内需求主要集中于BAT等头部厂商。尽管这些客户仍在采购，但其对2027年的存储当量需求预测已较最初的预期下调了近一半。海外市场方面，虽然尚未出现明确的减量信号，但市场格局正在发生变化。海外品牌将其在国内因竞争而减少的供应量转移至北美市场，导致北美市场供应趋于充足。尽管如此，北美市场在2026年第四季度和2027年第一季度仍在持续吸纳从国内转移的货源。相较于国内市场参与者的谨慎，北美市场的采购方对市场变化的反应可能存在一定的滞后性。</p>
+<p>在当前市场环境下，长协（长期供货协议）将扮演怎样的角色？</p>
+<p>尽管现货价格已出现松动，但合约价目前尚未下跌。在此背景下，长协机制可能会对市场价格起到一定的支撑作用。长协通常设定了价格的上限（天花板）和下限（地板），并且绑定了具体的采购数量。这种机制在一定程度上依赖于签约双方的契约精神。当市场供需关系发生失衡时，长协可以在一定程度上减缓价格的剧烈波动，起到类似“拦截坝”的作用。然而，这种拦截作用的有效性，取决于市场供需失衡的严重程度。历史上缺乏类似当前这种长协模式（牛鞭效应下的价格上下限锁定）的经验，因此其最终能发挥多大作用尚无法准确预判。</p>
+<p>关于闪迪财报中披露的2027财年和2028财年长协锁定产能比例，特别是2028财年超过60%的产能锁定是否基于一个固定的量？考虑到三星与国内客户签订的RTA（长期供货协议）允许在2028年的供货量上较2027年有正负30%的浮动区间，闪迪披露的2028年产能覆盖率是否也是基于供货量的上限假设？</p>
+<p>不同供应商的长协模式存在差异。三星因其产品线包含DRAM，通常会将NAND与DRAM捆绑签订协议，而闪迪则没有DRAM。长协的签订方式多样，一种是明确规定2026、2027、2028年逐年增长的具体供货量；另一种则是约定一个增长幅度。因此，原厂在财报指引中难以给出一个确切的数字，因为协议形式包括了固定数值、增长比例以及带有浮动区间的多种情况。</p>
+<p>从原厂的角度看，这种模糊性也源于生产端的不确定性。这些生产端的不确定性，使得原厂在与客户签订长协时倾向于保留一定的灵活性。</p>
+<p>长协的本质是客户锁定约一半的需求，原厂锁定超过一半的产能，形成一种相互绑定的君子协定，但受制于各种因素，条款不会完全固化。各家的长协细节均有不同，有的锁量锁价并附带定金，有的则根据三至五年的总量并参考Floor Price支付定金，量的约定方式也分为比例或确切数字。此外，还存在根据2027年实际完成情况再确定2028年供货量的模式。除了长协，原厂还会通过MOU（谅解备忘录）等普通协议来安排部分产能，并保留一部分产能以应对市场变化，例如向New Cloud这类新兴客户进行随行就市的销售。</p>
+<p>关于长协中的价格条款，不同厂商和地区签订的Floor Price和Ceiling Price具体处于什么水平？</p>
+<p>长协中的Floor Price和Ceiling Price因供应商和地区而异。以Floor Price为例，三星在国内签订的价格在0.15元至0.18元左右，国内市场的Floor Price普遍不超过0.2元。在海外市场，Floor Price相对较高，普遍在0.23元至0.25元之间。至于Ceiling Price，通常在0.4元至0.6元之间。</p>
+<p>海外品牌在国内市场的长协签订情况如何？闪迪在北美市场的长协条款是怎样的？</p>
+<p>在国内市场，海外品牌中仅有三星成功签订了两份长协。闪迪在国内并未签订任何锁量锁价的长协。国内市场的长协主要由长江存储和三星与BAT等少数客户签订，手机和PC客户均未参与此类协议。</p>
+<p>在北美市场，闪迪签订的长协均设有价格区间，即包含Ceiling Price和Floor Price。这些协议从2026年第一季度开始签订。部分早期在卖方市场环境下签订的协议甚至只有Floor Price而没有Ceiling Price。Floor Price的设定源于原厂的诉求，而Ceiling Price则是客户为争取交易公平而提出的对应条款。闪迪在海外签订的长协，其Floor Price平均水平在每GB 0.23元左右。</p>
+<p>国内NAND闪存市场中，闪迪与佰维签订的锁量锁价长协具体情况如何，江波龙是否也参与了类似的协议？</p>
+<p>国内市场目前仅了解到佰维与闪迪签订了长协，江波龙并未签署。佰维与闪迪签订了两份协议，这类长协的签订窗口期基本在2026年6至7月份之后就已关闭，当前市场环境下已无公司会再签订。这些协议通常是背靠背操作，即模块厂在接到下游客户的确定性订单后，再向上游原厂锁定相应数量的原材料。</p>
+<p>鉴于当前消费级和企业级NAND现货价格快速下跌，特别是长鑫存储的企业级产品报价已低至0.27美元，佰维执行其锁定的0.3美元以上的采购协议是否面临亏损和违约风险？</p>
+<p>是的，当前市场价格已导致协议价格出现倒挂，执行协议将面临亏损。例如，非dungeon die的1TB产品价格仍在300多，而dungeon die产品价格已降至100多。目前尚未听说佰维会违约，该协议涉及的总金额约为数亿美元，规模相对有限。</p>
+<p>当前存储市场的关注焦点是否已从NAND转向DRAM，各自的市场现状和价格趋势如何？</p>
+<p>市场的担忧焦点确实已更多地转向DRAM。NAND市场的下跌已是既成事实，现货市场正在经历价格快速下跌和仓位清算的压力，合约价也已趋于平稳。相较之下，DRAM市场的波动更为剧烈，现货价格从3,000多迅速跌至2,400，对于持有大量DRAM现货库存的参与者而言，其潜在的单笔亏损风险远大于NAND。此外，有市场消息称三星计划在2027年第一季度进一步降低价格。</p>
+<p>北美市场签订的设有底价（floor price）的NAND采购长协，其履约稳定性如何，是否存在违约风险？</p>
+<p>这类协议是一种新的业务模式，其有效性取决于价格下跌的幅度。协议能够起到一定的价格拦截作用，在价格小幅下跌时可以维持稳定；但若市场价格跌幅过大，则无法阻止违约。</p>
+<p>长鑫存储在海外企业级市场的业务拓展情况如何，是否存在进入G7国家数据中心等核心市场的可能性？</p>
+<p>长鑫存储因可能被列入实体清单而受到出口管制，无法直接进入G7国家的企业级市场。通过第三方模组厂的形式进入也基本不可能，因为其产品并未通过戴尔、惠普等主流服务器厂商的验证。将长鑫存储的产品用于出口至这些市场的服务器中是极不可能的，除非相关厂商不考虑其自身业务的合规风险。因此，其产品进入海外消费级市场（如手机）尚有可能，但进入企业级市场，尤其是数据中心领域，目前来看机会渺茫。</p>
+<p>闪迪当前的产品收入结构中，企业级和消费级业务的占比分别是多少，未来的变化趋势是什么？</p>
+<p>闪迪的业务结构正在从消费级为主转向企业级为主，预计将从当前约40%企业级和60%消费级的结构，转变为60%企业级和40%消费级。这一转变的原因是双重的：一方面消费类业务的规模在萎缩，另一方面企业级业务本身在增长。需要指出的是，其企业级业务不仅包括销售企业级SSD成品，还包含了大量直接销售用于企业级产品的存储颗粒。未来，消费级业务的占比预计将进一步下降。</p>
+<p>请问闪迪消费类业务的下游客户结构是怎样的，其中模组厂的占比情况如何？</p>
+<p>闪迪的业务起源于消费领域，例如销售消费卡和U盘。其下游客户以模组厂为主，例如江波龙。闪迪自身直接销售的EMMC、UFS等模组产品不多。以EMMC为例，其产品曾使用江波龙的主控，但现在已停止生产，转而直接向江波龙等厂商销售芯片。长江存储的定价策略对模组厂的生存空间构成了挑战，导致模组厂对长江存储的依赖性较差。</p>
+<p>在闪迪约60%的消费类业务中，像江波龙、百维、德明利等国内模组厂，以及金士顿、群联等厂商各自的采购情况和占比是怎样的？</p>
+<p>闪迪消费类业务的主要客户是金士顿、群联、威刚等传统的台湾模组厂商，国内模组厂的占比较少。目前，金士顿、群联等厂商的拉货情况也普遍不佳，但他们有相当一部分需求转向了企业级市场。例如，许多北美CSP（云服务提供商）并不直接购买SSD成品，而是通过金士顿这类公司代工企业级SSD，这种模式被称为自研盘。因此，部分以消费级名义采购的颗粒实际上被用于企业级产品，这种做法在行业内被称为“C4E”（Consumer for Enterprise），即客户以消费级价格购买Wafer，自行筛选测试后用于企业级应用。考虑到这部分需求，闪迪业务中企业级产品的实际占比应不止40%。</p>
+<p>闪迪的产品在国内手机厂和模组厂的业务中占比大约是多少？其财报中亚太地区收入占比较高的原因是什么？</p>
+<p>闪迪在国内手机厂和模组厂的业务占其总出货量的比例不高，其财报中亚太区收入占比较高，主要是因为与金士顿、群联等台湾大客户的交易被计入该区域。目前，国内消费类市场约60%的份额由武汉的厂商占据，留给海外品牌的空间本就有限。此外，由于闪迪缺乏DRAM捆绑销售的能力，相较于三星等竞争对手处于劣势，这也限制了其在特定客户中的渗透。</p>
+<p>考虑到闪迪给出的2026年第四季度指引环比有所增长，当前市场对其第四季度和明年第一季度的出货及价格走势有何预期？</p>
+<p>2026年第四季度能与第三季度持平就已是理想状况。如果2027年第一季度价格预期下跌，那么第四季度末许多渠道客户（DIO, Distributor/Dealer Inventory and Order）可能会取消订单（break a deal）。因此，第四季度能维持稳定或实现微幅增长已是最好的结果，期望大幅增长并不现实。展望2027年第一季度，市场情况并不乐观。作为传统淡季，除非有订单延迟交付等特殊情况调整，否则出货量大概率将环比下降。</p>
+<p>鉴于当前行业进入下行周期，闪迪与其合作伙伴铠侠的合资工厂（如北上和四日市的工厂）是否有放缓扩产计划的可能？公司如何调节产能以应对市场变化？</p>
+<p>目前没有迹象表明扩产计划会放缓。这些建厂和扩产计划通常提前1.5到2年制定，资金已经投入，临时改变的可能性极低，其灵活性非常差。例如，设备订单的交付周期长达一年半。因此，公司调节产能的主要方式是调整产能利用率，而非改变扩产计划本身。具体而言，可以通过减少投入晶圆的数量来控制产出，例如将满产时投入100片晶圆的产线降至70或80片。</p>
+<p>对于长江存储未来在中国国内市场的份额，有观点认为可能达到80%，这种预期的合理性如何？</p>
+<p>针对长江存储在中国国内市场的份额预期，需要区分“国内生产供海外”与“国内生产供国内”两类市场。对于后者，即纯粹的国内市场，长江存储确实存在获得较高份额的机会。然而，达到80%的份额可能性较低，从商业竞争和客户风险管理的角度来看，一个更合理的区间是50%至60%。主要原因是客户通常会避免让单一供应商占据绝对主导地位，以防供应商掌握过强的定价权。若一家供应商份额高达80%，客户在议价时将处于非常被动的地位，这是任何一个采购方都不愿意看到的局面。因此，客户会主动维持供应链的多元化和平衡，以确保议价能力和供应安全。</p>
+<p>考虑到2027年除企业级市场外，整体需求可能偏弱，而产能仍在扩张，如果NAND价格跌破0.2元并威胁到长协的执行底线，主要供应商是否会通过联合减产来稳定价格？</p>
+<p>供应商联合减产的可能性不大。主要原因在于市场竞争者众多，各方难以达成一致行动。不过，也不能完全排除减产的可能性。当前各原厂在过去一年中盈利颇丰，现金流充裕，因此具备一定的承受能力去承担减产或增加库存带来的短期影响。</p>
+<p>在当前市场环境下，主流供应商签订的长协执行情况如何？如果客户无法履行协议，通常会如何处理？</p>
+<p>目前主流供应商均已签订了大量的长协，覆盖了至少一半的产能。然而，这些长协存在无法完全履行的风险。近期市场已出现国内客户（非BAT）就长协执行问题与供应商进行商谈的情况。具体操作上，客户会提前与供应商沟通，明确表示无法按原协议提取全部货量，并寻求协商解决方案，而不是单方面直接违约。这种协商通常会以某种形式的妥协告终，例如将已支付的预付款或保证金转为未来提货的款项，同时重新谈判价格。鉴于行业内主要客户数量有限，仅约二三十家，供应商通常会选择与这些大客户（如手机领域的苹果、三星及OV荣耀，服务器领域的北美四大云厂商及中国三大云厂商）保持良好关系，即便这意味着在协议执行上做出让步。</p>
+<p>在供应商与客户的博弈中，如果客户无法履行长协，最终是否意味着预付款和保证金会失效？</p>
+<p>如果客户无法履行长协，已支付的预付款或第三方担保金并不会简单地作废。双方会通过协商解决，通常的结果是将这些款项转为未来采购的货款，并以此为筹码要求下调采购价格。在这种博弈中，由于全球主要供应商有六家，客户拥有较强的议价能力和选择空间。当客户坚持要求变更协议时，供应商往往只能接受，尤其是对于那些无法承受失去大客户订单的供应商而言。</p>
+<p>在几家主要NAND供应商中，闪迪的议价能力和市场策略有何特点？</p>
+<p>在几家主流供应商中，闪迪的议价能力相对较弱。其市场策略更倾向于优先保证出货量，即便这意味着需要在价格上做出牺牲。这种策略源于其以消费类市场为主的业务结构，要求必须快速出货以维持市场份额和运转效率。相比之下，像三星这样的综合性厂商，在市场下行时有更强的抗风险能力，对维持出货量的紧迫性相对较低。因此，在与客户的价格谈判中，闪迪通常会表现得更为灵活，更容易妥协。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
