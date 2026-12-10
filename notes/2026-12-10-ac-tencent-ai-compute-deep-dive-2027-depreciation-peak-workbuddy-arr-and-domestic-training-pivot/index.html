@@ -1,0 +1,231 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.10 | AC | Cloud | Tencent AI Compute Deep Dive: 2027 Depreciation Peak, WorkBuddy ARR and Domestic Training Pivot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.10 | AC | Cloud | Tencent AI Compute Deep Dive: 2027 Depreciation Peak, WorkBuddy ARR and Domestic Training Pivot</h1>
+<p class="orig">原标题：腾讯AI算力调研总结：国产替代攻坚、应用生态重塑与商业化变现</p>
+<p class="tags">#tencent #china #cloud #ascend #hbm #agents</p>
+<p class="meta">AceCamp · 2026-12-10 15:11 · article 70570241</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>腾讯经历2026前三季度超1,660亿元CapEx高速扩张后，受BIS禁令与ROI审视影响2027年CapEx趋于温和克制，财务上呈现“2026投入年、2027折旧全额化利润承压年（利润率压至27%-29%）、2028修复年”。</li>
+<li>BIS新规清退海外关联租卡并限制海外云商对单家中企最多供约750张H100，迫使腾讯通过国产化、盘活国内存量新卡组网及拓展中东/拉美合规渠道突围，超万亿参数新模型发布周期拉长至4个月以上（混元5延至2027Q1）。</li>
+<li>国产替代路线明确：昇腾950/960为主力训练/适配（采购960需客户自备HBM4），燧原I600/L600与自研紫霄深绑游戏/广告/微信，昆仑芯P800/M300主力推理，海光服务信创，寒武纪2027增量权重淡化。</li>
+<li>国内渠道HBM价格达110美元/GB且长鑫HBM3良率仅约20%（海力士85%，成本差4倍）；2026超节点目标2,000柜实际落地约1,500柜（500柜延至27Q1），2027规划新增3,000柜（单柜均卡数仍在100卡内）。</li>
+<li>推理降本斜率从每年10x放缓至5x（未来或缩至2-3x），倒逼推行混元Flash/Lite分层；WorkBuddy日活破千万且ARR达数亿美元（B端收入5-6x于C端），自研模型调用占比由30%+迈向50%+是毛利率修复核心杠杆。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>外部技术与供应链限制的持续收紧，正在深刻重塑国内大模型研发的底层约束条件、算力供应链格局以及头部科技企业的组织与商业化逻辑。结合近期围绕腾讯及产业一线的多维度调研信息，当前行业正处于“海外高密度训练算力受限—国产推理率先起量与训练生态攻坚—应用层向高粘性生产力工具与云协同变现演进”的关键转折期。在资本开支与算力配置方面，腾讯在经历2026年资本开支的大幅跃升后，受外部供应限制、远程调用合规约束及内部投资回报率（ROI）审视影响，2027年整体资本开支节奏预计趋于温和克制。在芯片生态与模型迭代方面，海外节点算力受限后，国内超大参数旗舰模型的训练节奏普遍面临阶段性拉长，部分万亿参数级别模型的发布窗口有所后移。在商业化变现与组织治理方面，腾讯AI赋能业务呈现出明确的优先级排序：办公生产力工具（如WorkBuddy） &gt; 游戏（AI for Fun） &gt; 个人助理（Personal Agent）。</p>
+<h2>正文</h2>
+<h2>一、 外部算力约束升级：训练瓶颈演进与三条突围路径</h2>
+<h2>1. 算力获取模式的转变与阶段性冲击</h2>
+<p>在BIS新规之前的大模型军备竞赛中，国内主流模型厂商在训练700B以上乃至数万亿参数的旗舰模型时，高度依赖海外特定区域的高密度算力集群。由于国内虽然陆续有部分海外新架构芯片流入，但尚未形成万卡级别的高密度整柜与高速互联集群，算力资源相对分散，因此腾讯及同行此前普遍通过设立海外关联主体采购服务器或直接租赁当地算力中心资源的方式，解决超大规模预训练需求。</p>
+<p>随着外部出口管制与合规审查进一步收紧，相关算力获取渠道遭遇实质性阻断：一方面，海外具有中资背景或关联的算力中心租赁服务被快速清退，部分在途训练任务被迫中断，训练中间节点（checkpoint）需通过物理介质迁移，未履行完的长期租赁合同进入退费结算流程；另一方面，直接大批量采购整片算力中心的关联主体面临更为严格的穿透式溯源审查，相关资源已无法正常调用，同时新规对跨境远程访问高端算力及单家海外运营商对中资客户的算力供给上限均设置了严格约束。</p>
+<p>受此影响，海外相关区域的GPU租赁与二手硬件价格出现明显回调，市场接盘意愿偏弱；而部分归属于中资企业的合规可控资产，正尝试在满足清关与合规前提下逐步回流国内市场。但总体来看，国内头部厂商的下一代超大参数模型训练进度普遍受到波及，原定于2027年初推出的部分大版本模型面临排期延后或节奏调整。</p>
+<h2>2. 算力补齐的三条并行路径与边界分析</h2>
+<p>面对外部高密度训练算力受限的局面，腾讯的硬件采购与基础设施团队正在同步推进三条应对路径：</p>
+<p>第一条路径是<b>加速推进国产化替代，筑牢算力底座“底线”</b>。这是腾讯长期发展的必然选择，也是当前资本开支倾斜的核心方向。尽管受制于单卡算力密度、HBM供应及软件生态成熟度，国产算力在短期内尚难以全面支撑数万亿参数级别的超大规模预训练，但产业界普遍预期，到2027年基于华为昇腾等国产全栈生态，国内厂商有望跑通万亿参数级别模型的端到端训练。</p>
+<p>第二条路径是<b>盘活国内存量新架构裸卡，攻克自主组网难题</b>。目前已有相当规模的新一代海外架构芯片以“裸卡”形式流入国内市场，但由于缺乏原厂高密度整柜与超高速互联网络，直接用于大规模集群训练仍存在瓶颈。腾讯工程团队正重点围绕高速互联拓扑、通信算子与集群调度进行自研组网改造，以充分释放存量高性能硬件的训练潜力。</p>
+<p>第三条路径是<b>多元化拓展合规海外渠道，争取前沿能力“上限”</b>。由于超大规模训练集群在前沿模型迭代中仍具有不可替代的效率优势，产业链仍在积极评估中东海湾地区、欧洲、拉美及亚太其他区域的合规算力合作可能。</p>
+<p>综合来看，<b>国产算力决定了腾讯AI基础设施的规模安全边界与交付确定性，而高密度集群组网与多元化海外渠道则决定了万亿参数以上前沿探索的高度</b>。在万亿参数以下的模型区间，依靠现有存量高端卡、自研组网及国产算力集群，腾讯依然能够维持扎实的产品迭代与商业落地。</p>
+<h2>二、 国产算力生态全景：技术瓶颈、产能格局与场景分化</h2>
+<h2>1. 算力底座结构与超节点集群演进</h2>
+<p>从腾讯的算力盘子来看，基础设施正从单一依赖海外通用GPU向“海外存量卡 + 国产及自研芯片 + 弹性算力租赁”的多元异构架构演进。在海外存量方面，腾讯仍保有较大规模的H系列（包括H20及H100/H800/H200等）与A系列推理及训练卡池，并辅以一定规模的B系列新架构芯片（其中部分偏向高性价比复杂推理，部分用于核心训练）；在国内租赁侧，中短期内仍会维持一定规模的H系列租赁，主要看重其对现有软件生态的无缝兼容与快速部署能力。</p>
+<p>在集群物理形态上，高密度超节点机柜正成为腾讯建设的重点。腾讯2026年已落地千余个超节点机柜（部分跨年项目顺延至2027年一季度交付），2027年规划新增数千个机柜，累计建设规模有望迈向三千五百个左右。单机柜卡数密度正从传统的64卡向128卡乃至更高密度演进，尽管整体平均单柜密度仍在百卡以内，但超节点架构的普及将显著提升国产芯片在分布式训练与高并发推理中的通信效率。</p>
+<h2>2. 推理侧跨越性价比拐点，训练侧进入生态攻坚深水区</h2>
+<p>当前国产AI芯片在<b>推理端</b>与<b>训练端</b>呈现出明显的成熟度梯度：</p>
+<ul><li><b>推理侧全面起量：</b> 国产芯片在腾讯综合推理、多并发分发、长文本与知识库检索（RAG）、音视频与图文内容审核、科学计算以及政企私有化部署等场景已形成数千卡至万卡以上的异构集群。此前国产推理卡在显存容量与带宽上大致对标主流合规海外推理卡的一半，但早期定价偏高、性价比不足；自2026年初以来，国产推理卡价格下探至更具吸引力的区间，性价比优势正式确立，市场需求迅速释放，后续放量节奏主要取决于上游晶圆与封装产能。- <b>训练侧尚处爬坡与适配期：</b> 目前国产芯片在预训练环节仍处于工程适配与局部验证阶段，更多先在后训练（Post-training）环节实现规模落地——由于后训练所需数据量级远低于预训练，对长周期集群稳定性的严苛程度相对可控。在全量预训练方面，即便不考虑理论算力折算，大规模集群在实际运行中的模型浮点运算利用率（MFU）仍需通过软件栈持续优化才能追平国际主流水平。更重要的是，迁移至国产软件生态意味着全行业需要共同经历算子优化与稳定性排障周期：小模型几天即可暴露并修复的问题，在百亿、千亿乃至万亿参数模型上可能需要数周才会显现，拉长了问题发现与消融验证的周期。这也促使腾讯在训练侧向单一主流国产全栈生态集中，以分摊研发调试成本、加速生态成熟。</li></ul>
+<h2>3. 核心硬件瓶颈：先进制程与HBM供应链约束</h2>
+<p>国产高端训练芯片的放量速度，主要受制于两大上游硬件环节：其一是国内先进制程与高密度先进封装的产能供给；其二是高带宽内存（HBM，尤其是新一代HBM4）的稳定获取。在海外高端存储芯片供应受限、转运渠道成本高企，而国内自主HBM尚处于良率爬坡与成本优化阶段的背景下，供应链衍生出了“核心颗粒与整卡协同配套”的新型合作模式——即在预订下一代高端国产训练芯片产能时，需要采购方与芯片厂商共同协调关键存储物料资源。受存储部件涨价及高性能算力稀缺性预期推动，2027年主流国产高端AI芯片的单卡采购价格预计呈现稳中有升的态势。</p>
+<h2>4. 国产芯片厂商的场景映射与分工格局</h2>
+<p>从2026年至2027年的采购预算与部署趋势来看，腾讯并非采取“单一押注”，而是基于各家芯片的架构特性进行了高度细分的场景绑定，同时受存储成本与稀缺性影响，整体采购预算向核心主力与战略生态伙伴倾斜：</p>
+<ul><li><b>华为昇腾系列：</b> 稳居腾讯及国产训练侧的行业共识核心与综合算力主力。其950系列（含PR与DT）已成为当前及2027年算力部署的压舱石，不仅承担分布式训练适配、混元大模型训练任务，也广泛服务于政务金融高可用推理与信创场景；下一代960系列则作为后续高阶算力储备，其实际放量节奏与HBM配套进展备受市场关注。- <b>燧原科技与自研紫霄芯片：</b> 属于腾讯深度绑定的核心战略生态。腾讯持股并深度参与定制的燧原系列性能对标主流中高端通用加速卡，在2027年获得显著的预算倾斜与产能规划，主要部署于游戏AI物理模拟、游戏NPC交互、广告推理、工业仿真及在线会议等内部高频定制场景；腾讯自研的紫霄芯片则主打高性价比与自有生态成本控制，重点支撑微信体系智能体、元宝及内部蒸馏小模型的推理需求。- <b>百度昆仑芯：</b> 作为腾讯推理侧的重要主力，双方建立了长期供货合作机制。其P800及新一代M300系列在通用大模型推理、高并发场景（如微信搜一搜、广告及游戏高并发推理）与边缘算力节点中部署广泛，凭借成熟的推理表现占据稳固份额。- <b>海光信息：</b> 凭借原生兼容X86生态的独特优势以及完善的信创认证体系，在腾讯2027年预算中保持稳健增长，重点服务于金融风控、量化交易、科学计算、仿真及政企信创云等对生态兼容性要求极高的领域。- <b>其他新兴国产GPU厂商：</b> 腾讯内部呈现差异化切入特征。<b>摩尔线程</b>在边缘计算、云游戏渲染及与海外高端卡异构搭配（探索Prefill与Decode分离推理）方面展开应用；<b>沐曦</b>主要切入多模态生成、长文本推理、知识库检索、金融私有化及模型蒸馏/强化学习场景；<b>天数智芯</b>凭借具备训练能力的芯片系列在算力服务与特定训练场景获得关注；<b>壁仞科技</b>则在音视频高清修复、AI降噪超分、实时翻译及特定垂类模型推理中发挥性能优势；而<b>寒武纪</b>在全行业国产芯片产能中仍占据重要一席，并在部分互联网大厂的视觉、语音及分布式推理中广泛应用，但在腾讯自身的2027年增量预算中权重有所淡化。</li></ul>
+<p>总体而言，由于不同芯片与底层业务场景高度绑定，各供应商之间的短期直接替代性有限，腾讯主要通过构建多芯异构算力池与跨代产品平滑切换来保障供应链安全。</p>
+<h2>三、 大模型演进与技术路径：混元五代、Codesign飞轮与推理降本</h2>
+<h2>1. 模型迭代节奏调整与混元五代定位</h2>
+<p>受制于海外超大规模集群受限与算力资源重新调配，国内头部大模型的迭代节奏普遍由早期的“月度级竞速”转向“季度级稳步攻坚”。腾讯混元大模型的整体迭代周期拉长至四个月以上，借助前期算力储备窗口，新一代混元五代预计于2027年一季度（约2月前后）正式推出。</p>
+<p>从能力演进看，混元四代已在多项基准与实际业务中跻身国内第一梯队，尤其在复杂长程任务（涵盖五个及以上子步骤的连续任务）上的失败率较前代大幅降低了近二十个百分点；即将推出的混元五代将迈向万亿参数量级，并全面走向原生多模态架构，将文本理解与声音、视频生成、3D内容生成等能力深度融合，进一步拓宽在游戏、内容创作与复杂办公中的能力边界。</p>
+<h2>2. “模型 + 应用”Codesign数据飞轮</h2>
+<p>随着数学、物理、百科等传统静态公开语料逐步接近挖掘上限，真实世界中复杂、连续的人机交互与办公工作流数据成为大模型进化的稀缺燃料。混元自3.0阶段起确立了“Agent First”的研发理念，与上层应用团队建立了紧密的协同设计（Codesign）机制：一方面，模型研发人员直接派驻一线产品团队，贴身解决复杂任务中的失败案例（badcase）；另一方面，通过WorkBuddy等办公生产力产品在初期广泛触达用户，将脱敏后的真实办公任务链路回流至模型训练体系，形成“应用跑通—数据反哺—模型增强—体验跃升”的正向飞轮。这也意味着，上层应用的商业化渗透与底层模型的能力上限已形成高度共生关系。</p>
+<h2>3. 推理成本下降斜率放缓与小模型分层策略</h2>
+<p>在保持同等智能水平的前提下，大模型推理成本过去几年曾呈现每年下降约一个数量级的陡峭曲线，但进入2026年后，这一成本下降斜率已明显趋缓（预计维持在每年降至前一年五分之一左右的节奏，未来两年或进一步放缓至三分之一至二分之一）。主要原因在于注意力机制压缩、混合专家模型（MoE）稀疏化、低比特量化以及PD分离传输优化等常规工程红利正逐步逼近阶段性瓶颈。</p>
+<p>为在算力供给偏紧、用户调用量激增的背景下守住商业经济账，腾讯正加速推行“大小模型分层 + 软硬协同优化”策略：</p>
+<ul><li><b>推出高性价比轻量模型：</b> 如混元4 Flash版本的推理成本仅为标准版的二十分之一左右，后续还将推出更轻量的Lite/Mini/Nano系列，在高频办公、信息提取与日常交互中大幅降低单次调用的算力消耗；- <b>底层架构与推理引擎联合调优：</b> 结合新型网络架构（如Sky架构）、高效缓存技术及后训练成本控制，最大化提升现有算力卡池的吞吐效率。</li></ul>
+<h2>四、 商业化变现排序与组织治理变革</h2>
+<h2>1. AI应用变现优先级：生产力领跑，游戏蓄力，个人助理审慎探索</h2>
+<p>从实际营收贡献、用户付费意愿与商业模式清晰度来看，腾讯的AI应用布局呈现出鲜明的梯队分化：<b>办公生产力（WorkBuddy） &gt; AI + 游戏（AI for Fun） &gt; 个人助理（Personal Agent）</b>。</p>
+<ul><li><b>第一优先级：办公生产力（WorkBuddy）已实现规模与营收双突破。</b>WorkBuddy在2026年下半年展现出强劲的增长势能，日活用户（DAU）迅速突破千万量级（其中C端贡献了主要活跃基数，B端则贡献了核心商业收入，DAU/MAU粘性指标超过40%），付费用户与企业坐席总数已达百万级以上，年化经常性收入（ARR）迈入数亿美元梯队，在国内同类AI办公产品中占据领先份额。从收入结构看，<b>B端企业级收入约为C端个人版收入的五至六倍</b>，验证了企业客户为生产力提效付费的强劲意愿。获客渠道方面，自然口碑传播贡献了四成以上的流量，效果广告投放与微信/企业微信/腾讯文档/腾讯云等内部生态交叉导流合计贡献近四成，其余则来自ISV代理商体系与线下行业共创。- 展望未来空间，国内AI办公类应用整体在白领人群中的覆盖率已接近四成（总月活数千万级），未来单纯依靠用户数量翻倍的空间相对有限，<b>真正的爆发点在于单用户使用深度的跃升</b>——当前普通用户日均使用频次仅为数次，而深度用户日均可达数十次甚至近百次。随着WorkBuddy与企业微信、腾讯会议、腾讯文档及企业知识库全面打通，从单纯的“问答与文案生成”进化为“自动参会纪要、跨应用任务派发与知识沉淀”的完全体形态，使用频次与付费渗透率（计划从当前约5%向8%左右提升）仍有广阔提升空间，并能直接拉动底层腾讯云资源消耗（云服务增速已显著受益于AI需求拉动）。- <b>第二优先级：AI + 游戏（AI for Fun）具备高弹性潜力。</b>- 游戏作为腾讯核心现金牛主业，是AI技术赋能最具想象力的场景之一，涵盖智能NPC、物理仿真、美术与关卡内容生成以及云游戏渲染等。不过，受制于当前高阶训练算力规模，利用基础大模型直接颠覆复杂游戏研发管线仍需时间，短期内更多体现在局部降本增效与玩法体验升级。- <b>第三优先级：个人助理（Personal Agent）仍处商业模式验证期。</b>- 尽管腾讯内部也在积极孵化面向C端生活服务的个人智能体（如“元宝小元”进入邀测，微信端“小微”灰度用户规模庞大并计划进一步扩张），但从商业逻辑看，国内移动互联网与小程序生态已高度成熟，外卖、出行、挂号等生活履约本就极为便捷，个人Agent更多是流量入口或分发渠道的重新分配，并未创造显著的新增消费总量，因此其短期变现确定性排在办公生产力与游戏之后。</li></ul>
+<h2>2. 商业模式演进：从Token/Seat走向价值分润</h2>
+<p>在商业变现机制上，行业正经历三次跃迁：第一阶段是单纯售卖API Token，但极易陷入同质化价格战；第二阶段是转向按企业软件席位（License/Seat）收费，然而随着AI自动化能力增强，企业实际需要的人工坐席数量可能不增反减，反而限制了席位天花板；第三阶段则是行业正在探索的<b>基于实际业务效果的企业分润模式</b>——即企业不再纠结于底层消耗了多少Token，而是根据AI带来的降本或增收实效向服务商分成。尽管效果分润在量化标准与商务落地上面临挑战，但它是打开长期高毛利空间的关键方向。同时，在产品调用模型时，通过“自研模型占比逐步提升 + 第三方模型折扣转售（轻资产中转模式）”的组合，腾讯得以在控制重资产风险的同时保障业务扩张。</p>
+<h2>3. 组织架构重塑：“守成主业”与“AI探索”并重</h2>
+<p>面对高昂的AI算力与研发投入，腾讯对内部组织效率提出了更严格的要求，内部提出了类似“50%核心主业守成 + 50%AI新业务探索”的资源配置导向：</p>
+<ul><li><b>存量传统业务面临效率审视与人员精简：</b> 在AI工具普遍提升研发与运营效率的背景下，传统内容、资讯、地图等成熟业务线不再需要过去那样庞大的团队规模，面临常态化的绩效考核与人员结构优化；- <b>前沿AI与核心游戏团队保持战略定力：</b> 混元大模型、WorkBuddy等已跑通定位的AI核心团队以及游戏主业团队整体保持稳固，内部盲目高薪抢人的非理性狂热情绪较2025年底至2026年初已明显降温，全面转向重ROI、重现金流、重实际产出的务实阶段。</li></ul>
+<h2>五、 产业链受益方向与核心风险提示</h2>
+<h2>1. 对腾讯自身：拐点在 2028 年，2027 年是压力测试</h2>
+<p>核心判断可以用一句话概括：<b>2026 年是投入年，2027 年是折旧全额化年，2028 年才是利润率修复年。</b> 市场对 2026 年的投入规模已有预期，对 2027 年折旧的滞后全额化则定价不足。</p>
+<p>对估值的含义是双面的。短期看，2027 年利润率压缩至 27%–29% 会压制 EPS，卖方预测仍有下修空间；中期看，若 2028 年三项因素同向兑现（资本开支回落、折旧增速减半、组织成本下台阶），利润率修复的弹性同样可观。这个组合决定了腾讯在当前阶段更适合用"跨年度正常化利润"而非单年 PE 来定价。</p>
+<p>自有模型占比是另一个需要跟踪的估值变量。WorkBuddy 调用中回溯至自有模型的比例目标不低于 50%，当前约 30% 多。这个比例每提升 10 个百分点，改变的是毛利率，收入端几乎不动——自有模型消耗自有算力（折旧已付），第三方模型是纯采购成本。<b>占比提升是毛利率改善最直接的杠杆，比 DAU 增长重要得多。</b></p>
+<h2>2. 对供应链：三类确定性递减的机会</h2>
+<p><b>确定性最高：进入预算的国产算力。</b> 2027 年国产与自研芯片预算约 280 亿元，是可执行的承诺。其中燧原的份额倾斜最明确，华为昇腾的份额最大但受 HBM 配套制约。需要提示的技术瓶颈有两个：国内先进制程与高密度封装产能，以及 HBM4 的获取。海力士与三星的 HBM 无法直接供大陆，转运成本抬高 3–4 倍（原 100 元物料转至国内约 300–350 元）；长鑫 HBM3 良率约 20%，海力士约 85%，成本相差约四倍。这催生了一种新型合作模式——采购下一代昇腾 960 时，若华为无法获取 HBM4，采购方需自行备齐 HBM4 颗粒交由华为代工。<b>这意味着"芯片产能"与"存储物料"是两条独立的供应链风险，任何一条断掉，交付都会延后。</b></p>
+<p>确定性次之：超节点机柜与配套基础设施。2026 年原计划建设 2,000 个柜、实际完成约 1,500 个，剩余 500 个延至 2027 年 Q1；2027 年新增规划约 3,000 个柜。调研给出的 2027 年累计建设口径为 3,500 个柜左右。单柜卡数密度从 64 卡向 128 卡演进（阿里、字节已达 256 卡），按 3,500 柜测算平均单柜密度仍在 100 卡以内。机柜密度提升直接拉动高速互联、液冷、高密度电源的价值量，这条线的确定性来自已签合同，而非预测。</p>
+<p>确定性最低：海外渠道与租赁套利。160 亿元海外预算能否落地取决于 BIS 执行力度，且有明确的数量约束——法案规定若最终用户为中企，每个运营商仅能提供约 750 张 H100，仅够基本推理，无法支持训练。依赖海外灰色渠道套利的算力模式面临较高的清退风险。</p>
+<h2>3. 核心风险提示</h2>
+<ul><li><b>地缘与供应链制裁加码风险：</b> 若外部针对HBM存储、先进封装设备、芯片转运及跨境算力调用的限制进一步升级，可能导致国产芯片交付节奏不及预期或海外预算无法落地。- <b>商业化ROI兑现不及预期风险：</b> 若企业级客户在宏观环境影响下收紧IT预算，或AI应用从工具使用向深度付费/效果分润转化的速度慢于预期，可能引发市场对高额算力折旧与OPEX拖累利润率的担忧。- <b>模型小型化与算法优化对硬件需求的对冲风险：</b> 若Flash/Lite等小模型与推理架构优化导致的单次算力消耗降幅，快于用户使用频次的增长速度，短期内推理硬件的需求弹性可能低于市场线性外推的乐观预期。</li></ul>
+<h2>六、 后续核心跟踪框架</h2>
+<p>为在未来几个季度持续验证产业趋势并动态校准腾讯及产业链的投资逻辑，建议围绕“大模型能力兑现、财务开支拐点、算力供应链破局、应用变现闭环”四大维度建立具有明确时间节点与量化阈值的跟踪框架：</p>
+<h2>1. 模型迭代与技术能力维度：锁定 2027 年一季度（2 月前后）混元五代发布窗口</h2>
+<ul><li><b>发布节点与能力验证：</b> 重点跟踪 <b>2027 年一季度（约 2 月前后）</b> 新一代混元五代（H5）的实际落地节奏。核心观察其万亿级参数规模下的原生多模态表现（声音、视频生成与 3D 能力的融合度）、在权威外部基准测试中的排位变化，以及在复杂长程办公任务（五个及以上子步骤）中的成功率是否较混元四代实现进一步跃升。若发布时间显著延后至二季度之后，或后续 5.5、6.0 等版本迭代周期进一步拉长至四个月以上，则需警惕海外算力受限对底座能力追赶的持续掣肘。- <b>内部自研模型调用占比阈值：</b> 密切跟踪 WorkBuddy 等核心产品线调用底层模型时的<b>自研模型回溯占比</b>。当前该比例处于三成多水平，若伴随混元五代及 Flash/Lite 轻量版本上线，自研调用占比能够稳步迈向 <b>50% 以上的目标阈值</b>，说明腾讯自研底座已具备全面承接主力办公场景的性价比与稳定性，不仅能显著减少第三方模型采购分成，也将强化内部数据飞轮与算力利用率。</li></ul>
+<h2>2. 财务结构与资本开支维度：跟踪 2027Q1–Q2 季报 CapEx 增速收敛与云业务弹性</h2>
+<ul><li><b>CapEx 同比增速收敛幅度与自由现金流改善：</b> 2026 年前三季度腾讯资本开支呈现高速扩张态势（如 2026Q2 资本开支约 528 亿元、同比大增约 176%，2026Q3 单季资本开支进一步攀升、前三季度累计已超 1,660 亿元，阶段性带来自由现金流转负与新 AI 业务单季逾百亿元的利润拖累）。进入 <b>2027 年 Q1–Q2 季报窗口</b>，重点验证资本开支同比增速是否出现预期中的明显收敛（向全年约两千亿元以内的克制节奏靠拢），观察其究竟是源于“ROI 约束下的主动节奏优化”，还是“海外高端芯片无法采购导致的被动支出受阻”。- <b>云业务增速与 OPEX 剪刀差：</b> 2026 年三季度腾讯云服务收入已录得约 <b>35%</b> 的亮眼同比增速，验证了 AI 算力与模型调用对云消费的拉动效应。2027 年需重点跟踪云业务能否在基数抬高后维持较高景气度，以及算力租赁相关的 OPEX（预计向两百亿元以上级别提升）增长是否能够被高毛利的云服务与 AI 应用收入有效覆盖，进而观察单季 AI 新业务对整体经营利润的净拖累是否逐步收窄。</li></ul>
+<h2>3. 算力供应链与硬件国产化维度：验证 HBM4 配套与纯国产预训练破局</h2>
+<ul><li><b>国产训练芯片交付与 HBM 配套进展：</b> 密切跟踪 2027 年上半年国内主流训练芯片（如华为昇腾 950 系列及后续 960 系列）的实际到货节奏，特别是围绕 <b>HBM4 等关键高带宽内存颗粒的协同配套机制</b>能否顺利跑通，以及超节点机柜（单柜向 128 卡密度演进，累计向三千五百个机柜迈进）的实际交付与集群利用率表现。- <b>纯国产算力训练里程碑：</b> 跟踪腾讯及国内头部模型团队基于国产芯片完成大规模后训练乃至向<b>万亿（1T）参数端到端预训练</b>发起冲击的工程进展与开源动态，这是判断 2027 年下半年国内大模型能否摆脱海外高端算力依赖的核心风向标。</li></ul>
+<h2>4. 应用商业化与组织效能维度：盯紧 WorkBuddy 付费渗透率向 8% 迈进</h2>
+<ul><li><b>WorkBuddy 核心运营与变现验证线：</b> 持续跟踪其日活粘性（DAU/MAU 能否稳固在 <b>40% 以上</b>）、B 端付费企业组织数与付费坐席增长斜率，以及 <b>B 端收入维持在 C 端五至六倍左右</b> 的结构优势。最核心的商业化验证线在于<b>整体付费渗透率能否由当前的约 5% 顺利向 8% 左右迈进</b>，并向 2027 年数十亿元（约 40 亿元量级）的营收目标靠拢；同时观察与企业微信、腾讯会议、腾讯文档全面融合后，普通用户日均使用频次能否从当前的数次向深度用户的数十次区间跃迁。- <b>产品矩阵分化与组织双轨制成效：</b> 跟踪腾讯在“约 50% 核心主业守成 + 约 50% AI 新业务探索”的组织架构调整下，传统业务线效率优化后的利润率释放情况，以及微信端“小微”（目标向两亿级用户规模恢复）与“元宝小元”等个人智能体产品的体验迭代与商业模式探索进展。</li></ul>
+<p><i>本报告所有分析基于本营平台专家访谈信息及公开信息，部分专家口径数据为合规角度隐去，使用时请以上市公司官方披露为准。</i></p>
+<p><i>数据截止2026年12月。本文仅供信息参考，不构成任何投资建议，据此操作风险自担。</i></p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
