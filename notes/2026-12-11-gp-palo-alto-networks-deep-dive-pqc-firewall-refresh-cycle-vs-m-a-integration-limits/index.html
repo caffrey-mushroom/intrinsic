@@ -1,0 +1,288 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.11 | GP | Security | Palo Alto Networks Deep Dive: PQC Firewall Refresh Cycle vs M&amp;A Integration Limits</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.11 | GP | Security | Palo Alto Networks Deep Dive: PQC Firewall Refresh Cycle vs M&amp;A Integration Limits</h1>
+<p class="orig">原标题：PANW: How Is Palo Alto Positioned for PQC, and Can It Win the AI Security Platform Race Against CrowdStrike and the AI Labs?</p>
+<p class="tags">#security #pqc #palo-alto #firewall</p>
+<p class="meta">GuidePoint · 2026-12-11</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>具备前 NSA 红蓝对抗及 Palo Alto 工程管理背景的专家指出，RSA-2048 与 AES 当前并未实质沦陷（理论破解需在 20 EB 存储中大海捞针或依赖星系级算力），NSA 近期已对 PQC 紧迫性有所降温；但 Cloudflare 数据显示全球约 55% 网络流量已迁移至后量子加密，合规倒计时仍将驱动企业盘点脆弱证书与资产。</li>
+<li>PQC 将为 Palo Alto 带来显著硬件换机潮：防火墙作为加解密代理（break and inspect），V3/V4 等老旧硬件无法解密后量子加密流量导致威胁防护失效，而 PANW 近 18 个月才推出支持 PQC 解密的新硬件，且多数大客户常跳过首代产品，预计未来 2-3 年将持续触发硬件更新与 Strata 原生密码可观测性需求。</li>
+<li>PANW 的核心商业引擎在于“硬件平台+高阶订阅叠加”：一台 100 万美元防火墙单一项高级威胁防护年订阅即占硬件标价的 30%（30 万美元），通过类似快餐套餐升级的捆绑策略叠加 6-7 项 CDSS 订阅后，总合同额可放大至约 280 万美元并锁定 3-5 年企业协议，大企业留存极高（仅中小企业对价格敏感）。</li>
+<li>面向 AI 安全竞争，PANW 通过密集并购集齐了网络安全（Strata）、AI SOC（Cortex XSIAM）、云安全、身份（Idara）及 AI Agent 安全（Koi）等全品类拼图，但各模块底层整合度远逊于专注终端平台内生延伸的 CrowdStrike（后者借 Zscaler 并购亦将引入网络侧整合复杂度）。</li>
+<li>高昂成本与架构复杂度正在制造签单阻力：若非已全栈绑定 PANW 的核心客户，普通网络客户为获得 AI 安全功能面对 200-300 万美元账单及多产品整合门槛往往犹豫不决；专家推测 PANW 收购 Applied Compute 意在自研轻量级垂直安全小模型以降低客户运行大模型的顾虑与成本。</li>
+<li>对于前沿 AI 实验室，PANW 短期仍以深度合作（如与 Google 虽在 Wiz 上重叠但仍保持合作）为主，但 3-5 年内模型快速迭代对专精安全工具构成颠覆风险；专家最担忧的是 PANW 长期依赖并购驱动增长的模式已接近大型标的枯竭拐点，2028-2029 年增速或重演思科、HPE 历史上面临内生接续压力。</li>
+</ol></section>
+<div class="body">
+<p>Primary:</p>
+<p>PANW</p>
+<p>Associated:</p>
+<p>CRWD</p>
+<p>OKTA</p>
+<p>MSFT</p>
+<p>S</p>
+<p>FTNT</p>
+<p>ZS</p>
+<p>GOOGL</p>
+<p>OpenAI Group PBC</p>
+<p>AMZN</p>
+<p>ANT</p>
+<p>FFIV</p>
+<p>SAIL</p>
+<p>CHKP:NasdaqGS</p>
+<p>Viewpoint:</p>
+<p>Former Executive</p>
+<p>Moderator: Eileen Segall (ES)</p>
+<div class="tbl"><table class="t wrap"><tbody><tr><td>Dec 10, 2026</td><td>28 Min Read</td></tr></tbody></table></div>
+<p>Todd Gould (TG), Former Director of Solutions Engineering - Palo Alto Networks</p>
+<p>SUMMARY</p>
+<p>Overview</p>
+<p>The expert assessed Palo Alto Networks’ position in post-quantum cryptography (PQC), its firewall sales model, and its prospects in AI security relative to CrowdStrike and AI model developers. The expert, drawing on 25 years in networking and cybersecurity, described Palo Alto as a strong network-security provider that has expanded into adjacent categories through acquisitions. Its broad portfolio creates opportunities to sell more capabilities to existing customers, but may also bring integration and cost challenges.</p>
+<p>Key Insights</p>
+<p>The expert sees PQC migration as important but not an immediate crisis. Existing major encryption standards were described as safe for now, while the main near-term task is identifying vulnerable certificates and planning upgrades. Palo Alto may benefit from PQC-related firewall refreshes. Older hardware may not support inspecting traffic encrypted with newer PQC methods, creating a sales opportunity as customers modernize. Palo Alto’s subscription model supports expansion within existing accounts. The expert said enterprise customers tend to remain once the company is embedded, while smaller customers may be more price-sensitive and switch vendors more readily. The expert’s main concern is whether Palo Alto’s acquisition-led growth can continue. They warned that fewer suitable acquisition targets could leave organically growing competitors better positioned to gain ground. The moderator pursued further detail on PQC product availability, subscriptions, and contract structures, reflecting interest in the potential commercial impact.</p>
+<p>Competitive Landscape</p>
+<p>12/11/2026 at 05:18 AM UTC</p>
+<p>Company or group</p>
+<p>Positioning and advantages</p>
+<p>Risks or pressures</p>
+<p>Palo Alto Networks</p>
+<p>Broad portfolio, strong firewall base, PQC visibility features, and a subscription-based expansion model.</p>
+<p>Products may not be deeply integrated; high cost and complexity could slow AI- security sales. Growth may be harder to sustain if acquisition opportunities diminish.</p>
+<p>CrowdStrike</p>
+<p>Fortinet</p>
+<p>AI model developers</p>
+<p>Focused endpoint platform with a more cohesive approach to adding related capabilities for existing customers.</p>
+<p>Broader platform expansion can still require customers to adopt prerequisite products.</p>
+<p>The expert said it had some PQC inspection capabilities and described recent firewall support in the market.</p>
+<p>No detailed comparative assessment was provided.</p>
+<p>Likely partners with cybersecurity vendors in the near term, while model improvements could enable them to compete more directly over time.</p>
+<p>Rapid shifts in model quality may make specialist solutions vulnerable to being surpassed.</p>
+<p>Google and Wiz</p>
+<p>Their relationship illustrates potential overlap between cloud-security competition and ongoing partnership.</p>
+<p>The acquisition increased concern about competition in cloud security.</p>
+<p>Quantitative Insights</p>
+<p>Metric</p>
+<p>Expert’s assessment</p>
+<p>Internet traffic migrated to PQC</p>
+<p>About 55%, according to the expert’s reference to Cloudflare tracking</p>
+<p>Newer Palo Alto hardware availability</p>
+<p>Approximately 18 months; refresh opportunities may unfold over the next 2–3 years</p>
+<p>Firewall subscription baseline</p>
+<p>About 30% of hardware list price annually for a cited subscription</p>
+<p>Potential subscription count</p>
+<p>Customers may add 6–7 subscriptions; an illustrative $1 million firewall could rise to roughly $2.8 million</p>
+<p>Typical contract term</p>
+<p>Three years is often sought; five-year agreements may also occur</p>
+<p>AI-security deal size mentioned</p>
+<p>A potential $2–3 million bill could create customer hesitation</p>
+<p>PQC exposure example</p>
+<p>The expert said RSA-2048 and AES are not currently at risk; a theoretical search challenge involved 20 exabytes</p>
+<p>ES: Hi, everyone. This is Eileen from Guidepoint. I'll be your moderator today to discuss the topic of Palo Alto. How is Palo Alto positioned for PQC and can it win the AI security platform race against CrowdStrike and the AI labs? On the</p>
+<p>12/11/2026 at 05:18 AM UTC</p>
+<p>phone with me, I have Todd Gould. And Todd, a quick disclaimer, please don't discuss security prices, valuations, investment holdings, or investment recommendations, and please limit the discussion to your own observations in the industry. Don't share any material non-public information about any public companies, including unreleased product roadmaps or unannounced earnings figures. Please also don't share confidential customer contract terms or specific clients by name. And for those listening to the call, if you have any questions, please send them to ask@guidepoint.com and I can read your questions anonymously. Now, Todd, would you please start with describing your background relevant to this topic and welcome.</p>
+<p>TG: Absolutely. Thanks for having me, Eileen. Everybody welcome. Just a little bit of background for myself. 25 years in the network and cybersecurity world. I got my start in the military. I spent 6 years with the NSA when I was in the Navy Reserves and spent time at Cisco, Palo Alto Networks, in the channel positioning cybersecurity solutions for quite a while. So, you know, it's kind of been my lifeblood for most of my career.</p>
+<p>ES: Okay, wonderful. And given your background, could you set the stage for us? Where does Palo Alto stand in security today?</p>
+<p>TG: Palo as a whole has been addressing the market from a standpoint of here we were a network security company, right? And they were very strong at that. And for most of everybody on this call, Nikesh Arora came in and made a big pivot and started really going after that SaaS market, which led to where we're at right now. And Palo Alto has quite an expansive portfolio at this point. They've acquired their way into identity. They've acquired their way into observability. They've acquired their way into AI SOC. And so, you know, very strong positioning. But what I'd like to do today is talk about where the competitive pressures are, where they do really, really well. And then what are some of the risks, because from my perspective, the more you generalize, the more risk you have of being a thought leader in a particular category. Hopefully that makes sense.</p>
+<p>ES: It does. And yes, definitely want to get into all that specifically on Palo Alto. But first, you know, I want to address something that's at the top of the mind for a lot of investors right now, which is, what do you make of the NSA's advisory urging a faster move to post-quantum cryptography?</p>
+<p>TG: Yeah, no, I think it's a top of mind for everybody right now. Let me first just start by talking about a little bit of my history. While I was at the NSA, I did both red team and blue teams. While I was in the military, I did both red team and blue teams. And for the intelligence community in particular, cryptography is such an important part of how they segment themselves from the Internet. You hear lots of talk about air gap and those secret, top secret and above networks being segmented from regular unclassified traffic. And they do that by basically a virtual overlay over these unclassified networks using cryptography.</p>
+<p>ES: Okay.</p>
+<p>TG: And so anytime anything is in any sort of threat condition, they're very, very concerned about it. So let me start with. 1 is in the intelligence community and in the Department of War, the focus on post-quantum cryptography has been ongoing for about 5 years now. So it's not a new topic. It's why NIST is putting so much focus on it. There's a specific algorithm called Shor's algorithm that was the biggest concern and basically all that needed was more mathematical computation to be able to crack and I'm going to get specific at the end here but I'll say it in general crack some of the encryption. So when you put that in context, is that algorithm is effective with more computing power. And so what we're doing with AI, we're building these massive parallel computing systems. And so it was only inevitable that we were going to approach periods of time where some of that cryptography might be at risk. Let's, but where are we at today? So 1, I think the fervor has kind of backed off a little bit. The NSA themselves have kind of backed off a little bit. So let's talk about what is truly at risk. So 1, RSA 2048 is not at risk right now. AES is not at risk. That's 1 of our main capabilities in encrypting in-flight and on-disk data. So every time you have an on-disk encryption,</p>
+<p>12/11/2026 at 05:18 AM UTC</p>
+<p>it's AES. What the biggest risk using Shor's algorithm wasn't in breaking the cryptography. It was capturing an authentication packet during the initial setup. And so I think what the NSA had experienced was some of our lower, lesser cryptography might have been put at risk by this distributing computing systems that the AI labs are using. But I think when everybody went back and did the postmortem, it still... You know, maybe they demonstrated the capability, but what happens when you try to do it at scale? What happens when you have to look through 20 exabytes of storage to find that 1 authentication packet? And since then, folks have kind of come down off the ledge. So what I think we should all leave with is cryptography has always been breakable. It's about the time that it takes to break it, which is extreme. We're talking thousands of years. And so at this point, I think we all understand we're safe. There's risk, and the migration to post-quantum cryptography, which does defend against some of that stuff. And by the way, the Anthropic research paper was very theoretical. And when you really looked at how much compute it would take, it would take a galaxy-wide computing system for us to break it. So anyway, just wanted to leave everybody with. There is risk in time and how much compute you can put together for some of the lesser cryptography. Post-quantum cryptography migrations are very important. Those ciphers are very safe right now. And by the way, Cloudflare tracks this. And the last time I checked, they saw internet traffic was about 55% migrated to post-quantum already. So we're on the way, but there's still a lot of work ahead of us.</p>
+<p>ES: Yeah, thank you for that overview. And when you say that the NSA has walked that back a little bit, is that referring to them reiterating that it's not an immediate threat?</p>
+<p>TG: Correct. Right. Yeah, I think the day some of the releases came out, there was CEOs who should have checked with their communications department before they responded to some things and that caused quite a bit of a stir. But look, the cybersecurity agencies, NSA and CISA, they see things at a global scale and they see things on classified environments and they have access to data that we don't have. And so when they share that with somebody who is maybe uninitiated into having access to that kind of data, it can be startling, right? And I think that's what happened with some of the folks. But the reality is there's no huge immediate threat. There's a clock and we need to accelerate it, which, by the way, will have some revenue results for the cybersecurity companies as people are trying to figure out what to do.</p>
+<p>ES: Right. And I want to ask about Palo Alto's opportunities specifically, but just overall, are there which vendors in general do you think should benefit the most from this opportunity? Faster shift to PQC?</p>
+<p>TG: Yeah, I think it's going to be an observability play. So there's a lot of pure play post-quantum crypto companies out there, but I don't think a lot of folks are going to go out and buy a bunch of post-quantum hardware or even software products. I think maybe that might happen in the defense industry just a little bit. But for the most part, what most enterprises are going to want to know is, "what are my keys that I have out there? What are vulnerable?" And then, "how do I build a transition plan to upgrade these?" So the observability... Palo, again, this was when I was at Palo Alto, part of the defense sales community as something we pushed for very early. We had a wonderful cryptographer who really pushed this through. He was on a lot of those NIST discussions, building the cryptography that we see now. And so they have a really good observability platform that it's not a cost center for them, but it is a "here's this feature that you need" and drives revenue in their network security platform. So it's 1 more talk track that helps customers feel confident to make a Palo Alto purchase.</p>
+<p>ES: And is that their Chronosphere acquisition product line, or what product line is that?</p>
+<p>TG: Oh, that was a native capability that they built into their Strata platform. So it's part of their firewall platform.</p>
+<p>ES: Oh, got it. That makes sense. Okay, yeah. So let's talk more about this opportunity for Palo Alto. You mentioned post-quantum cryptography, the transition to it has been on people's radar for a while. I know Palo Alto sells firewalls that are enabled for that. How long have they been selling firewalls that have been enabled for PQC?</p>
+<p>12/11/2026 at 05:18 AM UTC</p>
+<p>TG: Yeah, so, but there's a couple different nuances to that. There ES: Okay.</p>
+<p>TG: How do I detect it, which they had that capability 2 and a half years ago. Then it's how do I prevent it, which is in their most recent releases and then the big one is how do I continue to do things like threat prevention and looking through IPS logs and stuff like that, which means they have to be able to break that encryption first and then scan the unencrypted devices so that is in their very newest releases. So this is where I think there is a huge opportunity. And let me quantify this a little bit. So if I'm going to a website, I'm using my current encryption, RSA 2048 and AES, whatever it is, the network security vendors rely on being sort of this cryptography proxy in between you and that website. And so when you go to that website, they decrypt you before you go there, they inspect your packets and they re-encrypt it and that happens both ways. So they decrypt the website, look at what's happening and then they send the packets on. With that post-quantum encryption, up until a very new release of our hardware, that could not happen. I believe that Fortinet had some capabilities, but I believe their newest firewall support that sort of break and inspect type of activity. So if you think about this from a huge wide model of what's happening in the world. If folks who have V3 and maybe V4 versions of Palo's firewalls can't see inside of their packets for post-quantum encryption. So what that's going to do is that it's going to do 1 of 2 things. It's going to either drive new Palo refreshes or it's going to drive competitive refreshes because... Why did Palo wait so long to support that type of break and inspect? My guess is that it will greatly benefit Palo and they will see more product refresh than competitive refreshes.</p>
+<p>ES: Interesting. And would you repeat again when they started shipping this latest hardware that would be most up to date?</p>
+<p>TG: These are all, yeah, within the last 18 to 1 months or so. And so that those first waves started. You know, most folks don't buy version 1 of anything. They wait for it to mature a little bit, especially the bigger organizations. So I would say the next 2 to 3 years, that is going to drive some hardware refreshes, especially as customers update their cryptography to post-quantum and realize that they can't see their unencrypted packets. So the next 2 to 3 years, is it going to be a massive end of life type refresh? I don't know, but it will definitely drive consistency as part of the conversation. You can guarantee that the Palo Alto sales force will have that loaded in their pocket and be ready to talk about it with their customers.</p>
+<p>ES: Got it. So it sounds like there's been availability of this newer version for 18 months, but like you were saying, not everyone goes out and buys it day 1.</p>
+<p>TG: Right.</p>
+<p>ES: So they still have a couple of years to a few years, it sounds like, to benefit from new customers. What about existing people who did buy it over the last 18 months? It's my understanding they can buy the firewall, but they need to activate a subscription to fully get the benefit of PQC. Is that right?</p>
+<p>TG: Well, okay, so this is an important part of how Palo wins and how Palo drives additional pricing. So let me go into that. Let me use the firewall as our base. That is one of their most solid go-to-market strategies. Existing Palo customers who have been firewall consumers for the last 10, 15 years plus, what Palo's done is they've built this cloud security suite called CDSS. And the way that that works is each capability is a subscription cost. So if I buy a $1 million firewall and I want to do what I was saying, break and inspect, the threat protection, advanced threat protection cost me 30%. That's how much they sell this subscription for of the base cost of the firewall. If I'm selling a $1 million piece of hardware and this threat protection subscription, now the customer is paying $1.3 million. So they have about 10 subscriptions. So you can imagine from a Salesforce perspective that as they layer those subscriptions on top of that piece of hardware, they gradually increase the price. Second is a bundling strategy. So once you hit 2 subscriptions, it's sort of like the concept of small, medium, large fries at McDonald's. You buy the small fries, it's 69 cents. You buy</p>
+<p>12/11/2026 at 05:18 AM UTC</p>
+<p>the medium, it's $1.19. To go to the large, it's $1.29. So they have a bundling strategy where if somebody's buying 2, for a little bit more, let's get you these 4, right? So that is one of their key strategies. Very, very successful. And it's not just a sales strategy. These are core components in any cybersecurity portfolio that you really need, right? So it's not just cost, it's also huge customer security outcomes, right? So it's a very easy conversation to have with your customers. And then they will long-term take those type of activities and start talking enterprise licensing agreements and they will use those enterprise licensing agreements to structure in services and so. From the sales motion perspective, the firewall is truly a platform with additional software capabilities that you can add on and build into an enterprise service agreement, a multi-year enterprise service agreement. So really, really strong sales motion. And I would say that once Palo's embedded, I don't know that I have ever seen once that they have gone back and lost it. I always sold it to very large enterprise scale. So I had never seen that somebody has come back and usurped them once that potential has fully realized itself. At the SMB, at the medium market size where cost is very important, there's a lot more vendor churn. But at the enterprise level, once Palo Alto is embedded, they stay there for quite a long time.</p>
+<p>ES: Yeah, that's really helpful insight into how Palo Alto works in terms of the sales motion. So I'm curious, do you think Palo Alto salespeople go out, given all the headlines, and do you think they go out to their accounts and say, hey, we have a super PQC package subscription you could buy that will work with your new firewall if you bought one in the last 18 months and they could get that uplift?</p>
+<p>TG: Yes. It's all part of the, you know, similar conversations. And one thing I give Palo Alto a lot of credit is there's very little ambulance chasing. So those conversations have probably already happened. And depending on whether it's a highly regulated industry or the concerns of the CISO and where their budget is, they may or may not have paid that much attention to it. But when something like this happens, you're not going back and doing that ambulance chasing, you're just going back and sort of refreshing the conversations that you already had, or customers in a lot of cases will reach out to just kind of warm that conversation back up that they've already had.</p>
+<p>ES: Yeah, and you gave us that very helpful example of, say, with a $1 million firewall sale, they might sell a 30%, so $300,000 on top of that subscription. So when a salesperson goes back to them and says, hey, we have this new PQC or PQC product you can buy, does that $300,000 go up or does that happen in renewal? That $300,000 might go to $330,000, how does that work?</p>
+<p>TG: Yeah, well, it kind of matters what subscriptions that they had before. So I don't think that PQC... and don't get me wrong, it's been a minute... but I don't think that PQC is a specific subscription unto itself. The observability and the break and inspect is, I think, part of the advanced threat protection or something like that. And so if they did not have that subscription already, you would want to go talk to them about it and, hey, you guys have this capability already, let's turn it on for you now. Here's a 30-day eval, make sure you're happy with everything. And then, depending on when their renewal is, that may get wrapped into the new renewal. Or if it's urgent, they could do a separate procurement for that. But most of the time it goes into the new renewal. Yeah.</p>
+<p>ES: Got. And those renewals, so you mentioned the $300,000, is that typically $300,000 per year for 3 years, or is that $300,000 over 3 years typically with $100,000 each year? And what's the typical renewal length?</p>
+<p>TG: Each firewall subscription is 30% a year. Look, these are all list prices. Discounting is very specific to the customer. I couldn't ever give you a number because things are very variable, but depending on the size and growth and how many subscriptions they're consuming, there's flexibility in that. But the baseline is 30%. They could have upwards of 6 or 7. So you think about... I start with my, and this is why they see such great growth, is I start with my $1 million firewall. I have all these capabilities I may or may not have paid for, and when there are pain points that come up, the salesperson and the SEs get to say, hey, you already have those capabilities, you just need to enable it. And that's an upsell. So they could have 6 subscriptions and that firewall that was $1 million is now $2.8 million or whatever it is.</p>
+<p>12/11/2026 at 05:18 AM UTC</p>
+<p>ES: Right. And is renewal, how... what's typical contract length? Is it 1 year, 2 year, 3 year?</p>
+<p>TG: I think everybody wants to try to get at least a minimum 3 year. Depends on the customer. Some customers will just do 3 years up front. Some will do 1 year with multi-year renewals. But during that cycle, this is why enterprise agreements work so well is when you build that enterprise agreement you are locked into that year's pricing. Anyway... I started thinking maybe I'm going a little bit too much detail here. But the 3 years is designed to have the maximum benefit for the customers. And then, of course, they'll sign a 5-year if the customer really wants to.</p>
+<p>ES: Okay, that's really helpful. And just 1 last question on PQC, because I do really want to get to some of the other topics on Palo Alto, but I'm just curious, how do you think Palo Alto compares to other major vendors in terms of benefiting from transition to PQC?</p>
+<p>TG: I think they did a great job. Like I said, it's all about the observability. So if you think about PQCs and why cybersecurity appliances aren't necessarily the best place to apply PQC replacement, because they're things like their certificates, their website certificates. So it's just a 1-time cert that you buy from 1 of the public vendors, and then you're kind of done. And so the key is finding where all those certificates are and getting them updated and replaced as quickly as possible. Like I said, Palo did a great job. They had a wonderful cryptographer. He recognized the importance of this years ago, and they took it seriously, and it's very much part of the platform. The observability is very much part of the platform.</p>
+<p>ES: Okay, wonderful. And let's move on to the other portion of the topic today, which is how do you assess Palo Alto's progress towards becoming the leading AI security platform?</p>
+<p>TG: Yes. So here's what I want to say. We talked about the network security. Here's what's very important for Palo is they have a massive install base and that has been their pivot to everything else they're doing. But you know, and if you heard the way that I talked about the network security, it was very clear this is a platform. But there is a little bit of a stretch that the entire Palo Alto corpus of products is a platform. I would say they have a really good set of capabilities, but they're all maybe not as deeply integrated as they could be. So network security, you manage it from one piece of software. Everything else is machine learning layered on top of the firewall, really great platform. So then we go into the SOC, which was a slow set of acquisitions to build into this one platform, you know, Cortex XSIAM, the Cortex platform. And that was sort of the one of the natural places to embed AI. So that sort of SOC endpoint security, all of that is sort of their next layer, their next platform layer. Then you have cloud security, which again, that's a sort of, you know, they integrated it with the Cortex platform in some ways, but it's kind of its own domain and can be quite challenging to manage, and so embedding AI in there was challenged. Then they've bought, you know, what they've rebranded as Idara, and that's identity, and now they're going into this observability. So when you talk about it like that, you can kind of see that the portfolio is wide, but it's really not this deeply integrated platform. And I say all this to lead into AI security because AI security has its place in each one of those verticals. And so this is for me, and maybe I'm just the odd duck out here, but for me, if I'm a customer and I'm looking at my AI security, I'm a little worried that to get to what I need to protect my AI, that the first thing that has to happen is I'm buying other product portfolios first. Right, like there's some AI that's embedded in the firewalls, which is a super easy sale. When we started with AI access, it was a lot of customer adoption very quickly. Then when you start going into, you know, AI agent security, they bought Koi for that. They've kind of merged that with their observability acquisitions. And so now you have a little bit of this floating out there AI security tools that you have to buy. And then you have your AI SOC, which is embedded in the Cortex platform. And so all of those put together, like if I were to take the AI security and map it out, they've done a fantastic job at their acquisitions. The risk that they have is cost. If I'm a customer and my cybersecurity costs have done nothing but go up, I'm the CISO. I'm trying to figure out where's my budget coming from? How am I going to get the maximum bang for my buck in AI security? And the salesperson, you know, shows up at my door with a $2 to $3 million bill, and now I have to integrate all of these new technologies, I'm going to be hesitant. Right. So the area that they're most successful with in AI security is for the customers who've already made</p>
+<p>12/11/2026 at 05:18 AM UTC</p>
+<p>that decision. Like Palo is who we're going to use to protect our enterprise. And for them, it is simply subscription costs on top of the different products that they've already bought. For a customer who was primarily network security, the costs are going to be quite elevated. So I think there's some risks in that, where it adds deal friction because of complexities and integrations just to get to a capability that the customer actually wanted, which is just AI security. So hopefully that makes sense.</p>
+<p>ES: Yes, absolutely. And where do you see CrowdStrike as remaining stronger than Palo Alto?</p>
+<p>TG: They have from day 1, they have said we are agent or we are endpoint security and they've done a fantastic job at keeping that Falcon platform. They're sort of like if you don't integrate with Falcon, you're a bad acquisition for us. So again, there's still some friction. Like AI SOC, you have to have made sure that you already bought the next generation SIM from CrowdStrike. But most customers who have kind of doubled down on CrowdStrike, that portfolio is not as expansive. And so they're, you know, they're already doing XDR. So SIM kind of makes sense for them. So I think the overlay is a little bit easier. Now, how does that complexity work when they acquire Zscaler? It's probably going to bring in some of the same complexities for the network side that Palo experiences as well.</p>
+<p>ES: Right. Yeah, that makes sense. And that's helpful. And I also want to ask about the AI labs. Do you see the AI labs becoming Palo Alto's competitors, partners or both?</p>
+<p>TG: I think they will be partners. So, I'll use Google as a key example of this. Google and Palo are very close. And when Google bought Wiz, there was a lot of consternation because they were stepping into that world that Palo owned and Google really didn't have that much overlap with. But you kind of come to this similar place where, okay, we have this overlap in cloud security. And I'm not going to talk to you about my opportunities in cloud security, but there's other places that we should still be partners on and discuss. So how deep the AI frontier model companies get into cybersecurity is going to come into play. But I think for the foreseeable future, it's going to be partnership with some competition and over time that competition will increase. And then you start to get to the 3 to 5 year mark and things get very fuzzy. But anyway, that's a long way of saying, I think for the foreseeable future, they're still going to be very close partners.</p>
+<p>ES: Okay, yeah. And what do you think of Palo Alto's strategy to acquire Applied Compute? What do you think they're trying to do there?</p>
+<p>TG: It depends on what they're going to do with it. The concept of Applied Compute is taking open source models and tuning them for customers. That was their whole business model. You come in, you tell us what you need, we're going to tune this model for you specifically for your enterprise, and then you can run it yourself. They have 2 choices on the table. They can continue down that path. And as the open source models get much more capable over time, maybe Palo gets its way into the AI market. I don't know that they'll do that. My suspicion is that they acquired it specifically to tune towards cybersecurity. Their benefit will be that instead of trying to run this 10 trillion token model for everything that you don't need, here is a much smaller model you can run on your own network and it's highly tuned for security outcomes. So I think that's where they're going to go. I don't know as AI experience across the industry increases. Right now, my perception is that for the majority of companies, running an AI model themselves feels very scary. The other thing that Palo could do is they could be hosted models themselves and get into the token business. I don't know that they're going to do that. They haven't really talked too much about what their strategy is going to be externally. So they have some options. I don't think that the labs see them as a threat right now.</p>
+<p>ES: Yeah. Do you think though that where Palo Alto might be partnered with some of the AI labs right now, they might usurp those partnerships with their own, like you said, models and their own products?</p>
+<p>TG: And it's such, there's such high churn in the AI world. I mean, look at what happened. The last 3 major model</p>
+<p>12/11/2026 at 05:18 AM UTC</p>
+<p>releases, you had Claude 5.0 came out and then OpenAI came out with Astra, and you look at the charts and there was this huge switch over to Astra. Anthropic took this huge hit and then Claude 5.5 came out and it balanced back out and then Google came out with this newest model and both Anthropic and OpenAI both took a hit and is unlike any technology I've ever seen where once you're embedded with something, it's very sticky. The AI consumers of the world seem to be going with what works best. Very quickly. And so if Palo can demonstrate that for cybersecurity outcomes, it'll happen. But the consumers, the enterprises, they're going to follow what is giving them the best outcomes for the money that they're spending. There is a hard thing to capture revenue as a specialist in an environment where tomorrow Anthropic could come out with a new model that just absolutely crushes what you're doing. So, yeah, I think that Anthropic and OpenAI and XAI, et cetera, I think they all look at it as we can iterate faster, and if something comes out and we see these new weights happening, we're going to iterate and integrate that into our next model.</p>
+<p>ES: Right. Yeah, things are changing very fast and capabilities are getting amazing. We only have a couple minutes here left, Todd, and I just wanted to give you a chance to mention anything that we didn't touch on that you think is important for us to know or anything you want to emphasize.</p>
+<p>TG: Yeah. A couple things. Just, I talked about, you know, Palo has some risks, right? There are risks in complexity. There are risks in their growth strategy. Being a merger and acquisition strategy, they've done very well. They've moved into a lot of new categories. I worry that that train comes to an end, you know, very soon, actually. I don't know how many more categories they can buy their way into, and so certainly not this year because they're recognizing all their M&amp;A activities this year. They had some big ones. What happens to their growth in 28, 29? I worry about there's not any more big targets left. And again, the cash will surprise you every time. But I worry that we're reaching the end of that. And other vendors like CrowdStrike and Zscaler who have built organic growth in their areas and are very, very strong, you know, have the opportunity to outpace selling the better tech. So that would be if I could leave everybody with, is the music going to end at some point with the acquisition targets? Is there going to be a chair for you when that music stops, right? And so timing that, if we go back and look historically, it happened to Cisco, happened to HPE, it happened to Juniper. I mean, every single company who has bought their way into growth reaches a saturation point. So that would be not a worry about the health of the company long-term because they're very healthy, but it's when does their current strategy not produce the same outcomes that they are going to have this year?</p>
+<p>ES: Right. That makes a lot of sense. And you gave us good food for thought there, Todd, to end with. Really appreciate, again, your time and helping us understand all this better.</p>
+<p>TG: Absolutely. Thanks for your time. Thank you everybody for joining our call. It was a great conversation.</p>
+<p>ES: Yes, thank you, everyone. Take care. Bye.</p>
+<p>DISCLAIMER: The statements or opinions expressed today are those of the Advisor and not Guidepoint, who disclaims all liability for the content provided. The Advisor may not disclose material nonpublic or confidential information or any information that would cause the Advisor to breach any duty or obligations. Guidepoint is not a registered investment advisor and the information provided is not intended to constitute investment advice.</p>
+<p>12/11/2026 at 05:18 AM UTC</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
