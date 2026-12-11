@@ -1,0 +1,187 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.11 | AC | LLM | DeepSeek Pre-IPO Deep Dive: Inference Efficiency, Domestic Chip Adaptation and $250B Valuation Questions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.11 | AC | LLM | DeepSeek Pre-IPO Deep Dive: Inference Efficiency, Domestic Chip Adaptation and $250B Valuation Questions</h1>
+<p class="orig">原标题：DeepSeek IPO前本营调研发现：推理层工程效率极强，梁文锋在研究组织与技术聚焦上具备少见的克制与执行定力</p>
+<p class="tags">#llm #deepseek #ipo #ascend #inference</p>
+<p class="meta">AceCamp · 2026-12-11 08:37 · article 70570254</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>路透社 12 月 10 日报道 DeepSeek 拟于 2027 年 2 月初申请科创板 IPO 并寻求约 2,500 亿美元估值，但目前仍完全缺乏经审计多季度财报、资产负债表与现金流底座。</li>
+<li>单位推理成本曲线极具优势，2026 年 8 月高峰期输出提价 4.5 倍至 V4-Flash 9 元/百万 token 后 10 月单卡低谷毛收入达 $38/h；但阿里云采用固定授权费且 AWS 2P 模式不向模型厂商分成，开源推理框架亦加剧渠道截流与免费 C 端拖累。</li>
+<li>未经审计媒体口径称公司 2025 年净亏 9.35 亿元、2026 年 1–7 月营收 4.75 亿元且净亏 7.15 亿元，9 月 ARR 虽跳至 $10 亿但与实收现金存在显著落差，超七成算力投入高风险前沿训练（前 7 个月基建支出 110 亿元）。</li>
+<li>受美国 BIS 阻断东南亚海外算力租用影响，专家已将 DeepSeek 2027 年 ARR 增速预期由 3–4 倍下调至 2–3 倍；昇腾 950DT 预训练适配需 3–4 个月且缺断点续训，华为 2026 年承诺交付截至 12 月初仅兑现约十分之一。</li>
+<li>专家警告算力受限使国内超大模型迭代拉长至 8–12 个月、未来 6–8 个月与海外代差或扩大，且 2027Q3 Vera Rubin 普及将把降本重心从软件转向硬件；治理上梁文锋控制 75.3% 股权而外部 1,500 亿融资方无表决权且 5 年锁定，与幻方量化切割及“AGI 优先于利润”的目标函数是 IPO 必问红线。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>DeepSeek 在单位算力推理效率上构筑了行业罕见的成本优势，但商业模式同时受制于开源分流与渠道无分成、免费 C 端拖累综合毛利、超七成算力投入高风险前沿训练，以及美国 BIS 新政下的国产算力迁移瓶颈。</p>
+<h2>正文</h2>
+<p>据路透社 2026 年 12 月 10 日援引知情人士报道，公司正寻求约 2500 亿美元估值，拟于 2027 年 2 月初提交上海证券交易所科创板上市申请，目前尚未获官方确认——完全缺少经审计的招股说明书与多年度财务报表，导致存量资本回报、经营现金流、资本开支、非主营资产及关联交易等核心财务与治理底座均无法核验。</p>
+<p>结合官方已公开的推理系统与调价数据、工商股权变更记录、媒体援引的未经审计财务线索，以及<b>本营近 90 天</b>（2026 年 9 月 11 日至 12 月 10 日）的一线专家调研，已经可以给出清晰的结构性基本面画像：推理层工程效率极强、全公司商业化与资本回报闭环尚未验证、治理结构呈现“实控人强绑定与外部零话语权并存”。本文先拆解两项基本面的结构判断与证据缺口，再针对二级机构管理层路演提炼最应追问的六个核心问题。</p>
+<h2>商业模式（B）：五维结构判断</h2>
+<p>总体定性：DeepSeek 在单位算力推理效率上构筑了行业罕见的成本优势，但商业模式同时受制于开源分流与渠道无分成、免费 C 端拖累综合毛利、超七成算力投入高风险前沿训练，以及美国 BIS 新政下的国产算力迁移瓶颈。   维度 评测状态 已有证据支撑的经营判断 决定性证据限制（待招股书补齐）     定价能力 部分证据支持 推理成本曲线领先，但生态定价权受开源与渠道截流压制。2026 年 8 月官网推出峰谷计费，高峰期输出价上调至原价的 4.5 倍（V4-Flash 输出 9 元/百万 token，V4-Pro 27 元），仍低于国内外主流竞品；10 月官方披露 DeepInfer V4.1 Flash 单卡低谷毛收入达 38 美元/小时（本营 Mia Fu，2026-10-27）。但本营调研显示：阿里云百炼对第三方模型采用一次性固定授权费而非分成（四星专家 ⭐⭐⭐⭐，2026-09-17），AWS 采用 2P 模式不向模型厂商分成（四星专家 ⭐⭐⭐⭐，2026-09-15）；开源推理框架客观上降低第三方自部署门槛，且近期算力吃紧迫使公司筹划 C 端限流收费，面临“不提价压毛利、提价丢流量”的两难（五星专家 ⭐⭐⭐⭐⭐，2026-10-24、2026-12-02）。 缺少经审计多季度综合毛利率与 API 分部毛利率序列（媒体援引未经审计口径称 2026 年 1–7 月 API 毛利率 82.9%、综合毛利率 44.6%），缺少 8 月提价后的官方客户留存率与实际成交均价。   挣钱能力 暂无结果 单卡推理赚钱，但全公司仍处高投入亏损期，企业级商业化生态偏窄。媒体援引未经审计口径称 2025 年净亏 9.35 亿元、2026 年 1–7 月营收 4.75 亿元且净亏 7.15 亿元。本营调研显示，北美大型商用客户仍首选海外闭源模型，中国开源模型在复杂高精度大客户项目中存在明显差距（四星专家 ⭐⭐⭐⭐，2026-12-08）；国内大型金融机构生产环境更偏好阿里云等大厂托管企业版以获得合规与责任兜底（四星专家 ⭐⭐⭐⭐，2026-09-17）。 缺少经审计资产负债表、净资产、投入资本与年度净利润，无法测算存量资本回报率。   现金流落袋能力 暂无结果 官方开发者 API 以预充值按量扣费为主，理论上小额长尾客户回款较快；但媒体报道 2026 年 1–7 月实收口径营收约 4.75 亿元，而 9 月年化营收运行率（ARR）跃升至 10 亿美元（约 70 亿元/年），时点外推口径与真实已确认收入及现金回款之间存在显著落差。 完全缺少经审计现金流量表、经营性现金流净额、应收账款与预收充值款账龄、大客户及云渠道实际结算周期；近 90 天本营合资格专家纪要亦无直接回款账期验证。   再投资与资本效率 暂无结果 推理静态回本快，但全公司属超重算力投入且短期面临国产卡迁移损耗。梁文锋在年中投资者交流会以“推理设备 10 个月回本”锚定定价（本营 马戚 / Marcus，2026-07-24），但媒体口径显示 2026 年 1–7 月基建支出高达 110 亿元（2025 年全年仅 12 亿元），超七成算力投入训练，半年内两轮股权融资逾 1500 亿元。本营最新调研显示：受美国 BIS 新政阻断东南亚境外算力渠道影响，专家已将 DeepSeek 2027 年 ARR 增长预期从 3–4 倍下调至 2–3 倍；昇腾 950DT 预训练适配需 3–4 个月且异构训练缺断点续训导致损耗，专家判断 2027 年中旬方有望缓解（五星专家 ⭐⭐⭐⭐⭐，2026-12-02）；另有定性调研称华为 2026 年承诺交付截至 12 月初仅兑现约十分之一（新锐专家，2026-12-10）。 缺少经审计资本开支明细、自由现金流、增量投入资本回报、算力折旧年限政策（国产卡 3 年对比英伟达 5 年）及有息负债与可用现金台账。   长寿能力 暂无结果 长期需求空间大，但技术维护负担极重且面临代差与硬件降本双重夹击。2026 年 9 月 V4.1-Flash 发布即有序下线 V4-Pro，说明模型生命周期极短、持续研发刚性强。本营调研提示两项中期挑战：一是算力受限使国内超大参数模型迭代周期拉长至 8–12 个月，专家判断未来 6–8 个月与海外顶尖模型差距将扩大（五星专家 ⭐⭐⭐⭐⭐，2026-12-02）；二是推理降本正由软件优化转向硬件驱动，2027 年第三季度海外 Vera Rubin 芯片普及将大幅压低海外算力成本，压缩软件工程优势（四星专家 ⭐⭐⭐⭐，2026-11-25）。 公司成立仅约 3.5 年，缺少多年完整年度经审计营收韧性与回撤记录，缺少经审计研发费用占毛利比重。</p>
+<h2>管理与企业文化（M）：四维治理画像</h2>
+<p>总体定性：梁文锋在研究组织与技术聚焦上具备少见的克制与执行定力，首轮自掏 200 亿元体现了强个人利益绑定；但作为拟登陆科创板的公众公司，战略口径急转弯、与幻方量化的关联边界不透明，以及外部股东缺乏治理制衡构成了三道必须正面拆解的门槛。   维度 评测状态 已有证据支撑的行为与治理判断 决定性证据限制（待招股书补齐）     战略远见 暂无结果 正面行为：2025 年爆火后克制不做超级 App 投流、不做视频或 3D 等非主线业务，内部赋予 Infra 团队架构决策主导权，并提前布局 TileLang 与国产芯片生态（本营 Faby Luo，2026-07-24；新锐专家，2026-12-10）。制约与变量：2026 年下半年媒体报道其引入原高瓴合伙人严文韬出任 CFO（未官宣）、成立产品部并冲刺上市，组织扩张后小团队研究效率能否维持尚未经周期检验；且 2027 年策略高度受外部算力窗口牵制，尚未完全定型（五星专家 ⭐⭐⭐⭐⭐，2026-12-02）。 缺少经审计三年毛利额复合增速、海外收入占比与新业务商业化财务兑现记录。   诚信 暂无结果 未发现国内监管立案或已证实财务造假（2026 年 9 月美方安全机构与海外同行关于“模型蒸馏”的指责属单方指控，不构成违法认定）。核心履约检验点：此前长期宣称“不融资、不商业化”并于 2026 年 6 月宣布 V4-Pro“永久降价 75%”，但在随后半年内完成两轮逾 1500 亿元融资、8 月即大幅提价 3–4.5 倍并筹备高估值 IPO；DeepInfer 虽称开源但对核心存储与路由层闭源并设分佣门槛（五星专家 ⭐⭐⭐⭐⭐，2026-11-04）。 缺少近三年独立审计意见、会计利润与调整利润调节表、五年减值明细，以及与孵化母体幻方量化之间完整的法定关联交易披露。   专注与简单 暂无结果 业务边界目前保持在基础模型主线，未开展跨行业并购或重资产定制外包；但股权结构经两轮融资后已形成宁波程恩、首轮平台、杭州程砚（31 家外部合伙人，持股 17.265%）等多层有限合伙嵌套架构（天眼查工商变更，2026-11-19）。 纯财务穿透维度完全缺证：缺少经审计资产负债表，尤其无法核查半年内新涌入逾 1500 亿元巨额现金的管理方式、理财边界及非主营资产占比。   股东利益与回报 暂无结果 强绑定与弱制衡并存：工商登记显示 2026 年 11 月增资后梁文锋直接持股 25.60%、宁波程恩持股 49.70%，实控人仍握绝对控制权，且 6 月首轮个人自掏约 200 亿元体现深度绑定。但据媒体报道，外部 30 余家机构（含腾讯、宁德时代、中移动、中信证券等）全部通过持股平台间接持股，无直接表决权或董事会席位且附带 5 年锁定期；更重要的是，梁文锋明确将“做成 AGI 概率最大化”置于“利润最大化”之上（“只赚合理回报”“商业化是副产物”），该目标函数与二级市场中小股东对每股自由现金流的诉求存在结构性张力。 尚未上市，缺少公开市值、分红与回购记录、近三年经审计股权激励（SBC）费用与真实股本稀释口径，以及科创板上市后的公司章程与独立董事制衡细则。</p>
+<h2>二级机构管理层路演最应该问的六个问题</h2>
+<p>以下六个问题直接瞄准上述两项基本面评测中最决定估值与定价的证据缺口，并给出用于辨别管理层回应质量的信号标尺。</p>
+<h3>收入质量与 10 亿美元 ARR 的真实含金量</h3>
+<ul><li>直接提问：“媒体披露公司 2026 年 1–7 月营收约 4.75 亿元，而 9 月 ARR 突破 10 亿美元。请拆解 8 月提价后直连 B 端 API、云厂商授权或分成，以及潜在关联方采购各自占比是多少？提价 2.3–4.5 倍后，存量头部付费客户的次月留存与 Token 调用量变化如何？”- 为什么关键：若以传闻约 2500 亿美元 IPO 估值倒推，即便按 10 亿美元 ARR 计对应市销率也高达 250 倍，且 ARR 是高波动时点外推而非已确认年度营收。必须分清这波跃升是“一次性提价加短期热点脉冲”，还是可持续的企业级生产流量。- 判断标尺：正面信号是能清晰给出剔除关联方后的直连付费客户留存率、净美元留存（NDR）及非补贴真实单价；警示信号是只谈总 Token 调用量、开源下载量或社区热度，回避直连付费转化与提价后流失率。</li></ul>
+<h3>开源边界与云渠道分成：如何防止长期自我侵蚀</h3>
+<ul><li>直接提问：“阿里云百炼目前采取固定授权费，AWS 采取 2P 模式不与模型厂商分成，而同行 Kimi 已通过修订开源协议与绑定闭源推理组件向云厂商要求分成。DeepSeek 未来对旗舰模型（如 V5）和 DeepInfer 核心闭源组件的商业授权策略是否会转向收入分成？如果继续坚持低价与彻底开源，如何证明官方 API 与云厂商及自部署之间不会长期互相侵蚀？”- 为什么关键：这是决定 DeepSeek 定价权天花板的核心商业命题。目前“官方低价让第三方无利可图”的防线，在 2027 年海外硬件降本及国内大厂自研芯片降本后可能被击穿。- 判断标尺：正面信号是明确说明 DeepInfer 闭源组件（存储、路由、推测解码）的商业授权落地进展、大客户分佣条款执行力，或 Pro 与 Flash 差异化分层变现路径；警示信号是仍停留在“只要推理成本够低、别人部署不划算”的静态假设，拿不出应对云巨头自建基础设施的商业合约机制。</li></ul>
+<h3>1500 亿元融资款的算力账本、折旧假设与盈亏平衡点</h3>
+<ul><li>直接提问：“两轮合计约 1500 亿元融资加上本次科创板募资，未来三年在预训练算力、推理算力与数据中心建设上的资本开支规划如何拆分？国产卡（如昇腾 950DT）交付进度若持续慢于预期，以及国产卡按 3 年折旧对比英伟达 5 年折旧，会把公司的整体盈亏平衡收入线推高到多少？”- 为什么关键：梁文锋曾提及“10 亿美元营收现金流回正”是基于早期存量算力的静态账；一旦百亿至千亿级资本开支落地并进入 3 年加速折旧期，年度折旧与电力运维底座将成倍抬升，决定公司未来三年是迈向盈利拐点还是陷入长期自由现金流消耗。- 判断标尺：正面信号是能按“每新增 100 亿元算力资本开支对应的新增年折旧、所需最低 API 收入与目标回报率”算清动态账，并坦诚披露国产卡交付延迟的备选方案；警示信号是回避折旧年限与资本开支回报率，仅以“战略投入”“能买多少卡就买多少卡”作答。</li></ul>
+<h3>国产芯片全流程预训练的真实进度与中美代差底线</h3>
+<ul><li>直接提问：“公司在 2026 年 12 月开源了昇腾 950DT 的推理代码，但 0.5T Flash 推理跑通不等于万亿级 V5 预训练跑通。目前国产集群在预训练阶段的真实有效算力利用率（MFU）、故障回滚损耗和断点续训进展处于什么阶段？如果 2027 年上半年未能跑通纯国产预训练，公司维持国内领先与控制中美代差的备选方案是什么？”- 为什么关键：本营最新调研已明确指出，美国 BIS 新政切断境外算力租赁后，2027 年 ARR 增长预期受压，国产卡预训练适配是 2027 年最大单一变量，直接关系到 2500 亿美元估值隐含的“前沿模型持续迭代”假设是否成立。- 判断标尺：正面信号是给出可验证的阶段性技术里程碑（如万卡级集群连续无故障训练时长、V5 预训练启动时间窗，以及 Flash 加 Harness 垂类路线对收入的托底测算）；警示信号是把“推理端适配成功”等同于“全流程国产训练无忧”，或回避华为实际交付节奏与高带宽内存供应链瓶颈。</li></ul>
+<h3>与幻方量化的彻底切割及 1500 亿元现金的安全边界</h3>
+<ul><li>直接提问：“DeepSeek 早期近三年由幻方量化供血并共用底层算力与基础设施经验。请说明上市主体与幻方量化在历史 GPU 与服务器产权、萤火实验室资产、核心人员归属以及未来最新模型在量化交易中的优先使用权上如何做到完全隔离与公允定价？此外，账上逾 1500 亿元现金的托管与现金管理边界是什么，是否会在章程中明确禁止投向关联私募或高风险金融资产？”- 为什么关键：这是科创板审核与长线机构一票否决级别的合规与治理红线（对应诚信与专注简单两项硬约束）。在实控人同时掌管大型量化私募的背景下，任何模糊地带都会导致二级市场给予持续的治理折价。- 判断标尺：正面信号是承诺由独立第三方审计完整披露历史资产转让作价、建立零优先权与市场化定价防火墙，并在章程中锁定账面现金仅限存款、国债及主业算力资本开支；警示信号是以“历史渊源复杂”“生态协同”含糊带过，或拒绝在章程中对闲置巨额现金的投资范围设硬约束。</li></ul>
+<h3>“AGI 概率最大化”与公众股东回报之间的制度契约</h3>
+<ul><li>直接提问：“梁总过去多次强调‘克制利润’‘商业化只是做 AGI 的副产物’，且本轮外部股东通过持股平台间接持股、缺乏直接表决权。上市成为公众公司后，如果‘扩大免费开源与低价推广’或‘无上限投入高风险前沿探索’与‘保护公众股东每股价值与盈利路径’发生冲突，董事会和管理层将依据什么制度原则做取舍？核心研发团队的股权激励池与年化稀释上限是多少？”- 为什么关键：这直击投资 DeepSeek 最本质的治理命题——机构买到的是一家为全体股东创造复利现金流的科技企业，还是一个由二级市场资金长期补贴基础科研的开放实验室？半年前宣称“不融资、永久降价 75%”，半年后连续千亿融资、提价并冲刺 IPO，说明管理层需要向二级市场重新建立清晰、可预期、有约束力的资本配置纪律。- 判断标尺：正面信号是承认公众公司身份变化，明确将 C 端免费补贴上限、研发费用率中长期收敛路径，以及核心员工股权激励年度稀释上限写入治理承诺，并引入具备真实独立性的专业董事与审计委员会；警示信号是坚持“二级市场只需要信任创始人愿景，不应约束研发投入与商业化节奏”，同时拒绝明确特别表决权边界与股权激励稀释上限。</li></ul>
+<h2>参考来源与口径说明（更多内容来自AceBuddy调取本营独家数据库）</h2>
+<ol><li>Reuters / Zawya｜DeepSeek weighs $250bln IPO valuation, filing by early February, people say，2026-12-10。2. 每日经济新闻／天眼查工商变更｜DeepSeek千亿级融资工商变更落定，腾讯、宁德时代并列最大出资方，2026-11-20。3. 格隆汇／新浪财经｜两轮融资1500亿！6000亿估值谁来接，2026-11-19。4. 环球市场播报／The Information 转引｜DeepSeek前7月营收4.75亿元 较2025全年增长9倍，2026-08-26（未经审计媒体口径）。5. BT 财经／The Information 转引｜DeepSeek融75亿，82.9%毛利撑起5000亿估值，2026-09-24（未经审计媒体口径）。6. 本营 Jay Dong｜DeepSeek调研：2027年ARR增长预期下调，美国BIS新政促进国产卡适配，新一代国产卡预训练适配预计需3-4个月；中短期侧重Flash版本模型迭代，高质量行业数据赋能下国内Flash版本模型有望在单项能力上超越海外同类模型 – 昇腾/寒武纪/Kimi/智谱/Anthropic/OpenAI，2026-12-02，五星专家 ⭐⭐⭐⭐⭐。7. 本营｜DeepSeek调研：下一代8T参数V5模型将全流程采用纯国产芯片，通过国产算力补齐将中美模型差距稳定在 3 个月左右，2026-12-10，新锐专家（定性补充）。8. 本营 Jay Dong｜北美AI应用调研：2027年Agent Teams在金融、法律、工程制造及公共事业等领域可落地性探讨，开源模型与闭源模型在企业商业化落地侧对比 – Anthropic/OpenAI/DeepSeek/智谱/Kimi/Palantir，2026-12-08，四星专家 ⭐⭐⭐⭐。9. 本营｜AI 推理市场：推理降本驱动力由软件转向硬件，预计Vera Rubin 芯片普及可使算力成本降至目前的 20%；Token 降价对短期增量贡献有限，模型厂商通过增加 COT 长度变相维持收入，单任务成本并未实质下降 – 英伟达/谷歌/OpenAI/Anthropic/DeepSeek/智谱，2026-11-25，四星专家 ⭐⭐⭐⭐。10. 本营 Alex An｜DS调研： 技术演进、与国产算力适配、AI搜索、推理框架开源、harness进展机器人的GPT3时刻，2026-11-04，五星专家 ⭐⭐⭐⭐⭐。11. 本营 Mia Fu｜大模型生意怎么赚钱：Anthropic、智谱、MiniMax与DeepSeek的四本账，2026-10-27。12. 本营 Jay Dong｜Kimi、智谱及Minimax、DeepSeek等算力紧缺度对比，国产AI芯片在推理领域应用表现，地方政府补贴影响，2026-10-24，五星专家 ⭐⭐⭐⭐⭐。13. 本营｜头部CSP：AI技术在金融领域落地进展以及相应商业化模式，企业级AI Agent落地关键组件，安全与合规影响等 – DeepSeek/智谱/Kimi/Anthropic/OpenAI，2026-09-17，四星专家 ⭐⭐⭐⭐。14. 本营｜AWS调研：与OpenAI、Anthropic及GLM、Kimi、DeepSeek等不同类型模型厂商合作模式，金融行业等企业客户AI应用落地方式及模型选择标准，国内开源模型竞争力变化，2026-09-15，四星专家 ⭐⭐⭐⭐。15. 本营 Faby Luo｜梁文峰的思考: 开源的未来，模型对国产算力的反哺，以及训练的下一个方向，2026-07-24。16. 本营 马戚 / Marcus｜把DeepSeek的账算给你看：10个月回本、6倍利润、10亿美金回正，2026-07-24。</li></ol>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

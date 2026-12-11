@@ -1,0 +1,210 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.11 | AC | Cloud | Overseas Cloud Check II: OpenAI Slowdown Impact on Azure, Maia 300/400 and FDE Bottlenecks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.11 | AC | Cloud | Overseas Cloud Check II: OpenAI Slowdown Impact on Azure, Maia 300/400 and FDE Bottlenecks</h1>
+<p class="orig">原标题：海外云调研（二）：OpenAI增速放缓对Azure影响；自研芯片与模型进展；Foundry多模型策略；FDE落地时间与进展；MaaS与直联差异</p>
+<p class="tags">#cloud #azure #openai #maia #enterprise-ai</p>
+<p class="meta">AceCamp · 2026-12-11 16:36 · article 70570304</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>微软云（Azure）受访专家证实 OpenAI 当前 ARR 与 9 月基本持平、较其 Q4 目标低约 $100 亿，主因 GPT-6.2 Ultra 质量弱于竞品未带来用量跳涨，叠加大客户多模型策略下 Anthropic 与 Google 分流，Azure 正推进与 OpenAI 的逐步脱钩。</li>
+<li>新财年结算转为“上线总额封顶分成 + 云采购”，虽然 OpenAI 80%+ 负载仍在 Azure、保底盘面半年至一年内不会崩盘，但多云（AWS/Oracle/新云）分流已削弱增量优先供给，且受访者明确质疑其能否最终履约 $2,000B+ 承诺阈值。</li>
+<li>B 端护城河体现为全栈大总包折扣（IaaS/PaaS/SaaS/MaaS 打包折让最高 &gt;25%）与合规安全（GDPR/SOX 赔偿兜底及防模型厂商破产断供），虽然按量付费 TCO 比直连高 ~20%，但三年 EA 长约折扣后反更便宜。</li>
+<li>微软自研战略明确“不争第一、保供应链安全与控 CapEx”（仅将约 10% 算力用于自训）：MAI-Base 3 拟 2027H1 就绪，Maia 300 2027 年初规模测试并拟 27Q3/年底外销（在 M365 推理效能升 30%–40%），Maia 400 研发已过 1/3 拟 2027 年中测 Alpha/Beta。</li>
+<li>前线部署工程师（FDE）虽能将 AI 落地周期减半、可用率拉至 &gt;90% 及活跃度由 ~35% 提至 ~60%，但因复杂度极高且自研低成本软硬件尚未成熟，目前除超大型客户外一般企业难承受高额人头费，2026–2027 年中难放量，需待 FY28 起势。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<ol><li>OpenAI 增速放缓，GPT-6.2 表现不及预期且面临 Anthropic 与 Google 分流</li><li>自研 MAI 模型与 Maya 芯片定位“供应链安全”与“性价比托底”，不追求性能超越 NVIDIA 或 OpenAI，旨在通过自研替代方案降低成本并防止卡脖子。</li><li>FDE 团队（前线部署工程）成效显著，是拉动 Azure 算力消耗的核心引擎。</li><li>B 端竞争壁垒在于“全栈总包折扣”与“合规安全性”；大型企业优先选择 Azure MaaS 而非直连 OpenAI，核心诉求是业务连续性与规避供应商风险。</li></ol>
+<h2>正文</h2>
+<h2>专家观点</h2>
+<p>Q&amp;A</p>
+<p>如何看待当前OpenAI的ARR增速走势，以及该表现对微软产生了哪些层面的影响？</p>
+<p>当前OpenAI的年化运行率（ARR Run Rate）维持与9月份基本持平，环比未见明显抬升，同时较其公司第四季度设定的目标低（存在约100亿美元的缺口）。主要原因在于GPT-6.2 ULTRA推出后未带来预期的用量大幅跳涨；叠加自然年年底客户预算消耗殆尽，以及Anthropic与Google分流了部分B端API预算，导致现阶段增速呈现增长斜率放缓的走势。Anthropic急于在此节点启动IPO，核心因素除其自身现金流需求外，亦看准了OpenAI环比走平且低于预期的阶段性放缓窗口，从而抢占先机并放大了OpenAI的劣势。</p>
+<p>OpenAI公司对其表现的解释为第三季度收入增速超过100%，第四季度环比增速目标与第三季度保持在同一档位，并认为当前走势主要受年底企业账单确认延迟影响，同时DOt等新产品的免费期大致持续至2027年1月左右，免费策略压低了当期账面收入，但底层真实需求并未消失。从行业飞轮机制来看，以往“发布新模型-跑分优秀-用量跳涨-Token单价稳定”的路径正在承压。客观而言，OpenAI最新的GPT-6.2版本在模型质量上相对弱于自回归竞品及Google模型，加之模型面临降价压力、年底企业预算趋于谨慎，以及美国头部企业管理层出于供应链安全考虑推行“多模型策略”（涵盖开闭源），导致Anthropic与Google分流了市场份额。</p>
+<p>OpenAI早期与微软保持B端与C端分工，随后切入B端，但受制于C端流量导向的基因，在企业级市场的渗透上较Anthropic具备先天弱势。</p>
+<p>若OpenAI出现业务走低或财务恶化，对Azure直接算力租赁业务及相关长期承诺有何具体影响？</p>
+<p>对算力业务的影响主要集中在增量需求，保底部分风险相对可控。然而，公司对其依赖度正逐步放缓并推进脱钩，保底层面的基本盘受损程度相对有限。<b>更为显著的影响在于保底之上的增量算力收入，</b>目前OpenAI已推行涵盖AWS、Oracle及新型算力云的多CSP策略，目前其云底层架构中约80%以上部署在公司，10%余部署在AWS Bedrock，后续AWS份额可能微幅提升，因此增量算力订单已无法确保优先供给。</p>
+<p>OpenAI的前景波动是否会波及Azure OpenAI Service及与客户的既有合作？</p>
+<p>对Azure OpenAI Service的影响相对有限且具备较强韧性。B端客户主要通过Foundry或EA（企业协议）调用MaaS API Token，针对GA等大型企业客户，通常采用绑定IaaS、PaaS、SaaS底座、MaaS以及各SaaS Copilot的三年期EA合约打包交付。该类大客户粘性极高，迁移或替换成本巨大。因此，除非OpenAI的模型能力被Anthropic、Google等竞争对手大幅拉开代差，或GPT出现重大的数据合规及隐私安全风险等极端事件，否则OpenAI自身估值或经营层面的波动不会对Azure OpenAI Service产生实质性冲击。</p>
+<p>OpenAI增速放缓对公司的业务分成及M365 Copilot等SaaS产品的竞争力会产生哪些直接与间接影响？</p>
+<p>短期内分成机制依然存在，核心在于何时达到分成上限。OpenAI的增长虽在放缓，但仍保持正向增长，从分成边际角度来看依然为正向反馈，因此OpenAI增速放缓在分成端带来的弹性本身并非极其巨大。间接影响体现在M365 Copilot等SaaS产品的竞争力层面。M365 Copilot及其底层的Research、Analytics等预制Agents，优先且大量调用GPT的能力。若GPT迭代放缓、能力被竞争对手赶超，客户可能会对Seat采购量及渗透率重新评估。目前并未对此做大规模预测，一到两年内OpenAI的表现不会出现太大问题。应对策略主要是补足自研模型，并针对有上限的Azure进一步扩大再接入，目前来看对M365 Copilot等产品的间接影响整体处于可控范围内。</p>
+<p>公司与OpenAI在财季结算中的具体往来机制如何划分，一季度约100亿美元的相关金额如何构成？</p>
+<p>双方的合作以0,426/0,427财季为分水岭。在分水岭之前，双方存在三笔核心往来：公司通过自身的Azure AI Foundation以EA协议向B端客户销售GPT模型，向客户收取100美元时仅确认80美元收入，其余20美元作为分成回给OpenAI。在分水岭之后，该项分成模式不再执行，结算关系精简为两条：第一条是OpenAI架设在Azure之上的实际产品当季收入分成。此前按照固定比例分成，新财年开始后改为累计上限总额制，一旦分成金额达到上限，OpenAI将不再支付该项分成。第二条是OpenAI采购公司云计算服务的支出，涵盖云算力、其他云服务以及SaaS底层。由于OpenAI当前的市场地位和体量不会突然崩盘，最差情况下即便发生变动也需半年至一年缓冲期，且其目前80%以上的负载依赖Azure，断约将导致产品无法运行，因此其对云计算的持续订阅仍具确定性。<b>目前公司的主要存疑点并不在于OpenAI是否会持续贡献RPU，而在于最终履约总量能否达到2000多亿美元的承诺阈值。</b></p>
+<p>Foundry平台与MaaS及Copilot调用GPT之间的关系是什么，公司在AI平台化方面的整体策略与定位如何？</p>
+<p>MaaS（Model as a Service）仅是Foundry平台中的模型调用层。Foundry是客户调用模型全线条的平台大盘，除MaaS API Token外，还涵盖Agent Runtime、IQ（检索）、供应链与调用链工具、Machine Learning以及Other Services等模块。从Azure业务划分看，MaaS API Token与Machine Learning and Other Services两大部分的合总即代表了Foundry。Foundry为客户提供的是整合打包的平台能力，既支持API Token调用，也集成了安全治理评估、调用链工具、检索和Agent Runtime等服务。公司的AI整体策略并<b>非聚焦于单一模型的API调用或单一产品应用（如单个Agent或Copilot），而是在不同维度自下而上构建平台：模型调用层为Azure Foundry，Agent构建层有Copilot Studio，整体治理层有Agent 365。核心逻辑是先在各个独立板块构建子平台，进而横向打通数据，最终形成兼具模型层、调用层、Agent与Copilot层的AI操作系统</b>。在此架构下，底层自由选择或自动匹配1P与3P模型，上层调用各维度产品及Agent；若客户有进一步需求，可基于FD架构付费进行模型二次开发、微调小模型或定制专属Copilot与Agent Flow，以此构成高粘性的增值服务与核心壁垒。Foundry仅是未来宏大平台中的一个子平台，而MaaS只是Foundry其中的一部分。</p>
+<p>自研模型目前的技术进展、迭代规划、战略定位以及与外部领先模型的差距如何？</p>
+<p>自研模型的最底层基础模型为MAI-Base，不对外售卖。目前处于MAI-Base 2阶段，采用零蒸馏方案并使用自用训练数据，整体能力相比GPT-6略显逊色，尤其在复杂多模态与深度高端推理能力上弱于GPT-6.2以及Claude Opus新版本。按研发路线图规划，MAI-Base 3计划于2027年上半年（FY27 H2）完成准备，公司并不追求对标或超越行业当期最先进的旗舰模型，接受整体能力略逊于顶尖水准。</p>
+<p>在基础模型之上衍生出的通用推理及垂直模型包括MAI-Think（如采用MoE架构、激活35B参数、支持256K上下文的Think 1），以及针对代码、网络安全、图像、语音、决策等垂直场景的模型。这些垂直模型主要面向成本敏感的中小客户与C端用户，或在FDE场景中作为GPT模型Post-training后的补充灌入，主打性价比与多步推理能力，承接中高负载且对成本敏感的工作流，无需横向对标OpenAI或Anthropic的当季最强垂类模型。</p>
+<p>从战略定位来看，公司放弃了争夺模型绝对领先地位（Number One）的路线，核心在于避免巨额Capex与算力消耗在自训练上，仅将整体算力中约10%用于自训练及公司员工使用。战略重点转向通过自研模型确保平台完整性并防止“卡脖子”，通过分层路由机制应对不同需求：简单、通用任务调用MAI自研模型，高复杂度任务调用GPT或Claude。产品分层方面，M365 Copilot的Essential中小客户版及C端版本未来将全面采用MAI-Base、MAI-Think并搭配Maia自研芯片，而Premium高阶版本则继续采用外部当季最强模型并搭配NVIDIA最新一代芯片。目前因M365 Copilot Essential版本尚未完全面世，MAI自研模型在M365中的大规模替换仍未完成。</p>
+<p>在第三方领先模型价格持续下行的背景下，持续推进MAI自研模型的战略考量是什么？</p>
+<p>推进自研模型主要出于生态完整性与供应链安全考量。AI生态体系构建中不能缺失自研模型板块。如果用户在云平台上调用的全部为外部第三方模型，将引发对供应商关系的顾虑；一旦与主要外部模型供应商发生合作纠纷或断供，自研模型能够保障平台底层能力不被完全制约，为客户提供必要的托底保障与选择灵活性。</p>
+<p>面对OpenAI和Anthropic等头部大模型实验室推出的廉价中小模型，云厂商在通用MaaS的API Token业务上如何定位自身优势并应对价格竞争？</p>
+<p>通用型、标准化API Token的未来发展趋势与传统IaaS类似，网络、计算和存储等底层基础设施在各大云厂商之间的技术差异并不显著，市场最终会走向拼价格与折扣的红海竞争。云厂商的核心竞争优势在于全栈产品的大总包捆绑销售策略。在公开价格表（List Price）层面，云厂商的API Token牌价与头部实验室并无显著差异甚至基本持平；但在销售实践中，客户通常会采取打包采购模式，同时采购AI API Token、Copilot以及底层的IaaS、PaaS和SaaS基础设施。依托传统IaaS、PaaS和SaaS业务的高毛利空间，云厂商能够在整体大总包方案中提供分档的二次折扣，公司折扣档位涵盖5%至10%、10%至15%、15%至20%、20%至25%以及25%以上。经总包折扣穿透计算后，云厂商的图像模型或底层推理模型成本至少不高于甚至低于OpenAI或Anthropic同期的垂直类模型。这种依托全栈生态提供深度折扣的能力，是独立前沿大模型实验室所无法实现的。</p>
+<p>企业直接调用OpenAI API与通过Azure OpenAI服务调用同一款GPT模型相比，实际采购与使用成本存在哪些差异？</p>
+<p>两种形态的实际拥有成本因部署模式、安全合规要求及合约形式的不同而存在显著差异。在按量付费（Pay-As-You-Go）的全球标准模式下，单Token的公开标价与OpenAI直连基本一致，但企业通过云厂商调用时需叠加Private Link、VNet、审计、数据出站、SLA支持以及CMK等网络与合规组件，整套配置落地后，总体TCO通常比OpenAI直连高出约20%左右；在日志全留存、高隔离级别的高监管场景下，TCO溢价可能超过20%。在数据驻留（Data Zone或Regional）模式下，若要求数据严格驻留在欧盟或美国等固定区域，云厂商渠道价格表中的Token单价会上浮约10%。在预留吞吐量模式下，成本并非以单纯的Token单价核算，而是基于容量预留计算；若企业随用随开且使用时间短，PTU成本高于按量付费；若采用月度或年度承诺用量的预留方式，尽管基准价格明显高于OpenAI直连，但享有深度折扣，在保障高利用率的情况下，折算后的等效Token成本甚至低于OpenAI直连的长约模式，但若客户利用率低、业务波峰波谷波动过大，成本则会上升。在企业长约模式下（如三年期EA协议），叠加二次加权折扣后，头部大客户可获得深度折扣，锁定三年期RPO后的净成本反而会低于直接与OpenAI签署的长约。综合来看，按量付费模式下云厂商的TCO相对偏高，但深度绑定云生态及SaaS的大型企业通过长约与总包折扣能够实现更低的综合成本。</p>
+<p>欧美成熟企业在选择通过云厂商MaaS调用模型还是直接对接OpenAI API时，核心决策考量是什么？</p>
+<p>成本并非欧美成熟客户的核心决定因素，业务连续性、架构稳定性、安全性以及避免供应商锁定才是关键考量。AI本质上构建在云基础设施之上，即便企业停止使用AI，底层的云服务依然不可中断，具有长达十余年的系统沉淀。对于大型企业客户而言，将AI架构搭建在云平台之上，不仅能够确保业务连贯性，还能获得云端既有的稳定性、安全合规保障以及可持续性。此外，依托云端平台化架构（如Azure Fabric），若单一模型厂商发生服务中断或经营危机，企业能够在同一云架构下快速切换至Anthropic或云厂商自研模型，而无需经历与新的前沿实验室重新商务谈判及系统整体迁移带来的巨大时间成本与业务风险。<b>因此，保障数据连续性、系统稳定性、安全合规底线，以及防止被单一前沿模型实验室卡脖子，是驱动企业选择云端MaaS的核心诉求。</b></p>
+<p>头部大客户在选择通过A公司调用OpenAI模型及AI平台服务时，核心考量因素与决策优先级是怎样的？</p>
+<p>欧美成熟市场的头部大客户在决策时，优先级最高的考量是安全合规性，例如萨班斯法案以及欧盟GDPR等法规的全面合规，这是最核心的竞争优势。排在第二位的是全栈数据的高效打通与业务赋能。企业通过Azure AI Foundry调用OpenAI的GPT，同时采用M365及M365 Copilot，所有IaaS、PaaS、SaaS与AI均构建在Azure底层云上。在进行模型二次开发、二次训练以及数据串联时（涵盖AGI生成数据及原始数据），能够更加直接、高效且快速地消除数据孤岛，将前中后台数据全面拉通，为企业的战略推演、预判、风险管控以及KPI提供有效支撑。排在第三位的才是成本。对于头部大客户，通过打包销售在折扣后不一定比直接与OpenAI签约直连更贵，甚至可能更具价格优势。在商务谈判中，获取更低价格的条款通常包括：客户需承诺每年消耗一定的用量，不仅包括API Token消耗，还需同步带动相应的底层Azure云资源用量，以及推动M365底座向E5或E7等更高级别版本升级，这是锁定客户的关键策略。</p>
+<p>FDE（Forward Deployed Engineer）团队在推动企业AI落地方面的实际业务进展与量化成果如何？</p>
+<p>落地项目中，模型二次开发/微调/部署与M365 Copilot规模化试点落地各占约1/3，剩下是AI Agents、AI安全、AI治理、数据隐私及其他定制化服务。</p>
+<p>非财务指标方面：第一，AI项目落地周期显著缩短，周期缩短了一半；第二，由FDE协助上线的生成式AI项目（包括二次开发模型和智能体），生产可用率超过90%，而客户自主上线模式的可用率仅刚过80%；第三，有FDE驻场的企业公司，Copilot与Agent的用户活跃度占分配席位的比例提升至接近60%，无FDE时仅在30%多接近40%；第四，在覆盖的客户中，平均每家新增2个以上AI业务场景，而同层级无FDE的客户平均仅新增0.7至0.8个场景。对FDE模式持坚定加注态度，未来定位由标准化模式覆盖行业以追求低成本，由FDE高附加值驻场模式跑通高价值产品（如Premier版本），确保客户深度使用并拉动底层Azure云消耗。</p>
+<p>Azure AI Foundry的商业化定位与未来客户渗透预期是怎样的？</p>
+<p>Azure AI Foundry本身定位为平台和接口端点，不向客户单独收取基础平台费。企业接入后，可自主选择模型、机器学习以及其他服务，收费模式根据客户具体需求决定，标准化内嵌服务与额外高附加值定制服务采取按需分项收费。因此，Foundry的商业前景本质上反映在Azure中圈层业务中的MaaS API Token加上机器学习及其他服务的增长走向。在渗透率预期方面，S500大客户渗透较高；在企业客户体系中的非S500客户群体中，目前Foundry的渗透率较低。</p>
+<p>自研芯片Maya 300的部署规划、出货量预期、对外销售节奏及定位是怎样的？下一代Maya 400的研发进展如何？</p>
+<p>在Maya 300芯片方面，整体规划如下：</p>
+<ul><li>集群部署与测试：按强制要求，将在2027年日历年年初完成大规模集群化测试部署。- 对外销售节奏：原硬件路线图规划在2027年日历年年底才可能对外销售，以弥补对标Google TPU的短板（Google近两季度云业务高增速得益于对外销售TPU）。在2027年三季度具备对外销售的可能。- 性能与产品定位：在训练端，Maya 300相较于Ruby或B300仍存在差距；但在推理端，由于架构设计以及与M365 Copilot等后台的深度连接，单芯片推理效能提升了30%至40%，不过在跨异构办公环境或客户自定义环境下该优势会有所减弱。芯片定位与自研模型一致，并不追求超越或完全看齐NVIDIA同期的旗舰芯片，而是坚持“第一必须自有替代方案，第二不争细分领域第一”的思路，承认性能弱于旗舰卡，但凭借自研自建的成本优势，为价格敏感型客户提供低价选择。- 研发进展：Maya 400全周期研发进展目前在30%以上（约三分之一），预计在2027年中期左右推出Alpha/Beta测试版本。</li></ul>
+<p>FDE（前线部署工程）模式目前面临哪些落地限制？未来扩张节奏及行业前景如何？</p>
+<ul><li>目前阶段FDE无法大规模推广，当深入到客户现场进行定制化部署时，业务复杂度极高，公司在技术能力与行业理解上仍存在较大差距，在行业解决方案方面较Google仍有不足。- 自研软硬件成本支撑不足：自研Maya芯片与自研模型尚未能完全实现低成本化，当前FDE依然依赖最高端、最昂贵的服务配置；叠加上项目制管理中按人头和时间收取的附加服务费，除极大型客户外，一般中大型客户难以承受。</li></ul>
+<p>未来节奏与前景方面，2026年至2027年中期FDE放量的可能性不大。若自研模型与Maya芯片成熟，配合团队效率提升，预计在FY28财年进入快速成长期。从行业视角看，仅销售标准化通用模型难以促使客户真正深度使用并产生算力消耗，因此定制化的FDE模式是长期必然方向，但取决于各厂商的资金耐力与推进行业解决方案的决心。</p>
+<p>在FDE尚未大规模启动的背景下，MaaS与直连模型API相比具备哪些核心差异与竞争优势？</p>
+<p>即便不考虑FDE和打包折扣带来的成本优势，MaaS相较于直连核心优势在于底层合规与安全保障：</p>
+<ul><li>合规与数据安全保障：通过成熟平台调用能够确保符合GDPR、萨班斯等法规标准。同时，服务条款中明确承诺，若调取客户数据用于再训练或发生泄露将承担巨额赔偿。该机制延续自过去十余年的云服务体系，客户信任度极高。- 应对模型厂商系统性风险：面对OpenAI、Anthropic等纯模型初创企业，大客户出于审慎考虑，担忧AI泡沫破裂、债务违约或破产等不可预见风险。成熟的大型CSP具备较强的抗风险与业务兜底能力。</li></ul>
+<p>因此，从保守、安全及稳定性的角度考量，大客户在不优先考虑价格的前提下，更倾向于支付溢价通过成熟CSP平台调用模型，而非直接与模型商直连。在客户的考量权重中，合规安全与业务连续性居首，价格因素仅排在第三位。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
