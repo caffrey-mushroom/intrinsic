@@ -1,0 +1,324 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.11 | TB | Software | Banyan Software Permanent VMS Rollup Primer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.11 | TB | Software | Banyan Software Permanent VMS Rollup Primer</h1>
+<p class="orig">原标题：Banyan Software</p>
+<p class="tags">#software #saas #ma #financials</p>
+<p class="meta">Third Bridge · 2026-12-11</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>Banyan Software采取“永久持有、永不出售”（buy-and-hold-forever）模式收购B2B垂直行业软件，目标锁定年收入300万至1,000万美元、符合Rule of 40、具备高粘性任务的细分龙头（避开国防、博彩等争议行业）。</li>
+<li>公司上一财年收入规模达4亿至5亿美元，年增速超20%（内生与并购混合驱动），EBITDA利润率高于31%至40%的行业均值；在永久软件并购赛道排名第二，仅次于上市龙头Constellation Software，领先Valsoft（2.5亿-3.5亿美元）及增速最快的Beacon（1.5亿-2.5亿美元）。</li>
+<li>收入结构中91%-100%来自所收购企业（其中81%-90%为经常性SaaS订阅收入），区域分布为美国31%-40%，加拿大、英国及澳新地区各占11%-20%，重点覆盖医疗（Medtech Global、Medicat、Atamis）、教育、政务、金融与物流。</li>
+<li>区别于传统PE的强力裁员剥削模式，Banyan承诺100%现金收购并保留品牌与团队，同时在总部层提供销售、法务、财务及本地软件向云端SaaS迁移的运营赋能，其庞大的专有自建项目搜寻管线（acquisition engine）是核心成长引擎。</li>
+<li>核心下行风险包括AI降低定制开发门槛导致部分非高合规软件被企业自研替代（软件大宗化），以及私募股权纷纷推出行业聚焦且承诺长期持有的“混合型永久资本”rollup基金，在估值与品牌诉求上同时挤压Banyan。</li>
+</ol></section>
+<div class="body">
+<p>Primer • 3 Nov 2026</p>
+<p>Companies: CSU CA</p>
+<p><b>Expert</b> Former Senior Executive in Strategy &amp; Operations</p>
+<p><b>Eshita Verma (Analyst)</b> — Third Bridge Sector Analyst</p>
+<h3>Agenda</h3>
+<ul><li>Over 10 years' experience in the software technology space</li><li>Over four years' experience at Banyan Software (left within the last year)</li></ul>
+<h3>Introduction</h3>
+<p><b>Analyst</b>: Please could you state I agree or I disagree to the following statement: You understand the definition of material non-public information and agree not to disclose any such information, or any other information which is confidential, during the Primer Interview today.</p>
+<p><b>Expert</b>: I agree.</p>
+<h3>Questions</h3>
+<h3>Could you describe what Banyan Software does and the products and services it provides?</h3>
+<p><b>Expert</b>: Banyan Software is an acquirer of niche vertical software companies or enterprise software companies and focuses on a buy-and-hold-for-life model that supports the sellers in transitioning out of a business with the promise to look after the business indefinitely, both the employees and customers.</p>
+<h3>What is the value proposition of Banyan Software's products and services? What problem is the company looking to solve in the market?</h3>
+<p><b>Expert</b>: The thing is that protection of legacy for business owners. This differentiation is to provide that forever home, that promise to never sell, that promise of investment and support of the business to help grow it into the future and maintain brand, people and customers.</p>
+<h3>What is the full range of industries and business sizes that could use Banyan Software's products and services? What is the company's customer TAM?</h3>
+<p><b>Expert</b>: Basically, the shorter list is what it doesn't cover, certainly software, obviously. The software in any of those industries, any of those scales and sizes, always B2B, so now B2C and it doesn't operate in specific sectors such as defence, adult, iGaming, anything that is morally ambiguous, it stays clear from.</p>
+<p><b>Analyst</b>: You mentioned that the company typically works with enterprise software companies. Could the company acquire or invest in small-, medium- and large-sized software companies or is there any limitation?</p>
+<p><b>Expert</b>: Small and medium. Typically, you wouldn't see them acquiring large companies.</p>
+<p><b>Analyst</b>: Could you define small-, medium- and large-sized company for Banyan using any quantitative metric of your choice?</p>
+<p><b>Expert</b>: Small and medium enterprises in the UK, anything up to 250 employees. Anything that sits within that bracket, is not really a lower-end minimum in terms of people but, obviously, from a revenue perspective, that probably looks like revenue somewhere between USD 100m and 200m is probably an approximate ceiling. There wasn't a clearly defined level, but it probably looks like that.</p>
+<p><b>Analyst</b>: Is there any limitation based on the company sizes that Banyan can work with?</p>
+<p><b>Expert</b>: No. Just to be clear, there are two elements to what Banyan does. It's like, it acquires companies, but then it operates these companies afterwards. I guess it's like, are we talking about the limitations of the companies that they would acquire or the limitations of the customers that their companies would serve?</p>
+<p><b>Analyst</b>: If both make sense. Is there any limitation based on company sizes that Banyan acquires?</p>
+<p><b>Expert</b>: Yes. That's what I meant by probably somewhere between USD 100m and 200m. Probably, somewhere it would be around the ceiling, but obviously, that investment aperture is changing as they are growing. It's very rare that they would acquire companies at that end. That's probably where you would put the cap.</p>
+<p><b>Analyst</b>: What are the software categories or industries that the company typically works with?</p>
+<p><b>Expert</b>: It was industry-agnostic, other than those industries that I highlighted in terms of from a moral perspective, what they would stay away from. I think where they found most success and the stronger contingents of portfolios were, which goes back to the investment thesis, which I am sure we will get into later, which is acquiring mission-critical software companies. That meant that although they are industry-agnostic, the happier hunting grounds were those industries that were also mission-critical to economies. Those kinds of industries in events like COVID weren't taking significant downturns. Healthcare, education, govtech, finance, transport and logistics, those were probably the key sectors.</p>
+<p><b>Analyst</b>: Are there any potential customers that Banyan Software don't cater to today but could cater to, in your opinion?</p>
+<p><b>Expert</b>: Yes, probably. ﻿I think they were becoming more open to that model as well. It's just in terms of businesses that operate with the transactional model. There were also very rare instances of non-software-based partners or organisations that fitted within a portfolio well. An example of that was in the fleet and telematics space and for transport. ﻿There was an acquisition of a company that didn't have their own software at all. They were a reseller of a hardware for fleet management and tracking that took care of the actual physical installations as well﻿.﻿ It's quite hands-on. It's just a process. That's probably a good example of openness to acquiring companies outside of the normal remit that makes sense for particular portfolios.</p>
+<h3>Could you profile Banyan Software's typical target customers within the discussed range of industries and business sizes? What is the company's sweet spot?</h3>
+<p><b>Expert</b>: Sweet spot is probably an organisation anywhere between USD 3m and 10m in annual turnover, operating in very clearly defined niche, long history and track record with their customers, steady growth. Profitability, I think when you talk about the rule of 40 businesses, it would be a rule of 40 businesses. I think the preference was always still for growth over profitability, but that needs to be a good mix.</p>
+<p><b>Analyst</b>: How much revenue would you say is coming from the sweet spot of the companies that fall within the criteria you mentioned, in percentage ranges?</p>
+<p><b>Expert</b>: You are probably talking 91-100% of turnover.</p>
+<p><b>Analyst</b>: What might be split across 2-3 key industries that these companies operate in? You mentioned healthcare, education, finance, government tech, etc.</p>
+<p><b>Expert</b>: Probably each would account for maybe 0-10% of Banyan's operations in that top end. Maybe a slight outlier in one or two, like healthcare, where they had maybe a flagship acquisition. Banyan acquired a company in Australia called﻿ Medtech ﻿that was doing quite significant turnover in comparison to a lot of portfolio, so a landmark acquisition at the time. This is probably going back 18 months now.﻿ [In the past], maybe 10-12 companies in any given vertical was the most we would have in somewhere like healthcare. One large acquisition and that would also skew the percentage of revenue that's being generated from that portfolio. You would imagine that would diminish as the portfolio begins to grow.</p>
+<h3>Can you share any customer names that are either on Banyan Software's website or have been shared in the public domain?</h3>
+<p><b>Expert</b>: I think there are plenty that are publicly visible. ﻿Medtech Global was a big one that I mentioned in Australia﻿. ﻿Medicat﻿ was a big one in North America. That was actually the first acquisition of Banyan.﻿ There were a few acquisitions that were made in and around Medicat to support that as a mini ecosystem over in North America. It was in on-campus clinics and they built a bit of a stronghold foothold. I think they bought Medicat's biggest competitor, actually, at the time as well.﻿ They have got real market coverage of that segment. ﻿In the UK, [in the past], they didn't have anyone directly in healthcare per se, but they did own ﻿Atamis﻿, who would be procurement platform to the NHS. That was the preferred procurement partner, the NHS.﻿ That's healthcare.</p>
+<p><b>Analyst</b>: Could you describe the customers that the portfolio companies cater to?</p>
+<p><b>Expert</b>: It's a mix. We segmented the diverse clients based on the customers that they were selling into rather than the products that they offered. We had customers in finance. They were servicing banks and investment houses and other financial institutions. Healthcare was obviously servicing hospitals, private care homes, out-of-home care institutions, transport logistics for servicing big fleets, as well as businesses that depended on their fleet, such as telecoms companies, for example or teams with big field team workers. Other industries, education, obviously, servicing all the way from kindergarten up to university in terms of those age groups. Just checking off who we have gone through, transport, healthcare, education, finance. There's another one I have mentioned earlier. That's one of our big ones.</p>
+<p><b>Analyst</b>: Could the company cater to small-, medium- and large-sized customers or is there any limitation?</p>
+<p><b>Expert</b>: Generally, no limitation. I think the limitations will get smaller as well. You have some instances where these products are typically quite complex and they are not generally going to be built for a smaller customer, both because the onboarding and integration and all that takes up so much time and cost. Typically, a smaller customer wouldn't be able to afford that. It's not necessarily worthwhile for those providers. What we began to see in terms of the speed of product development that we were able to achieve with AI and things that kind of narrowed that window and self-service became more viable for a lot of these companies.</p>
+<h3>What are the key regions that Banyan Software derives revenue from?</h3>
+<p><b>Expert</b>: US, Canada, United Kingdom, Australia and New Zealand. Germany. Depending on how you have got it broken down, the Benelux, maybe as a region. Benelux is a combination of that. We treated it as one. The Nordics is probably the other key one. We had presence in lots of other places, but those were the most traction was established [in the past].</p>
+<h3>What might be the revenue split across each region, starting with the US?</h3>
+<p><b>Expert</b>: 31-40% US. 11-20% Canada. 11-20% UK. I am already running out of points. 11-20% Australia, New Zealand. 0-10% in [Germany, Benelux and Nordics each].</p>
+<p><b>Analyst</b>: What would you say are the top three revenue-generating states within the US?</p>
+<p><b>Expert</b>: State level. I don't think I have that granular level of information. I don't think it's also not anything we have thought about either. We didn't really focus on at the state level. It was more industry-focused. Atlanta is probably a bet. I think we had another company then and that first company Medicat was from there. I would just be guessing otherwise.</p>
+<h3>What are Banyan Software's core revenue-generating product or service segments?</h3>
+<p><b>Expert</b>: Typically, it would be, obviously, software.</p>
+<p><b>Analyst</b>: Is Banyan Software offering any software for its acquisition targets?</p>
+<p><b>Expert</b>: No. Banyan's revenue is only derived from [acquisitions].</p>
+<p><b>Analyst</b>: Does the company derive revenue from any other streams within acquisitions, such as any operational procedures that it gets involved in that become a separate stream of revenue or any technology that utilises that also generates revenue?</p>
+<p><b>Expert</b>: No. Everything today is generated through acquisition.</p>
+<h3>Would 91-100% of the company's revenue come from acquisition?</h3>
+<p><b>Expert</b>: Yes.</p>
+<h3>What would you say is the revenue model for the acquisition segment? Would you say it's transactional [one-off purchase], reoccurring [usage-based payments] or recurring [subscription-based]?</h3>
+<p><b>Expert</b>: Recurring.</p>
+<p><b>Analyst</b>: How does Banyan Software earn money from the acquisitions? What is the revenue model?</p>
+<p><b>Expert</b>: Let's say transactional. Banyan owns these companies. It's getting into something later down the line, but just to help us get through this part to make it clear. Banyan acquires these companies. He owns these companies outright. Any revenue these companies make that's the revenue that Banyan makes. That is Banyan's revenue.</p>
+<p><b>Analyst</b>: Does Banyan charge just an administrative or a management fee or is there more of an equity stake arrangement with the owners where the company gets a certain percentage of profits as well?</p>
+<p><b>Expert</b>: Banyan owns 100% of the business. It gets all of the profits.</p>
+<p><b>Analyst</b>: Does Banyan Software charge the companies a fixed management or administrative fee on top of the profit?</p>
+<p><b>Expert</b>: Ultimately, what's happening is Banyan owns company A, company A operates its own P&amp;L for those profits and extra cash in bank is swept up and Banyan takes that. Realistically, it's generating all of its revenue through these companies. It's transactional. The majority of which is recurring software revenue. It's then, in one way or another, filtering back up to Banyan and that's how it works.</p>
+<p><b>Analyst</b>: Would you say that, based on your definition, the revenue model would be reoccurring as the company gets a different amount of payment from each of those acquired companies based on the percentage of its revenue and P&amp;L?</p>
+<p><b>Expert</b>: No, because I think the confusion here is you are treating Banyan's operating companies with Banyan. It's entirely separate. They are wanting to save, it's just money moving within that. Where the money is actually coming from is recurring revenue from the end customers of each of these portfolio companies.</p>
+<p><b>Analyst</b>: For the software companies, the revenue model is recurring. Would it be recurring revenue for Banyan?</p>
+<p><b>Expert</b>: No. I would stick to recurring.</p>
+<h3>Could you provide a use case for the acquisition segment? What does Banyan Software provide as a company to its acquisition targets? Could you outline an exemplar customer journey of the end-to-end process?</h3>
+<p><b>Expert</b>: I am just looking at what I think you are trying to get out of this because maybe our company is 81-90% recurring revenue and then 11-20% is reoccurring or transactional. There are other revenue streams that sit within these companies. I will give you the example. Company A, the owner is looking to exit and maybe he is just looking for another company to help support their growth in the future. He's run out of ideas or needs help in a certain area. He is kind of hit a stagnant level or he is looking to retire. Doesn't want to sell to private equity or a trade buyer because he doesn't want his business to just become like a profit at all costs, ripple of the team or product out and all of the negative things that come with it and actually cares about what happens to the business. Banyan acquires a typical company or owner sell to Banyan 100% of their shares on day one. It's 100% on day one.</p>
+<p><b>Analyst</b>: You mentioned that Banyan Software offers some operational support for sales, marketing, legal and finance. Does Banyan Software have those teams separately that also help the in-house teams of those companies?</p>
+<p><b>Expert</b>: Yes.</p>
+<p><b>Analyst</b>: Do the portfolio companies typically offer cloud-based SaaS platforms, on-premise software or a combination of both?</p>
+<p><b>Expert</b>: A combination of both. Majority are cloud and many that aren't part of that transition with them is to move them to having a cloud offering, but there are a few very specific niches and segments that probably just never work for them.</p>
+<p><b>Analyst</b>: Does Banyan Software have any proprietary technology or software that it uses?</p>
+<p><b>Expert</b>: No.</p>
+<p><b>Analyst</b>: Does the company play any role outside of operational support in long-term growth as well such as expanding into new markets or new product development?</p>
+<p><b>Expert</b>: Yes. All of that. That's a key part of the offering.</p>
+<h3>Could you specify the industry that best describes Banyan Software's core operations?</h3>
+<p><b>Expert</b>: The software industry. Enterprise software. Yes.</p>
+<p><b>Analyst</b>: Would the company be considered in the software acquisition industry particularly?</p>
+<p><b>Expert</b>: Yes, I mean I guess so. It's a mix. At HQ level, they are specifically focused on software acquisition. If you divide the number of employees that work for Banyan Software, the majority now are working in software companies. I guess how do you define co-operations at HQ level?</p>
+<p><b>Analyst</b>: What Banyan is doing at the HQ level.</p>
+<p><b>Expert</b>: At the HQ level, yes, software acquisition then.</p>
+<h3>What has been the AAGR of the software acquisition industry over the past three years – less than 0%, 0-5%, 6-10%, 11-20% or greater than 20%?</h3>
+<p><b>Expert</b>: Probably more than 20%.</p>
+<h3>What do you think have been a couple of key drivers of market growth over the past three years?</h3>
+<p><b>Expert</b>: I think awareness of the model, sizeable players. I think just noise in the space, awareness of the model and product differentiation and just the noise in the space through the volume of acquisitions that are being made.</p>
+<h3>What do you think the market's AAGR will be over the next three years – less than 0%, 0-5%, 6-10%, 11-20% or greater than 20%?</h3>
+<p><b>Expert</b>: Probably the same. More than 20%.</p>
+<h3>What do you think will be a couple of key drivers of future market growth?</h3>
+<p><b>Expert</b>: I think it's the maturation of what have been typically less competitive markets. You think about South America, you think about Africa, you think maybe Asia and Indonesia. All markets that have very low coverage from these kind of operators at the moment. We were already starting to see traction in some of them. I think that being one of the key ones. I don't know. Obviously, the maturation of AI as well that could both be a driver of growth and an inhibitor of growth. No one really knows.</p>
+<p><b>Analyst</b>: Is there anything that will drive future growth for the software acquisition industry in general, as opposed to typical PE or VC companies that have a typical turnaround cycle?</p>
+<p><b>Expert</b>: I think the savviness of sellers is growing. I think that previously, if you think back 10 years ago, a lot of owners of businesses and first-time sellers, they were maybe a little naive, but they are understanding the market a lot better and the information available to them is a lot better. When they are being reached out to more and more by companies that are interested in acquiring them, they are beginning to become more aware of the differences between those. I think online reputation or reputation through network of the way a lot of these companies operate and also horror stories that exist in the market. I think those were just coming more and more relevant to people who want a positive selling experience.</p>
+<h3>To what degree do you think the industry is correlated to economic cyclicality? Would you say it's counter-cyclical, very cyclical, somewhat cyclical, somewhat resilient or resilient?</h3>
+<p><b>Expert</b>: It's fairly resilient, I would say. There is nuance there. It depends on how that individual company is funded and how it funds its acquisitions. I think, typically, in the market, people have capital ready to deploy and have already pre-agreed that investment. They are not trying to bankroll individual deals one at a time through external financing, but they already have a clear understanding of where they can go. I would say that gives them resilience to those volatilities.</p>
+<h3>Based on public information, what impactful technological evolutions or innovations should we anticipate in the market over the next 3-5 years?</h3>
+<p><b>Expert</b>: We are already starting to see the impacts of things like AI across all areas of acquisition. It's giving people, the market way more knowledge that used to be somebody could be well-researched and show that to an owner and present themselves as a well-researched interested party. Whereas anyone can, with minimal effort, show or make it seem as if they have presented a lot of or done a lot of research to finance company. People see through that and they will see through that and now it's becoming an area where it's that one, how do you really differentiate? I think that those evolutions will actually drive a more offline approach and the successful acquirers that exist are the ones who are getting on planes and meeting those owners and being face-to-face and investing that time, because the owners that sell to these kind of acquirers are the ones that want to know the person who is acquiring and really cares about them and their business. It's kind of almost the inverse of question. These technological evolutions is going to mean that people are even more bombarded than ever. That human touch is probably what you will see a lot more work put into.</p>
+<h3>Are there any downside risks that you believe might materially impact market growth over the next three years for this industry?</h3>
+<p><b>Expert</b>: Yes. Certainly. I think, obviously, the commoditisation of software is a massive one. I think there was already lots of companies that were popping up that had built their own software tools. You have, I think, particularly outside of the really high-risk, compliance-focused sectors where they may be happy to take on their own risk for their products and services. The cost equation of just actually building something themselves this entire bespoke for them is going to be very tempting. I think we will see shrinkage in a lot of those areas and industries that, like I said, are high compliance, high risk.</p>
+<h3>How fragmented would you consider the software acquisition space to be? Would you say it's a monopoly? Does it have 2-5 strong players? Is it fragmented or highly fragmented?</h3>
+<p><b>Expert</b>: It's highly fragmented.</p>
+<h3>How protected is the market? What would you say are the barriers to entry for new players to enter the space and barriers to scale for the existing players to grow in the space?</h3>
+<p><b>Expert</b>: I would say the barriers to entry are pretty low, really. Obviously, apart from needing the finance and capital outside of that, I mean, that's always the question, right? There are owners out there who will sell on very favourable payment terms. You don't necessarily need a lot of capital upfront for the right acquirer. If that's one person with experience in their industry who says, "I want to buy your company and take it forwards," then I think that's the starting point for a lot of these buy and builds that are out there. Barriers to scale, I would say is probably a little bit different because you need that track record there and that takes time to build. You can't just do that overnight. Those are probably a bit more significant. That's something that you can't buy.</p>
+<h3>Who would you say are Banyan Software's top three competitors?</h3>
+<p><b>Expert</b>: Constellation Software are, obviously, the biggest in the market. They have a lot of subsidiaries. Valsoft are private. They profess a similar model. Just in terms of size, it would probably be Beacon Software.</p>
+<p><b>Analyst</b>: To clarify, Constellation Software is public?</p>
+<p><b>Expert</b>: Yes. The other two are private.</p>
+<p><b>Analyst</b>: Do all the players operate in the software acquisition space?</p>
+<p><b>Expert</b>: Yes.</p>
+<h3>What would you say are the market shares for Banyan Software, Constellation Software, Valsoft and Beacon Software, in percentage ranges? Alternatively, could you rank the players?</h3>
+<p><b>Expert</b>: Banyan Software is probably two. Constellation one. Valsoft, three and Beacon, four, but Beacon is probably the fastest growing.</p>
+<h3>What would you say were Banyan Software, Valsoft and Beacon Software's revenue for the last financial year in USD 100m ranges? Could you start with Banyan Software? Constellation Software is a public company.</h3>
+<p><b>Expert</b>: USD 400m-500m. [Valsoft], probably, USD 250m-350m. [Beacon], it's probably similar. I should probably say maybe USD 150m-250m.</p>
+<h3>What would you say were Banyan Software, Valsoft and Beacon Software's revenue growth – less than 0%, 0%, 0-5%, 6-10%, 11-20% or greater than 20%?</h3>
+<p><b>Expert</b>: Banyan Software is greater than 20%. [Valsoft] would be greater than 20%. [Beacon], greater than 20%.</p>
+<h3>What would you say has been the growth driver for each player for the last financial year? Has the growth been organic, acquisition-based or mixed?</h3>
+<p><b>Expert</b>: [Banyan Software], mixed. [Constellation], acquisition-based. [Valsoft], there's no way of knowing, to be honest. It would either be mixed or acquisition-based, but I don't know how good their organic growth has been. Same with Beacon. Mixed is a safe bet, but I don't know.</p>
+<h3>In your opinion, what is the industry average EBITDA margin – less than 0%, 0-10%, 11-20%, 21-30%, 31-40%, 41-50%, 51-60% or above 60%?</h3>
+<p><b>Expert</b>: Probably, say, 31-40%.</p>
+<h3>Would you say each player is above, below or in line with the 31-40% industry average EBITDA margin?</h3>
+<p><b>Expert</b>: [Banyan Software], above. I would say below industry for Valsoft. Beacon is probably on industry.</p>
+<h3>How do you think the players differentiate themselves, starting with Banyan Software?</h3>
+<p><b>Expert</b>: Target customers and track record, so referenceability.</p>
+<p><b>Analyst</b>: What might be Constellation's differentiator?</p>
+<p><b>Expert</b>: Would be the ability to present a relevant portfolio of existing companies that are relevant to the acquisition that they are making.</p>
+<p><b>Analyst</b>: What might be Valsoft's differentiator?</p>
+<p><b>Expert</b>: That would be aggressive cost-cutting and profit maximisation processes.</p>
+<p><b>Analyst</b>: What might be Beacon's differentiator?</p>
+<p><b>Expert</b>: AI focus.</p>
+<p><b>Analyst</b>: Does AI focus mean AI-focused software companies or does Beacon utilise any AI themselves?</p>
+<p><b>Expert</b>: That is a bit of both. They focus on AI. They have a centralised integration, essentially, which is a bit different to how Banyan operates. They have their own AI product stack and tech stack that they integrate into those companies and onboard them into.</p>
+<p><b>Analyst</b>: Do Banyan, Constellation and Valsoft offer centralised integration and have their own product stack?</p>
+<p><b>Expert</b>: Valsoft did, yes. It was basically their own company that always acted. It was an independent entity to its other companies, but acted almost like AI enablement agency integration platform for their acquisitions. Constellation, not that I am aware of.</p>
+<h3>What do you think are customers' top three KPC [key purchasing criteria]?</h3>
+<p><b>Expert</b>: Price, track record. I guess track record combines lots of those elements in one to be honest. It's price, track record and I guess people.</p>
+<p><b>Analyst</b>: Does people mean support or culture?</p>
+<p><b>Expert</b>: Yes. The people that they are going to be working with, who we are actually as people. When they meet, do they get a good feeling from speaking to those people?</p>
+<h3>How important do you think price is to customers in the market? Would you say it's commoditised [very price sensitive], somewhat commoditised [somewhat price-sensitive] or not commoditised [not price sensitive]?</h3>
+<p><b>Expert</b>: Overall, it's commoditised.</p>
+<p><b>Analyst</b>: Why do you think it's commoditised?</p>
+<p><b>Expert</b>: I think there is a lot of information and a lot of, I guess, misinformation as well that's passed around. Someone who is selling their business has probably already spoken to a broker who promised that they will be able to get them X and Y. When they come to sell, they are probably speaking with several acquirers simultaneously. They will have some sort of levels. If you are the third acquirer or the seller, they are not going to cut themselves too short. It doesn't mean that you always have to be the highest bidder, but you have to be in the right ballpark.</p>
+<h3>What do you think has been the key driver of Banyan Software's historical growth?</h3>
+<p><b>Expert</b>: I think probably the acquisition engine. The function that was responsible for building proprietary pipeline, engaging with these owners, kind of goes back to people a bit as well and having probably the breadth of conversations that they are having with owners in the market.</p>
+<h3>How fast do you think Banyan could grow over the next three years – less than 0%, 0%, 0-5%, 6-10%, 11-20% or greater than 20%?</h3>
+<p><b>Expert</b>: More than 20%.</p>
+<h3>In your opinion, how would you look to grow Banyan Software organically if you were the sole person running the company today?</h3>
+<p><b>Expert</b>: I think it would be more capability for the operating level. I think the other area as well is, obviously, as they are growing, the ability to acquire companies in the same industries and to get companies collaborating with each other. Again, that isn't something that they are not already doing, but that opportunity becomes bigger as they grow.</p>
+<h3>What would you do to improve the company's margin?</h3>
+<p><b>Expert</b>: I think this is something that they do excellently already and I certainly wouldn't be able to bring any meaningful improvements there. It's obviously a company that's proven on financial acumen and being disciplined investors and spenders. That end of the thing is where I know this is world-class.</p>
+<p><b>Analyst</b>: Is there any operational cost that you would want to look at or you would want to be mindful of? If not necessarily an improvement, but something to be mindful about or focus on.</p>
+<p><b>Expert</b>: No. Ultimately, no. The one thing, obviously, you got to bear in mind when the team is growing is the cost of bringing the team together and travel and those things at that scale but, ultimately I guess, maybe that's the one I always put focus on is balancing what we discussed earlier, which is getting in front of these owners. You need to show willing early on and it's balancing. It's finding that balance of when it is the right time and when it does make sense to actually go because on an individual level, it's not massive, but across the whole team, it's a significant amount of trouble that takes place.</p>
+<h3>Would you look to do anything to grow the company through M&amp;A?</h3>
+<p><b>Expert</b>: I think it's obviously just continuation of using technology to support that process, reduce that time to decisions, reduce the need for expanding the team to review more deal flow.</p>
+<h3>Based on publicly announced acquisitions, how would you describe Banyan Software's M&amp;A strategy? Would you say that it has been opportunistic or growth-oriented?</h3>
+<p><b>Expert</b>: It was growth-orientated. Very deliberate.</p>
+<h3>In your opinion, could it make sense for Banyan Software to acquire, merge with or be acquired by any players within or outside the space? Who do you think could acquire Banyan Software and why?</h3>
+<p><b>Expert</b>: I am not sure anyone could. I don't think there are many people who could acquire Banyan at the scale that's in growth that it's at now. The same for investment support, really. There aren't any obvious acquirers that exist in the market for buying. I think partly also because the model and the board and the owner, the ethos behind the business is always being to do right by the seller, where the track record of Banyan's competitors or the larger operators in the space has fallen down. It would be a real kind of swerve, I guess, away from that. You could maybe argue that Constellation Group could try, but I would be shocked if the board or owner or management would be open to that.</p>
+<p><b>Analyst</b>: Who do you think Banyan Software could acquire and why?</p>
+<p><b>Expert</b>: Smaller roll-ups and smaller organisations. Probably, it's unlikely that they would buy a whole company. It's more likely that there will be pockets of their portfolio that they would acquire and that's maybe where they have run out of investment or run out of funding to continue growing.</p>
+<h3>What would you say are the 1-2 biggest risks faced by Banyan Software?</h3>
+<p><b>Expert</b>: I think it's built on very stable, high-retention software companies and things that are threats to that are, obviously, AI disrupting the customer base of each of these individual portfolios. That's from, I suppose, a more obvious product and customer angle. Then, in terms of competition in the space, you are seeing the rise of these hybrid models where Banyan historically struggled to compete with private equity on price, it could win out on this value proposition that it has. You are starting to see these private equity-backed roll-ups where they have very deliberate industry focus and knowledge and they also profess that they won't sell the business and that they will look after it. They take all of those good value adds from Banyan and those organisations don't have plans or ambitions to be huge in the same sort of scale, but they exist in pretty much every market and geography. Becoming more and more often that you are competing with these hybrid models that take the best from both offerings.</p>
+<h3>In your opinion, is there anything that the market does not properly understand about Banyan Software?</h3>
+<p><b>Expert</b>: I think they don't understand its scale, probably. I think it's probably the biggest mystery that even the board of directors who are always trying to understand is like where its deal flow is coming from, like how it was able to establish such a significant deal flow, how it's getting so much coverage in the market and speaking to so many owners. Those are probably the big ones.</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
