@@ -1,0 +1,334 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.11 | AC | China AI | DeepInfer Ascend 950DT Optimization and China Token Compute Demand</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.11 | AC | China AI | DeepInfer Ascend 950DT Optimization and China Token Compute Demand</h1>
+<p class="orig">原标题：国产模型适配昇腾系列的技术路径还有多远？从此次DeepSeek更新DeepInfer谈起</p>
+<p class="tags">#china-ai #deepseek #ascend #inference #tokens</p>
+<p class="meta">AceCamp · 2026-12-11 10:34 · article 70570281</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>DeepSeek 于 2026 年 12 月初对开源推理框架 DeepInfer 提交大规模系统级更新（改动 259 个文件、升级至 CANN 9.3 并引入 Fused Attention、ACLSHMEM 多 QP 通信、1GB 大页 KV Cache 与设备图录制），但仍属离线引擎，缺在线 PD 分离与分布式 KV 系统。</li>
+<li>实测在 28 核昇腾 Ascend 950PR 上，12 月完整适配版较 10 月版本 Prefill 吞吐提升 28.4%（74,196 tok/s）、Decode 吞吐提升 48.4%（26,866 tok/s）、最慢单步耗时下降 15.7%。</li>
+<li>虽 Kimi K3.1 Pro、Qwen3.6、MiniMax M4 均已宣称完成昇腾推理适配，但多数仅停留在“可跑”而非生产级最优，DeepInfer 也因架构差异无法被其他模型厂商直接复用。</li>
+<li>基于 OpenRouter 年度报告（全年 3.13 千万亿 token、中国开源占 87%）与字节/信通院口径交叉推算，2026 年中国全社会大模型 token 消耗将超 60 亿亿级，下半年用量约为上半年 2.91 倍。</li>
+<li>按 50% 缓存命中与 50% 负载均衡测算，满足 60 亿亿 token 推理需约 206 万块昇腾 950DT（采购额 4,120 亿元，高出等效 76.4 万块 B200 的 3,058 亿元约三分之一）；叠加 DeepInfer 30.9% 吞吐提升可节省约 48.6 万块卡，而市场对 2027 年昇腾出货预期为 240 万–400 万片且仍难支撑万亿参数旗舰模型训练。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>1、结合字节2026年全年token消耗量、Openroute公开2026年全年消耗量和中国电信研究院数据，验证2026年国内大模型厂商全年token消耗数据2、结合DeepSeek之前DeepInfer框架下昇腾系列的推理效率，推理计算国内对于纯国产替代卡的需求度3、详细分析DeepInfer此次更新时间线，以及更新的内容和对推理效率的提升测试结果分析。另外，分析其他厂商适配昇腾系列的进程以及堵点、周期问题</p>
+<h2>正文</h2>
+<h2>1、背景</h2>
+<p><b>前段时间DeepSeek不仅仅公开了DeepInfer在华为昇腾平台上的生产级推理代码，对比了国产卡和英伟达卡的性能数据，而且对于DeepInfer推理框架本身也做了一次大的更新，分别于2026年12月1日、2026年12月2日推了两个提交：共改动259个文件，包括增加18610行代码和删减了10441行代码。其中，六个vendor子模块全部升级，包括DeepGEMM-Ascend、DeepEP-Ascend V1.1、FlashMLA和DeepSelect v1.1.0。从github的代码仓库中README和变更日志里的说明来看，此次12月份在昇腾适配和优化路径上做的事情总结为以下三个部分：</b></p>
+<p><b>1、算子层：压缩Attention、MoE和采样链路中的小算子与中间结果开销。 新增了昇腾版Fused Attention，将Q-norm、Q-RoPE、核心Attention等内容融合到单个kernel中，减少外围小算子的启动及中间数据读写。同时，DeepInfer接入Mega Gate、Mega-MHC、FP8 einsum输出路径，在NPU Decode场景下，配合URMA通信后端，进一步缩短MoE解码链路</b></p>
+<p><b>2、通信与内存层：优化EPLB专家权重迁移、MoE通信依赖和大块KV Cache分配。 EPLB的专家重排与权重迁移改用基于ACLSHMEM和UDMA多QP的融合kernel，以提高跨卡权重搬运的通信并行度。KV Cache强制采用1GB大页，对应DeepInfer昇腾版本所要求的CANN 9.3环境</b></p>
+<p><b>3、推理引擎与调度层：减少设备图外的kernel启动、主机与设备交互，以及CPU后处理对关键路径的阻塞。 新增 TargetSamplingCudaGraphRunner，将目标采样中的 norm／matmul、host bitmask 应用和投机校验统一录制到设备图中，降低目标采样与验证过程的图外调度开销</b></p>
+<p><b>总结而言，此次推理框架的更新，不仅是补齐了若干昇腾算子，而是把融合计算、专家并行通信、大页内存、设备图和零开销调度做成来一条针对DeepSeel v4.1-flash的系统级优化链路。值得注意的是，当前开源版本仍属于离线推理引擎，如果需要完整在线服务，所需的KV Cache系统、VE／Prefill／Decode 解耦，以及Prefill和Decode跨DP副本负载均衡仍未全部包含，其他厂商也无法一键复用</b></p>
+<p><b>最后，此次版本的优化结果很突出。公开测试针对两个推理框架版本的最新测评数据如下（芯片：昇腾 Ascend 950PR；对比推理框架是DeepInfer10月份和12月份两个版本），设置是（ctx=4096, non_cached=512, prefill_bs=4096, decode_reqs=32, nextn=5）：</b></p>
+<p><b>版本与配置</b></p>
+<p><b>Prefill (tok/s)</b></p>
+<p><b>Decode (SPS)</b></p>
+<p><b>Decode (tok/s)</b></p>
+<p><b>Decodemax_step</b></p>
+<p><b>10 月公平修复版Oct-Fair-Full28</b></p>
+<p><b>57,794</b></p>
+<p><b>94.28</b></p>
+<p><b>18,103</b></p>
+<p><b>10.91 ms</b></p>
+<p><b>12 月完整适配版Dec-Full28</b></p>
+<p><b>74,196</b></p>
+<p><b>139.93</b></p>
+<p><b>26,866</b></p>
+<p><b>9.20 ms</b></p>
+<p><b>指标</b></p>
+<p><b>绝对变化</b></p>
+<p><b>相对变化</b></p>
+<p><b>Prefill</b></p>
+<p><b>+16,402 tok/s</b></p>
+<p><b>+28.38%</b></p>
+<p><b>Decode SPS</b></p>
+<p><b>+45.65 steps/s</b></p>
+<p><b>+48.42%</b></p>
+<p><b>Decode tok/s</b></p>
+<p><b>+8,763 tok/s</b></p>
+<p><b>+48.41%</b></p>
+<p><b>Decode max_step</b></p>
+<p><b>−1.71 ms</b></p>
+<p><b>−15.67%</b></p>
+<p><b>结论：即在28核昇腾Ascend 950PR的相同测试配置下，12月完整适配版相较10月公平修复版，Prefill吞吐提升～28.4%，Decode步频及按相同系数折算的Decode吞吐均提升～48.4%，最慢单步耗时下降～15.7%。其次，再来看这个代码仓库针对昇腾系列的提交时间线来梳理，整体的适配、优化时间线如下（根据代码仓库主分支时间线来划分：<b><i><i>https://github.com/deepseek-ai/DeepInfer</i></b></i>）：</b></p>
+<p><b>时间</b></p>
+<p><b>公开进展</b></p>
+<p><b>结果</b></p>
+<p><b>2026 年 9 月 29～30 日</b></p>
+<p><b>DeepEP-Ascend 首次公开发布，FlashMLA、DeepGEMM-Ascend、DeepSelect 等也陆续公开昇腾能力</b></p>
+<p><b>底层算子和通信组件已经成形</b></p>
+<p><b>2026 年 10 月 20 日</b></p>
+<p><b>DeepInfer 主仓库出现首个公开代码快照</b></p>
+<p><b>首个版本就已经支持 Ascend 950 和 CANN 9.2</b></p>
+<p><b>2026 年 11 月 26～28 日</b></p>
+<p><b>底层 Attention、GEMM、TopK、通信组件集中升级</b></p>
+<p><b>为 12 月版 DeepInfer 的系统性优化提供基础</b></p>
+<p><b>2026 年 12 月 1 日</b></p>
+<p><b>DeepInfer 提交大规模运行时、依赖和文档更新</b></p>
+<p><b>发布面向 Ascend 950DT 的系统性优化，升级至 CANN 9.3</b></p>
+<p><b>2026 年 12 月 2 日</b></p>
+<p><b>增加 NPU 初始化修复</b></p>
+<p><b>说明适配仍在继续收尾，而非 12 月 1 日完全结束</b></p>
+<p><b>从github的公开代码看，DeepInfer在2026年10月20日的首个公开快照中已支持昇腾950，至12月初完成一轮面向Ascend 950DT的系统性优化，主仓库公开迭代窗口约6周时间；如果往上追溯至9月底配套昇腾算子与通信库的首次公开发布时间，整个技术栈的公开适配演进约持续2个月</b></p>
+<p><b>值得注意的是，由于内部开发历史未公开，以及所需的KV Cache系统、VE／Prefill／Decode 解耦，以及Prefill和Decode跨DP副本负载均衡仍未全部包含。所以上述时间不能直接等同于实际研发周期，如果要完整优化为可在线服务的推理版本，时间上的倍数还要继续放大数倍，好在现在是多方资源共同推动该优化事宜，非芯片厂商一家独立支撑</b></p>
+<h2>2、国内其他模型厂商的适配进度怎么样</h2>
+<p><b>结合市场公开信息、以及DeepSeek整套的适配动作来看，有不少厂商也在做昇腾的芯片与模型的适配。非DeepSeek前期、华为910B、910C时期的芯片厂商单独去适配模型厂商的单项发力：</b></p>
+<ul><li><b>2026年11月，Kimi K3.1 Pro开放权重后，昇腾宣布基于vLLM Ascend和SGLang实现0 Day推理适配，覆盖A3及昇腾950超节点系列产品，并围绕稀疏注意力、百万级上下文开展算子与框架协同优化</b>- <b>Qwen3.6发布时，昇腾也宣布支持基于vLLM Ascend在A2、A3产品上推理部署</b>- <b>MiniMax M4昇腾上的推理适配，并且做了对比测试，表明其适配度完成</b></li></ul>
+<p><b>但是，上述提到的适配仅表达的是具备部署和应用验证条件，并不说明国产模型在该芯片上达到最优化的要求，即在技术角度理解为可适配但是不等于可线上应用。如Qwen3.6的昇腾公告中，就明确将当时版本定义为适配版本，并注明性能仍在持续优化；MiniMax-M3的官方部署文档尽管提供了PD分离示例，但是明确说明该示例不建议直接用于生产环境。最后，再结合DeepSeek一直以来的适配工作来看，目前仅仅可以说的是，大多数的模型已经证明在昇腾芯片上运行，参数规模从0.5T～2.7T不等。但是，把这些模型真正跑好，仍然需要模型厂商、芯片制造商和开源社区，针对吞吐、时延、并发支持、PD分离、分布式KV Cache、负载均衡、故障恢复等问题持续优化</b></p>
+<h2>3、国产算力对国内市场的需求能够被释放多少？</h2>
+<h2>3.1、2026年全国token消耗量测算</h2>
+<p><b>根据近期OpenRouter发布《State of AI 2026》年度报告，基于2025年12月～2026年11月平台业务，还原了过去一年全球AI调用的真实图景。其中，全年平台总token量从上年的127万亿攀升至3.13千万亿，其中中国厂商的开源模型，按token计，前十开源实验室中七家来自中国，全周期合计占开源tokens的83%，最后八周升至 87%。以相对保守的量来估计，即全年OpenRouter的中国模型厂商贡献的tokens数量是（国内模型在三方中转站的数据）：</b></p>
+<p><b>3.13千万亿 * 87 % * 0.7（后几位也用平均数，中和87%的后半段计量）～= 1.9千万亿 token</b></p>
+<p><b>通过OpenRouter、字节、电信研究院、国家数据局、信通院开放数据，来估算国内2026年全年token消耗数据：</b></p>
+<ul><li><b>在2026年6月23日，火山引擎总裁谭待在FORCE大会上表示，截至2026年6月，豆包大模型日均Token调用量突破180万亿，单周是1260万亿，当时OpenRouter的总调用量为58万亿/周，国产模型占比56.9%，真实占比仅接近国内头部模型厂商的2.6%左右：</b></li></ul>
+<p><b>58 * 56.9% / 1260 ～= 2.6%（OpenRoute周调用量占比头部巨头的2.6%）</b></p>
+<p><b>如果以这个数据延续测算全年情况，国内头部模型厂商字节的全年token消耗量数据是：</b></p>
+<p><b>1.9千万亿（OpenRoute调用） / 2.6% = 73千万亿 token = 7.3亿亿 token（字节全年消耗量推算）</b></p>
+<p><b>再从单纯参考字节的消耗量来看，单周1.26千万亿，单月即5.4千万亿；全年是6.57亿亿 token，6.57亿亿token 与 7.3亿亿token之间数量级保持一致，上述的推算基本保持接近，对于字节和OpenRouter全年数据公布均能够有所对齐</b></p>
+<ul><li><b>再按照DeepSeek的报告数据显示，1.9千万亿 token的Openrouter调用量中。46.1%为DeepSeekz支持，即全年支撑的量级是：1.9千万亿 token * 46.1% ～= 0.876千万亿 token / 年；如果说这个量级是国内量级的5%左右，全年DeepSeek输出的量为：0.876千万亿 token / 年 / 5% ～= 1.75亿亿token。实际上公开资料引用当下DeepSeek的日均调用量在200万亿（200T）token左右，全年的话即7.3亿亿token消耗，量级上也基本保持一致</b>- <b>再来拆解OpenRouter、信通院、中国电信研究院给出的一组数据。即2026年我国token年消耗量预计达到10亿亿；在2026年6月，信通院报告的数据是国内日均消耗量约为500万亿，全年会接近18.25亿亿token量级。所以，国内信通院和电信研究院的数据均来到了10亿亿以上的规模，对比于OpenRouter的国产模型的1.9千万亿token，倍数翻倍了大几十倍甚至百倍；一方面继续验证了顶流的三方中转站的小流量现状，另外一方面也在表明国产模型对国内需求或者自身消耗的旺盛需求。另外，国家数据局在2026年3月份透露的数据显示，中国日均token调用量已突破140万亿，基本与2026年6月份字节的量对齐。如果按照10亿亿token的全年调用，4月份国家数据局测算的数据是：</b></li></ul>
+<p><b>140亿 token / 日 * 365天 / 2 ～= 2.55亿亿 token（算2026年上半年）</b></p>
+<p><b>下半年的token消耗量即：10亿亿 token - 2.55亿亿 token = 7.45 亿亿 token 。下半年相较于上半年的数据增长，接近是上半年的2.91倍左右；如果这个倍数同步放在信通院的报告中，上半年和下半年用量的1:3的量，那么全年也会来到接近40亿亿token的级别</b></p>
+<p><b>所以，综上所述，结合字节开放的token消耗数据、OpenRouter开源三方中转数据、国家数据局数据、中国电信研究院、信通院、DeepSeek公开引用的推测数据来看，以下结论仅供参考：</b></p>
+<p><b>1、2026年全国的token消耗不仅仅只有10亿亿量级，光字节、DeepSeek的推测数据来看，两家数据总量基本上可以达这个规模。还有腾讯、阿里、kimi等国产大模型供应商的内外部消耗没有计算在内，实际的量可能是几家迭代的倍数，如果假设每家的量在7亿亿token的全年消耗量左右，2026年全国的token消耗总量会超过60亿亿token</b></p>
+<p><b>2、关于电信研究院公开的这份数据来看，以及结合和OpenRouter的调研数据，大概率10亿亿数据表现的仅仅代表市场公共调用的内容，未涉及到企业内部的使用，所以存在较大的偏大</b></p>
+<p><b>3、参考电信研究院+OpenRouter+国家数据局的数据来看，2026年下半年的国内token消耗量增速喜人，表明用户并未受到模型价格上涨、C端免费额度收缩等市场行为影响</b></p>
+<p><b>最后，参考一台昇腾UBL128卡集群按照报告中的平均缓存命中率，满载条件下一天可以产生约4.6T的token，保守估计按照70%的平均占用量来算，一天平均在3Ttoken左右，一年一台机器满载、7x24hx365天运行的话，即可提供token的量：</b></p>
+<p><b>3 T * 365天 * 50%（保守估计：负载均衡）～= 550 万亿token / 年</b></p>
+<p><b>再结合前面的推断数据，全国AI大模型的token消耗突破了60亿亿量级，如果以这个规模来进行测算，则对国产替代卡的需求量级是：</b></p>
+<p><b>60亿亿 token / 550 万亿 token ～= 1090 / 台UBL128卡集群</b></p>
+<p><b>1090 台（UBL128卡集群） * 128 ～= 139636 / 块 昇腾950DT</b></p>
+<p><b>值得注意的是，以上推理有几点前提条件需要说明：</b></p>
+<p><b>1、字节的token消耗量一直在国内top1水平，其他较多厂商达不到这个水准，但是计算以字节为准，会增加token的量价，导致需求卡的数量增加</b></p>
+<p><b>2、其他模型厂商不一定能够做到DeepSeek的推理效率，特别是DeepSeek模型本身仅0.5T参数规模，其他模型厂商的旗舰模型均突破万亿以上</b></p>
+<p><b>3、Openroute随时间推移，与字节tokenx消耗量的关系，是否稳定在2.5%～3%左右需要进一步验证，这部分数据影响国产模型的全年token消耗量的估算</b></p>
+<p><b>4、国内还有一些存量卡，这部分能够补充多少推理token有待验证</b></p>
+<p><b>5、上述基于DeepSeek的数据推算，是在97.2%的高缓存状态下计算的结果是14万块腾950DT；如果缓存发生变化，实际需求变化如下：</b></p>
+<p><b>平均缓存命中率 </b></p>
+<p><b>60亿亿token对应的950DT等效需求 </b></p>
+<p><b>97.2%，沿用高缓存情景</b></p>
+<p><b>约14万块</b></p>
+<p><b>80%</b></p>
+<p><b>约89万块</b></p>
+<p><b>56.3%</b></p>
+<p><b>约183万块</b></p>
+<p><b>50%</b></p>
+<p><b>约206万块</b></p>
+<p><b>0%，即全部按非缓存输入计算</b></p>
+<p><b>约366万块</b></p>
+<p>##</p>
+<h2>3.2、以50%的缓存命中来折算国产替代 VS GB200的性价比和框架优化的价值计算</h2>
+<p><b>DeepSeek披露的生产数据中，SM100与950DT的主要指标如下：</b></p>
+<p><b>指标</b></p>
+<p><b>昇腾950DT</b></p>
+<p><b>SM100／B200近似口径</b></p>
+<p><b>非缓存Prefill吞吐</b></p>
+<p><b>26.03K tokens/s·卡</b></p>
+<p><b>77.74K tokens/s·卡</b></p>
+<p><b>Decode吞吐</b></p>
+<p><b>7.409K tokens/s·卡</b></p>
+<p><b>17.84K tokens/s·卡</b></p>
+<p><b>P:D卡数比</b></p>
+<p><b>1.24:1</b></p>
+<p><b>1:1</b></p>
+<p><b>以50%的缓存命中的全国token消耗量来估算，206万块950DT对应的SM100等效卡数为：</b></p>
+<p><b>206万块÷2.69≈76.4万块</b></p>
+<p><b>方案</b></p>
+<p><b>等效需求卡数</b></p>
+<p><b>单卡价格假设</b></p>
+<p><b>采购金额</b></p>
+<p><b>昇腾950DT</b></p>
+<p><b>约206万块</b></p>
+<p><b>20万元</b></p>
+<p><b>约4120亿元</b></p>
+<p><b>SM100／B200</b></p>
+<p><b>约76.4万块</b></p>
+<p><b>40万元</b></p>
+<p><b>约3058亿元</b></p>
+<p><b>总资金的消耗差值如下：</b></p>
+<p><b>4120亿元−3058亿元≈1060亿元</b></p>
+<p><b>总结而言，在50%缓存命中率及全国60亿亿token的全年消耗量前提下，结合DeeSeep的报告数据以及按照昇腾950DT每块20万元、B200每块40万元的价格假设，对等的需求采购金额分别约为4120亿元和3058亿元，国产卡的采购成本，超过了英伟达的总金额的1/3左右。不过，这仅仅只是裸卡采购金额比较，不包含、CPU、网络、存储、供电、散热、能耗、运维和软件迁移等成本计算，可能在这些infra的技术成熟度的加持之下，国产卡的费用成本会超过之前提到的1/3</b></p>
+<h2>3.3、国产昇腾系列出货量情况概括</h2>
+<p><b>目前对于市场端的整体认知而言，昇腾系列正式交付后的主要用户仍然是国产模型的推理端，然后从推理端逐渐释放掉国内的高端显卡，以用来支撑国产模型的训练使用，原因是昇腾系列截止目前仍然无法可靠支撑起各大国产旗舰万亿参数模型的训练工作。但是，受限于昇腾系列交付量，其供给端对于市场算力压力的缓解相当有限：</b></p>
+<p><b>国产昇腾系列卡的2026年～2027年算力总和：</b></p>
+<ul><li><b>IDC最新统计数据显示：2026上半年国内AI加速器总出货量200.8万颗，英伟达份额为百分之三十四，昇腾出货57.2万颗，占比百分之二十八</b>- <b>根据市场12月初披露的昇腾采购榜单里：</b>- <b>中国移动采购规模接近470亿元，排在首位</b>- <b>字节跳动、中国电信、DeepSeek还有阿里紧随其后，排名前三的采购方合计投入金额突破1128亿元。其中市场保守估算2027年昇腾出货量为240万片，乐观预估最高可以达到400万片，即范围在240万块～400万片之间</b></li></ul>
+<p><b>如果以50%的负载均衡以及50%的缓存命中的前提假设之下，市场需要大概率200万+块昇腾950DT芯片，在2026年+2027年昇腾系列的保守出货量级下，基本可以符合2026年全年token消耗的推理端需求。但是，这里不容忽略的因素是2027年全年市场token需求的上涨速度和量级；以及各家模型scaling laws迭代后，推理输出效率的影响</b></p>
+<p><b>另外，如果以前文中提到的框架优化在此基础上叠加，则结果如下：</b></p>
+<ul><li><b>非缓存Prefill吞吐：26030 × 1.284 ～= 33422 tokens/s⋅卡</b>- <b>Decode吞吐：7409 × 1.484 ～= 10994 tokens/s⋅卡</b></li></ul>
+<p><b>在50%缓存命中率下，含缓存Prefill吞吐为：</b></p>
+<ul><li><b>33422.52÷(1−50%) ～= 66845 tokens/s⋅卡</b></li></ul>
+<p><b>保持昇腾系列71张Prefill卡、57张Decode卡、Prefill 80%负载、70%时间占用率和50%工程折减不变，综合产能提升为： 48.82 / 37.30−1≈30.9%，大概节省昇腾系列48.6万块推理需求，约972亿元市场价值</b></p>
+<p><b>指标 </b></p>
+<p><b>优化前 </b></p>
+<p><b>优化后 </b></p>
+<p><b>变化 </b></p>
+<p><b>日输入处理量</b></p>
+<p><b>0.255T</b></p>
+<p><b>0.328T</b></p>
+<p><b>～+28.4%</b></p>
+<p><b>日Decode输出量</b></p>
+<p><b>0.036T</b></p>
+<p><b>0.054T</b></p>
+<p><b>～+48.4%</b></p>
+<p><b>日合计处理量</b></p>
+<p><b>0.291T</b></p>
+<p><b>0.382T</b></p>
+<p><b>～+30.9%</b></p>
+<p><b>单集群年有效处理量</b></p>
+<p><b>37.30万亿</b></p>
+<p><b>48.82万亿</b></p>
+<p><b>～+30.9%</b></p>
+<p>#</p>
+<h2>4、总结</h2>
+<p><b>1、DeepInfer目前仅仅作为DeepSeek的定制化、深度适配，其他国产模型也有针对昇腾950DT的适配，不过只是可跑阶段，无法达到最优状态。而且，DeepInfer无法直接被其他模型厂商使用，核心是大模型整体架构+工程每个公司均不太相同，所以其他厂商完全适配仍然需要时间</b></p>
+<p><b>2、从DeepSeek适配的代码提交时间来看，至少是2个月的适配周期。还没有算到底层算子和通信组件的成型，如果有百个算子适配和优化的工作加入到时间链条中，这个适配周期更长。另外，现在的适配是三方共同合力，区别于之前910B时期芯片独配模型厂商的阶段，现阶段效率更高</b></p>
+<p><b>3、全国市场的token消耗量级再10亿亿token无异议，并且包含了企业本身的应用。并且，头部国产模型厂商基本上每家都可以达到这个级别了。另外，下半年推算的数据较上半年的增长比较理想，市场并没有受到C端应用收窄，模型订阅套餐价格上涨的影响</b></p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

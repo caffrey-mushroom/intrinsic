@@ -1,0 +1,191 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.11 | AC | Battery | EV Maker Battery Pack Architecture and FCC vs FPC Cost Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.11 | AC | Battery | EV Maker Battery Pack Architecture and FCC vs FPC Cost Analysis</h1>
+<p class="orig">原标题：头部电车新势力专家谈电池供应链及电池包FCC方案</p>
+<p class="tags">#battery #ev #fpc #ccs #auto</p>
+<p class="meta">AceCamp · 2026-12-11 15:52 · article 70570298</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>某换电主品牌新势力电池包已从早期宁德时代自研自制演进为主机厂自主设计、宁德时代代工（NT2.0 75kWh 与 NT3.0 800V 102kWh），两子品牌则在自有工厂组装。</li>
+<li>当前约 80% 电池包采用第二代 FPC 方案，FCC 新方案原理与功能测试已确认可行且能简化工艺，但因需经历“两冬两夏”不可加速的 1–2 年热循环可靠性测试，目前上车量为零。</li>
+<li>FCC 取消了 FPC 昂贵的显影蚀刻化学工序并采用铺设或模切工艺，综合报价加加工费较 FPC 便宜 30%–40%（70–80kWh 车型单车降本约 200–400 元），且理论上减少 20%–30% 铜材蚀刻浪费。</li>
+<li>但电芯单体大型化趋势（1kWh 甚至未来 2–3kWh 大电芯）正在削弱集成母排的必要性：100kWh 电池包若仅需约 100 个采样节点，传统线束更具灵活性且成本差异有限。</li>
+<li>叠加碳酸锂降价缓解电池包成本压力与新车节奏放缓，车企切换 FCC 并不迫切，预计规模化上车仍需 1–3 年；储能系统因对成本更敏感且无车载持续振动约束，对低成本 CCS 接受度更高。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>以下观点来自行业专家：1.针对旗下三个品牌，电池包业务模式存在差异。主品牌由于采用换电模式，整个电池包的研发设计以及零部件供应链的定点均由主机厂主导。2.电池包CCS按代次划分技术路线。早期70kWh电池包仍采用传统线束连接；目前约80%的产品采用第二代基于FPC（柔性印制线路板）的方案。对于FCC等新技术方案，研发端的技术验证已基本完成。</p>
+<h2>正文</h2>
+<p>1.公司旗下各品牌的电池包Pack研发、生产模式是怎样的？从历史至今经历了怎样的演进？</p>
+<p>针对旗下三个品牌，电池包业务模式存在差异。主品牌由于采用换电模式，直接向宁德时代采购完整电池包。主品牌的合作模式经历了技术演进过程：在早期NT1.0平台的400V架构下，78kWh、84kWh和100kWh电池包完全由宁德时代自研自制后交付；发展至NT2.0平台的400V架构，新增的75kWh三元铁锂混装电池包转变为由主机厂自主设计、宁德时代代工制造；到了NT3.0平台，800V架构下的102kWh电池包同样延续由主机厂自主研发设计、宁德时代代工生产的模式。整个电池包的研发设计以及零部件供应链的定点均由主机厂主导。两个子品牌方面，电池包均由主机厂在自有工厂组装。</p>
+<p>2.当前电池包CCS集聚成母排的技术应用现状及供应商格局是怎样的？新技术方案验证进展如何？</p>
+<p>电池包CCS按代次划分技术路线。早期70kWh电池包仍采用传统线束连接；目前约80%的产品采用第二代基于FPC（柔性印制线路板）的方案。对于FCC等新技术方案，研发端的技术验证已基本完成，但上车量目前为零，尚无明确的量产上车时间表。由于换电模式仅以电池包为标准单元，与具体车型无关，且行业对整车验证周期要求严格，新技术上车较为谨慎。主品牌的验证工作已基本接近尾声，副品牌的相关验证则刚刚开启，乐道品牌目前主要仍沿用FPC方案，暂无立即切换计划。</p>
+<p>3.相比FPC方案，FCC的技术优劣势是什么？目前的测试验证进展到了哪一步？</p>
+<p>FCC的核心优势在于生产流程简化，具备明显的成本优势，具备明确的上车可行性。劣势在于相较FPC多了一个物理连接点。随着电芯尺寸增大，中间段需要排线承担导通功能，两端分别需要与BMS插排连接，以及在电芯正负极采样端将排线转化为类似FPC或FDC的结构，因此增加了一级转换。在验证进展上，例行测试（Routine test，即功能与原理端验证）已确认完全可行，该方案属于应用端与工艺端创新而非底层原理创新，信号导通、电阻控制均无技术障碍；但类型测试（Type test，涵盖两冬两夏极限环境、振动、疲劳等可靠性测试）流程复杂且需要时间积累，目前完整的测试流程尚未全部结束。</p>
+<p>4.新工艺在车端批量应用上面临哪些可靠性疑问，相关的测试验证目前进展如何？</p>
+<p>新工艺在未来批量应用时，其可靠性、在车端高压差与高环境压力工况下的稳定性，以及是否存在副作用，目前由于缺乏长周期的大批量测试，尚难定论。针对测试进度，各项测试中最耗时的是热循环（thermal cycling）实验，即所谓的“两冬两夏”验证。由于涉及两种不同材料之间的焊接，在忽冷忽热的温度循环周期中，两种材料的热膨胀系数存在差异，容易发生开裂，因此必须经历非常漫长周期的验证。由于此前行业内有品牌在相关验证上出现问题，目前行业对于热循环验证不敢采取加速模拟的方式，必须扎实经历一到两年的完整周期验证。相比之下，震动测试等其他验证项目在震动台上执行相对容易，耗时最长的核心依然是热循环测试，目前该测试仍在验证过程中。</p>
+<p>5.相比传统FPC方案，新方案在成本及单车价值量上能带来多少降幅？</p>
+<p>包含回厂组装成组的加工费在内，目前供应端给出的销售报价整体比FPC方案低30%左右。由于新物料回厂后的工艺发生改变（采用超声波焊接），综合考虑各项加工费后，整体节约幅度平均在30%至40%区间。以带电量为70至80 kWh的车型测算，相较于原先的FPC方案，单车成本大致可节约400元左右。对于年产50万辆规模的车企而言，这一降本规模非常可观。不过，具体的节约金额与铜价波动仍具有相关性。</p>
+<p>6.FPC与新方案在用铜量上有何差异？</p>
+<p>FPC使用整张覆铜板制造，蚀刻后洗掉的铜会被厂家回收出售，但该部分残值并未折算给采购方；在相同载流量要求下，不考虑损耗时FPC的耗铜量更高，因其整面覆铜板需要蚀刻，边角料与浪费量较多。FPC的优势在于能将铜线做得非常薄，线间距也能做得相对紧密，从而缩小整体面积。而新方案理论上不存在大面积铜材蚀刻的浪费。在不考虑FPC被蚀刻售卖部分的前提下，采用新方案相较FPC至少能节省20%至30%的用铜量。不过由于缺乏完全可比的成熟案例，目前尚难进行绝对严谨的同口径对比。</p>
+<p>7.新方案比FPC便宜30%至40%的核心原因是什么，其实际降本空间如何预估？</p>
+<p>成本差异主要源于生产工艺的根本不同。FPC照搬了传统高频信号PCB板的生产工艺，工序涵盖蚀刻、显影、化学药水处理、烘干定型、钻孔、层压等，单条产线固定资产投资达两至三亿元，折旧与工序成本高昂。而新方案彻底取消了显影等化学工序，主要分为两种加工工艺：一种是通过类似喂料机的方式，将细铜带直接铺设至PET（聚酯）薄膜上形成电路；另一种是模切工艺，即采用铜箔按照模具冲切去除多余部分。模切工艺基本无高昂的工序成本，模具成本随规模摊薄后极低，主要构成为人工成本，因此大幅拉开了与FPC的加工成本差距。目前30%至40%的降幅仅为预估报价差异。在传统PCB与FPC行业中，材料费用与工序费用占比大致为六四开（60%为材料，40%为工序）。由于新工艺几乎去除了工序成本的大头（仅保留10%至20%的比例），因此在新方案实现规模化量产后，其实际降本幅度预计将比当前预估的水平更为显著。</p>
+<p>8.从整车厂利益出发，是否有动力全面切换该技术路线，电池单体大型化趋势对此有何影响？</p>
+<p>车企具备替代动力，但推进节奏会受到电池电芯技术路线变化的制约。以往采用小电芯方案时，每个电芯都是最小控制单元，BMS控制节点较多，采用集成化线路的需求迫切；但当前行业呈现大单体电芯发展趋势，单个电芯容量有做到1 kWh甚至未来可能出现2至3 kWh的大单体，例如100 kWh的电池包可能仅需几十至一百个电芯，导致整个系统的BMS控制电压与温度的节点大幅减少，难点转移至电芯厂制造的一致性上。如果控制节点极少，系统甚至可以恢复至结构更简单、更可靠的传统线束接线方式。此外需要明确，电池包内的电连接分为两类：一类是用于传输能量的母排，以往多用铜排，目前普遍改用铝排或铜铝排；另一类是用于传输信号、监测电压电流及集成熔断功能的部件，如FPC和CCS等，两者的功能结构完全不同。</p>
+<p>9.当前单体电芯容量做到1度电（1kWh）是否已成为主流，单体电芯做大对电池制造与BMS（电池管理系统）一致性要求有何影响？</p>
+<p>当前主流单体电芯容量仍小于1度电，但行业内已有厂商能够做到1度电的规格，目前1度电大电芯在市场中的应用比例不高，大约在5%至10%，不过新推出的车型采用更大单体电芯已成为明确趋势。关于一致性要求，单电芯容量做大后，电池成组的一致性管理要求相对降低，但对电芯制造厂生产一致性的要求则显著提高；反之，若采用如4,680、21,700等较小规格的电芯，电芯厂自身的制造一致性要求相对较低，但在电池包成组及BMS管理环节的一致性要求会大幅增加。单体电芯做大是当前的技术趋势，但受制于工艺其容量也不会无限扩大。</p>
+<p>10.若单体电芯容量达到1度电，FCC工艺是否仍具应用优势，未来是否面临被线束替代的可能？</p>
+<p>当单体电芯容量达到1度电时，FCC（柔性扁平电缆组件）相较于普通线束已无明显优势。以主流70kWh至80kWh或按100kWh的电池包测算，1度电电芯对应仅需约100个采样节点。在节点数较少的情况下，采用普通塑料线或硅胶线束成本并不高，且生产更为方便灵活。对于具备60kWh、70kWh、80kWh等多种电池包容量配置的车型体系，线束在调整时兼容性更佳，成本差异有限。从技术本质来看，FCC是FPC（柔性印刷线路板）的低成本替代方案，FPC的精密信号处理能力在电池包内部属于工艺过剩，因为电池包内部仅需常规采样，并无高频或多路控制信号；在需要用到FPC的场景下CCS/FCC能够实现替代，但若单体大电芯普及导致整体控制节点大幅减少，则可能直接改用传统线束，不再需要集成母排方案。</p>
+<p>11.储能系统在电芯大型化以及CCS方案选择上的技术逻辑与动力电池有何差异？</p>
+<p>储能系统同样呈现单体电芯逐步做大的趋势。与车载电池相比，储能电站对体积空间没有严格限制，且在实际使用带电运行中没有车载工况下的持续振动要求（仅涉及运输过程的振动），因此在空间与机械结构方面的约束较小。同时，由于储能领域全行业普遍承压亏损，储能端对制造成本的敏感度远高于车端，因而更倾向于采用高性价比的CCS方案。关于单体电芯做大的上限，主要取决于电芯低成本与一致性控制之间的平衡。当前磷酸铁锂等电池包总容量普遍做大，例如通过400V系统串联100节电芯，当系统经历1,000次充放电循环出现SOC一致性偏差时，大容量系统（如100kWh系统）即便通过锁定1%至2%的电量来规避容量衰减影响，对整车体验干扰极小；这使得系统对单体电芯初始一致性的硬性门槛有所放宽（例如从99%放宽至98%），从而使得绝大多数电芯厂商的产品均可满足需求，储能系统正是在大电芯的低制造成本与一致性冗余之间寻找最佳平衡点。</p>
+<p>12.公司目前推进FCC方案上车的商务与验证进展如何，推进节奏受到哪些因素影响？</p>
+<p>FCC单车降本幅度可达200元左右，经济效益显著，只要技术验证通过后续必然会采用。但当前上车推进并不迫切，主要由于碳酸锂价格下行带动电池包整体成本回落，降低了急迫度；同时由于验证流程严苛，短期内新车发布节奏放缓。目前整体验证最快仍需1年至1年半时间，后续叠加产能爬坡与量产导入流程，预计实际规模化上车仍需1至2年甚至2至3年时间。</p>
+<p>13.公司进行FCC验证的合作供应商背景及技术实力如何？</p>
+<p>合作方为南通的一家供应商，前身为外企，此前业务涵盖工业设备、叠层母排（叠资排）及水冷板等，后被中资企业收购。在行业阵营划分上，做FPC的企业多脱胎于传统PCB（印制电路板）厂商，而做CCS的企业多源于母排厂商。该供应商承袭了外企原有的技术与质量管理体系，无论是文档规范性、测试规范性还是工程验证流程均较为严谨规范，不采取激进的速成开发模式，产品质量表现稳定。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
