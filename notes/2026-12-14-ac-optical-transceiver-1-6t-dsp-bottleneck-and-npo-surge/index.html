@@ -1,0 +1,241 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.14 | AC | Optical | Optical Transceiver 1.6T DSP Bottleneck and NPO Surge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.14 | AC | Optical | Optical Transceiver 1.6T DSP Bottleneck and NPO Surge</h1>
+<p class="orig">原标题：光模块产业调研_ 800G_1.6T供需及价格, MLCC与DSP供应, NPO及高功率光芯片进展-聚焦村田_三星电机_博通_Marvell_联讯仪器_源杰科技</p>
+<p class="tags">#optical #networking #cpo #npo #pcb</p>
+<p class="meta">AceCamp · 2026-12-14 · article 70570375</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>2027年行业1.6T光模块表观需求超1亿只（含40%-50%过量下单），但受制于DSP产能上限实际有效供给仅约6500万只，其中博通占55%-60%份额（并非市场传闻的独供6000万颗）、Marvell占余下主力、MaxLinear约占5%（约750万颗，性能约85%）；800G表观需求超1.1亿只（过下单约30%），实际供给约7500万-8500万只。</li>
+<li>头部模块厂2027年1.6T规划产能3600万-3800万只、已锁定订单3000万只，800G产能3500万只、锁定2600万-2800万只；价格方面800G将从2026年约320美元降至2027年280-290美元（降幅10%-12%），1.6T约860美元（2027年降幅&lt;10%，700美元以下主要为LPO方案），3.2T约1800美元并于2027年底小规模出货、2028年放量至1200万-1500万只。</li>
+<li>因英伟达CPO方案量产延期，NPO需求大幅上修，英伟达将NPO采购量从150万-200万只大幅上调至450万-550万只，带动全行业3.2T与6.4T NPO合计需求接近1000万只（3.2T NPO单价1300-1400美元，6.4T约1700美元，DSP集成进TIA/Driver）。</li>
+<li>MLCC在光模块BOM中占比持续攀升（800G占2%-3%/约70-90元，1.6T占3.5%-4.5%/约20美元，NPO/CPO占4%-5%）；村田（份额40%）、三星电机（28%-30%）与太阳诱电（15%）在2026年已提价25%-40%，预计2027年上半年续涨10%-15%（累计+50%），至2028年有望供需平衡，国内厂商目标2028年切入35%-45%份额。</li>
+<li>光芯片领域70mW CW光源将在2028年出现过剩，100mW以上大功率仍具壁垒；针对美国FCC限制，目前美系产能仅占不到25%（低于30%红线），但北美建厂将增加15%-20%制造成本并拉低约10%良率，测控设备商联讯仪器已取得约15%市场份额。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<ul><li>800G/1.6T光模块供需、出货节奏及价格走势;</li><li>MLCC涨价、供应商格局及国产替代;</li><li>DSP与EML供应约束、NPO及3.2T导入;</li><li>FCC政策影响、测试设备及高功率光芯片扩产。</li></ul>
+<p><b>以下是专家观点：</b></p>
+<p><b>800G、1.6T以及未来NPO/CPO光模块中，MLCC在BOM成本中的占比情况及发展趋势是怎样的？</b></p>
+<p>基础情况下，从800G光模块来看，MLCC在整体BOM中的占比大约在2%到3%，存在差异主要是由于产品涨价以及其自身价格差异。在1.6T光模块中，MLCC的BOM成本占比大约在3.5%到4.5%。未来在NPO或CPO应用场景下，其整体价值量占比基本稳定在4%到5%。虽然MLCC在整个光模块BOM中的成本占比低于光芯片和电芯片，但其加权累计涨幅更高，具备涨价特征，且供应链格局相对稳定，各厂商会基于供需状况保持合理的价格涨幅。</p>
+<p><b>800G和1.6T光模块单模块对应的MLCC采购金额及市场价格在涨价前后分别是多少？大客户采购价相比市场价有何差异？</b></p>
+<p>现阶段涨价后，市场上800G单模块的MLCC价格处于70元至90元人民币区间，平均在80元人民币左右；1.6T单模块的MLCC价格在20美元左右，约合140元至160元人民币。在涨价前（2025年年底至2026年年初），市场化价格水平大致为800G对应50元人民币左右，1.6T对应90元至100元人民币左右；实际涨幅大概在30%到40%的水平。对于大客户的实际采购价格，无论在涨价前还是现阶段，均保持在市场化价格打八五折左右的水平（即比市场价低10%到15%），整体涨幅对大客户而言相比2026年年初在30%左右。</p>
+<p><b>村田、三星电机和太阳诱电等主流MLCC供应商在2026年的涨价节奏、涨幅以及不同品类的表现如何？为何AI领域会率先涨价？</b></p>
+<p>各主流厂商的涨价节奏与幅度存在差异：</p>
+<p>村田于3月调整、4月执行，行业整体涨幅在25%到35%之间，给大客户的涨幅大约在25%到30%（约在25%左右）。产品内部存在分化，普通类涨幅较低，约在20%左右，高频类涨幅较高，约在25%左右。</p>
+<p>三星电机从6月开始上调，价格涨幅在25%到30%的水平，8月正式实现全品类上涨，行业端保底涨幅达30%，对大客户保底在25%到30%。</p>
+<p>太阳诱电经历了两轮涨价，4月上调约20%到30%，9月追加上涨5%到10%，两轮累计涨幅超过30%甚至处于30%到40%区间。</p>
+<p>上述厂商并未优先给消费类或汽车类涨价（消费类涨价动作较滞后，汽车类甚至未涨），主要系AI领域的供需关系更为紧张，驱动了供应商率先对AI光模块相关MLCC进行调价。</p>
+<p><b>供应商对MLCC的提价节奏与实际执行机制是怎样的？</b></p>
+<p>村田最先开启涨价，其4月份的提价使得采购价格上涨了30%。三星电机的涨价在6月份提出，大概在7月份正式落地。供应商通常采取当月提出涨价诉求、次月正式执行的机制。</p>
+<p><b>2026年MLCC采购在各主要供应商之间的份额分布情况如何？</b></p>
+<p>2026年经过商务谈判后，村田的采购份额约为40%；三星电机的份额在28%至30%左右；太阳诱电的份额约为15%。其余供应商份额均低于5%，这部分主要以中国台湾厂商为主，国产厂商正在逐步导入中。目前采购的国产品类更多以普通类MLCC为主，高频类产品仍处于逐步导入阶段。</p>
+<p><b>2027年MLCC的价格谈判进展如何，预计涨幅大概在什么水平？</b></p>
+<p>2027年的价格已经完成谈判，整体上涨势头较此前有所放缓。目前谈的是上半年的价格，普通类产品涨幅大概在10%左右，高频类产品涨幅在10%至15%左右，整体加权涨幅约10%至15%，预计约15%。该涨幅是建立在目前价格相比2026年初已上涨3 0%的基础之上，相当于2027年上半年的价格较2026年初累计上涨约50%。</p>
+<p><b>2027年上半年执行期间是否还会出现临时追加涨价的情况？</b></p>
+<p>此前在极端供不应求阶段，甚至存在主动以临时订单名义下单、接受进一步涨价以确保供应的情况，属于供应商变相涨价。但展望2027年，随着供应能力逐步释放、供求格局出现转变，执行期内再次临时提价的概率较低，涨价幅度不会像2026年一样剧烈。</p>
+<p><b>预计MLCC供需矛盾何时能够解决，价格拐点何时出现？国产替代在其中扮演怎样的角色？</b></p>
+<p>供需矛盾预计在2028年得到根本解决。价格真正出现回调预计在2028年下半年或2028年底。国产供应商正在中高端领域取得突破，2027年导入量会相对增多，2028年国产份额将逐步提升。无论是产能、供应量还是价格，整体市场的供需平衡预计在20 28年正式达成。</p>
+<p><b>公司在国产料号替代方面设立了怎样的目标，推进路径及价值体现在哪些方面？</b></p>
+<p>结合普通物料与高端物料整体来看，到2028年的目标是国产化率达到35%至45%，接近40%左右的水平。该比例是基于价值量计算，而非颗数，因为不同客户方案不同，按颗数计算不具备实质参考意义。高频射频类物料属于慢变量，涉及分散风险及技术储备，替代节奏相对较缓。推进国产替代的核心价值在于，公司能够提供供应链与产业化的应用环境，在批量导入的过程中协助国内厂商解决产品性能与稳定性问题，实现性能突破。向客户交付时，会明确核心物料的国产化情况，通过实际供应流程推动国产料号持续突破。</p>
+<p><b>客户对光模块中MLCC等物料的采购干预程度如何？</b></p>
+<p>客户对MLCC这类物料不会进行强制干预或穿透认证。通常只需向客户提供合格供应商名录并经其确认即可，不同于DSP、EML等核心物料需要客户进行强制或穿透认证。</p>
+<p><b>光模块领域MLCC的涨价幅度相较于服务器ODM等下游组装环节有何差异，背后的原因是什么？</b></p>
+<p>服务器ODM等组装环节的涨价幅度略低于光模块。核心原因在于供需格局的差异。光模块端涨价幅度更大，主要因为：下游客户给予的毛利率较为丰厚，800G光模块毛利率低于1.6T光模块毛利率；现阶段核心诉求是保障供应，为确保快速交付愿意接受涨价并快速落地；涨价成本能够顺畅传导至下游客户，且物料成本在整体BOM中的占比较低，大幅涨价对BOM整体影响有限。2026年至2028年光模块整体处于供不应求状态，下游客户为保障供应愿意承担成本。</p>
+<p><b>2027年第一季度1.6T光模块环比大幅放量的驱动因素是什么，目前制约出货的核心短缺物料有哪些？</b></p>
+<p>2027年第一季度出货环比高增的核心在于上游物料到货量增加，出货不受自身产能限制，更多的物料到货保障了出货规模的释放。当前主要影响整体出货量的物料分为两类，一类是DSP，另一类是EML（特别是200G EML）。</p>
+<p><b>泰国工厂目前的光模块设备产能及规划是怎样的？</b></p>
+<p>扩产规划基于6个月的提前准备周期所制定的保守策略，整体目标是使海外产能占比超过50%。</p>
+<p><b>针对潜在的FCC政策风险，公司有何应对方案？该政策落地的实际阻力与行业影响如何？</b></p>
+<p>若FCC强制要求中国企业出口至美国的光模块中，上游核心物料或物料BOM占比超过65%时受到严格限制，最终将不得不联合上游供应链赴美国本土建厂扩产。但这一路径面临两大阻碍：一是成本抬升，下游客户短期内需承担比现状高15%至20%的成本，长期也需高出10%至15%；二是良率损耗，赴美建厂后在6至12个月内的良率爬坡期将比现有水平低约10%，需要北美客户买单接受。</p>
+<p>从行业现状来看，FCC短期出台极端政策的概率较低，更多目的在于确保DSP、EML等核心物料由北美企业供应。光模块制造环节仍需依赖中国供应链，主要原因包括：第一，Coherent、Lumentum扩产意愿不足。Coherent核心业务为上游物料且毛利率较高，而光模块在中国企业代工下的毛利率低且未来仍有下行压力，加之预计2029至2030年行业将达到供需平衡并面临更激烈的竞争，缺乏扩产动力；Lumentum整体规模偏小，同样缺乏扩产动力。第二，AOI（Applied Optoelectronics）缺乏扩产能力。作为中小规模厂商，其除DSP、EML外自制物料较多，导致成本高、良率低，且受制于DSP和EML的配额获取，个人预计实际产能扩张2至3倍已较为困难，难以兑现号称的5至10倍目标。</p>
+<p>当前美国本土光模块产能仅占全球20%至25%，即便积极扩产上限也难超30%，70%以上依然依赖中国企业供应。此外，中国掌握全球70%以上的纯铟（磷化铟衬底原材料）产能与产量，具备反制空间。综合来看，FCC在未来6至12个月内对光模块行业实质影响有限，后续影响关键取决于政策最终对DSP和EML等物料采购比例的具体要求。</p>
+<p><b>近期NPO产品有何最新进展？</b></p>
+<p>客户已正式下达NPO订单。</p>
+<p><b>NV目前的NPO需求体量是多少，在各供应商之间的分配比例是怎样的，其自研方案采取何种合作模式？</b></p>
+<p>NV的NPO需求在500万只左右。因CPO方案发生延迟，NV希望提前导入更多NPO。在这500万只需求中，公司目前能拿到的份额，占比约40%至50%；剩余份额主要由新易盛等主流厂商获取。NV的自研方案最终仍需交付给行业厂商进行制造，核心制造环节依然依赖供应商，NV的自研更多体现在技术方案的自研参与上。</p>
+<p><b>NV的NPO方案是否包含DSP？其在电芯片架构与产品特性上有何表现？</b></p>
+<p>该方案不含独立DSP芯片，因此出货量相对更大，同时功耗更低、性价比更高。该方案将DSP的部分功能直接集成在TIA和Driver中，亦可称作半DSP方案，但物理上绝对没有独立的DSP芯片。供应商提供的NPO方案在电芯片中集成了这部分功能，属于面向客户的规模化定制。电芯片采用NV的方案，目前正处于最终产品选型与技术方案确认阶段，NPO在本质上可视为可插拔产品性能的延伸。</p>
+<p><b>当前NPO的报价水平如何，2027年行业各速率产品的需求体量及近期变化原因是什么？</b></p>
+<p>产业化报价方面，3.2T NPO目前价格约为1,300至1,400美元，6.4T NPO约为1,700美元。出货规划上，2027年仍以3.2T为主，6.4T在全行业体量约为400万至500万只，行业3.2T与6.4T合计需求约达1,000万只。此前指引全行业仅有小几百万只，近期上调的主因是NV进行了加单，其此前需求仅为150万至200万只，现已指引至450万至550万只。作为全新产品，NV在初期仍优先加单给成熟供应商。</p>
+<p><b>谷歌V10 Scale-up方案目前的定型进展如何？</b></p>
+<p>谷歌V10 Scale-up方案目前尚未定型。</p>
+<p><b>Meta和AWS等下游客户近期是否存在需求调整？是否受到博通交换机及DSP芯片产能分配的影响？</b></p>
+<p>Meta和AWS近期主要在沟通下修部分800G需求，并同步提升1.6T需求。主要原因在于二线供应商的800G供应能力已经提升，但二线厂商无法提供更多1.6T，而公司具备更充裕的1.6T出货能力。由于1.6T的更多物料确认集中在2027年一季度甚至二季度，预计2027年一季度会确认1.6T的加单。博通交换机芯片并未对1.6T光模块产生实质性影响。关于台积电3nm产能问题，一方面台积电3nm本身在扩产，且2nm扩产也释放了更多产能；另一方面各家厂商拥有各自获取产能的渠道与份额，整体产能供应更为充裕，且会有更多产能倾斜给DSP。</p>
+<p><b>2026年800G的均价表现如何，2027年的降价幅度预期是多少？</b></p>
+<p>2026年800G的均价约为320美元。2027年该产品价格将遵循行业规律继续年降，预计年降幅度在10%至12%（即10%以上），价格将降至280至290美元区间。</p>
+<p><b>针对800G光模块面临的毛利率压力，上游供应链有哪些具体的降本举措与毛利率应对方案？</b></p>
+<p>降本与毛利率应对主要通过以下几个方面：除紧缺物料外，其他物料享有约10%的年降水平，推进国产替代还可实现更大的物料降幅；管理成本、设备折旧及研发费用的分摊会逐步下降；产品结构上，尽管800G直接毛利率有所下滑，但2027年1.6T产品出货占比提升，将拉动整体毛利率上行。</p>
+<p><b>1.6T光模块当前的价格水平如何？2027年的价格降幅及年降预期怎样？</b></p>
+<p>1.6T光模块当前价格在860美元左右。2027年价格预计年降幅度不到10%，低于行业此前预期的10%至15%或更大降幅。自身产品定价普遍较行业水平高出5%至10%，且年降幅度比行业平均少2至3个百分点，依托较大的出货规模享有更优的溢价空间，因此毛利率保障度更强。行业内出现的700美元以下报价，多属于不含DSP的LPO产品。</p>
+<p><b>随着部分厂商对接北美云厂商，1.6T光模块的竞争格局是否会出现松动或引发价格战？</b></p>
+<p>1.6T产品的价格降幅与年降水平均低于800G，当前仍属于紧缺产品，产能尚无法完全批量满足下游客户需求，因此整体价格竞争力较强，不会因基础供求格局或竞争因素导致价格大幅下跌。2026年是1.6T实现规模化放量的元年，全行业规模达1,000多万只，而2025年基数极小，因此基准定价的锚定值锁定在2026年。2027年才迎来真正的首年年降，降价空间有限。从生命周期来看，800G预计在2029年出现负增长，而1.6T由于客户方案设计、配比及综合性能优势，预计在2030年甚至2032年仍将保持合理的出货占比。</p>
+<p><b>3.2T光模块的市场起量节奏如何，行业及主要厂商的规模预期是怎样的？</b></p>
+<p>3.2T光模块预计在2027年年底开始产业化导入，规模在小几百万只水平，真正的规模化放量将在2028年展开。由于1.6T具备综合性能优势且NPO方案逐步批量导入，对3.2T可插拔光模块的需求节奏产生了一定平抑作用，因此3.2T的放量增速与绝对值均不及1.6T。价格方面，首年起量时的价格预计在1,800美元左右。出货规模方面，预计2028年全行业3.2T需求量在1,200万至1,500万只，公司预计保持出货量第一。行业剩余份额预计由Coherent（高意）、新易盛等厂商逐步瓜分，目前看Coherent放量排位靠前，新易盛随后跟进。3.2T可插拔产品依然需要配置DSP芯片，上述NPO方案不需要独立DSP。</p>
+<p><b>2027年全行业DSP芯片（包括Marvell、MaxLinear、Broadcom等）的供给量预计达到什么水平？</b></p>
+<p>综合全行业主要DSP供应商的产能规划，2027年面向1.6T光模块的DSP供给总量约为6,500万颗，面向800G光模块的DSP供给总量约为7,500万颗。</p>
+<p><b>2027年1.6T光模块的整体行业供给量及DSP竞争格局如何？针对博通单家供给预期达到6,000万颗的传闻如何看待？</b></p>
+<p>2027年整个光模块行业的出货量主要取决于DSP的供应颗数，DSP是最为紧缺的物料，其次是EML，特别是200G EML。2027年全行业1.6T DSP的实际供给量约为6,500万颗。在市场份额上，博通约占55%至60%，其余份额主要由Marvell等厂商供应。针对博通单家明年1.6T DSP供给达6,000万颗的说法，实际出货量不可能达到该水平，即使到2028年也难以实现。若单家达到6,000万颗，行业将不再缺货，博通该数据可能是统计口径存在偏差，例如混淆了名义产能与实际考虑良率后的产出，或是统计了未剔除水分的客户端需求。</p>
+<p><b>当前行业是否存在过度下单的情况？公司2027年的1.6T与800G产能规划与保底出货量目标分别是多少？</b></p>
+<p>客户端与云服务商的多头下单确实导致了过度下单，行业普遍规律是1.6T的过度下单比例约40%至50%甚至更高，800G在30%左右。不过公司排产完全基于物料供应情况与高确定性订单。在1.6T产品方面，产能提及3,600万至3,800万只的口径，2027年锁定的保底出货量目标为3,000万只左右。在800G产品方面，2027年整体产能约3,500万只，出货量预计在2,600万至2,800万只。目前接收到的客户订单远超产能，但受限于物料瓶颈，所能获取的物料仅能支撑2,600万至2, 800万只800G的保交付水平。后续若在2027年第一季度、第二季度或下半年获得下游客户确认的更多物料支持，才会进一步跟进确认加单。</p>
+<p><b>目前客户订单是否签署了具备法律效力的正式合同？2028年的订单可见度如何？</b></p>
+<p>大部分客户在不同阶段已在不同阶段签署确认PO（采购订单）。对于2028年，目前客户尚未下达正式PO，更多是提供订单指引，其中英伟达和谷歌均已给出了指引。英伟达第一版2028年需求指引显示，在2027年基础上，1.6T需求增速约为50%，80 0G增速在35%左右。</p>
+<p><b>2027年整个光模块行业在1.6T和800G上的需求与供给预测分别呈现怎样的规模？</b></p>
+<p>需求端方面，2027年1.6T的行业需求明确超过1亿只；800G的需求端则会超过1.1亿只，以上需求口径均包含重复下单。供给端方面，1.6T行业实际出货量预计在6,500万至7,500万只，最终取决于各家物料的确认情况；800G行业实际出货量预计在7,500万只左右，最高达到8,000万至8,500万只水平。</p>
+<p><b>行业内MaxLinear在DSP芯片方面的供给量及产品表现如何？</b></p>
+<p>MaxLinear在DSP市场的供给量相对较少，占全行业总供应量的上限大约在5%左右。若按全行业约1.5亿颗的供给体量测算，其年供给量大约在750万颗左右。产品结构上以800G为主、1.6T为辅，其中800G供给量约为600万颗，1.6T则在100多万颗。市场上关于其具备3,000万颗供给能力的传闻并不属实。在性能表现方面，其产品与博通相比存在明显差距，性能大致仅达到博通的85%左右，且在稳定性、温漂等指标上均存在相对问题，无法直接支持大规模的高负荷应用。</p>
+<p><b>面对博通1.6T DSP芯片近期的涨价诉求，光模块厂商如何应对，涨价压力是否会挤压模块厂的利润空间？</b></p>
+<p>这一涨价诉求已经接受。博通涨价的本质并非单方面向模块厂施压，而是面向谷歌、英伟达等终端客户的提价，头部模块厂对核心物料涨价持积极态度，因为涨价能够切实保障物料的优先供应，且相关成本最终可以向终端传导。尽管模块整体每年面临客户的年降要求，且博通直接与模块厂沟通采购细节，但在当前供求格局下无法要求所有物料全面降价。模块厂的策略是通过其他零部件争取更大幅度的物料年降（例如其他物料降价20%）来对冲核心物料的涨价，只要能保障按期交付且最终维持合理的综合毛利率水平即可。</p>
+<p><b>联讯仪器在模块厂设备采购中的份额、突破进展及未来增长预期如何？</b></p>
+<p>联讯仪器作为关键的国产替代设备供应商，2026年在采购设备中的占比已达到15%左右，其在2026年下半年已实现1.6T测试设备的供货。在竞争格局上，其主要替代海外供应商是德科技与日本安立，此前是德科技与安立在采购中的份额各在40%左右，联讯仪器已切入并抢占了小部分市场份额，其核心驱动力在于实现了1.6T设备的技术突破以及契合国产替代战略。</p>
+<p><b>针对薄膜铌酸锂方案的产业化进展及落地节奏有何研判？</b></p>
+<p>市场所关注的薄膜铌酸锂方案，其技术落地的核心端点在于3.2T光模块，整体实现规模化落地的成熟周期预计在2027年至2028年，当前节点的市场关注与预期仍处于过早阶段。</p>
+<p><b>70毫瓦与100毫瓦高功率光芯片是否存在产能过剩风险，其扩产节奏与产业供应链逻辑是怎样的？</b></p>
+<p>70毫瓦光芯片因技术成熟度与稳定性较高，各厂商均在积极扩产，预计在2028年将出现明确的产能过剩。而100毫瓦及未来更高规格（200毫瓦、300毫瓦、350毫瓦、400毫瓦）光芯片存在较高的技术门槛与良率要求，厂商扩产整体保持审慎，预计不会过快过剩。高功率光芯片扩产主要基于下游头部客户订单确认的“以销定产”模式。以核心供应商源杰科技为例，其扩产计划与头部模块厂的扩产节奏及订单需求进行充分沟通及对齐。下游如谷歌、英伟达等终端巨头更倾向于维持产业链的良性健康发展，宁愿长期给予合理毛利率以保障大规模量产时的产品良率与稳定性，而非单纯追求压价。对于模块厂而言，供应链的策略第一优先级始终是保障供应安全与产品良率，其次才是追求性价比。公司自2024年确立了核心主供策略，要求主供商为国产供应商且供应份额超过40%，供应商提供专属产线、专属产能保障及相较国内同行低5个百分点的专属优惠价格，模块厂则为其锁定年度订单与长期产业订单，以此构建保供与利润双向平衡的良性循环。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

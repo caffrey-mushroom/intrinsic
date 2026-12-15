@@ -1,0 +1,276 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.14 | GP | Software | Solo.io Gloo vs Kong in LVMH Agentic API Infrastructure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.14 | GP | Software | Solo.io Gloo vs Kong in LVMH Agentic API Infrastructure</h1>
+<p class="orig">原标题：Solo.io: Customer Perspectives on This Cloud-Native API Management, Service Mesh, and AI Gateway Platform</p>
+<p class="tags">#solo #software #agents #cloud #enterprise-ai</p>
+<p class="meta">GuidePoint · 2026-12-14</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>服务75个奢侈品牌、覆盖85国并手握14亿美元营销及超10亿美元AI预算的LVMH代理CMO/CDO深度复盘云原生网关选型：集团采用Solo.io Gloo Gateway、Gloo Mesh与Agent Gateway作为底层核心编排层，与外部自研网关呈20%/80%分工，MuleSoft则退居SAP/Salesforce核心遗留系统。</li>
+<li>Solo.io在技术维度优势显著：服务网格能力获评10/10、Kubernetes原生契合度9.5/10，且基于Rust内核构建的有状态MCP/A2A Agent通信协议在Agent时代具前瞻性。</li>
+<li>主要短板在于部署复杂度偏高（仅得6/10）及全球精通相关K8s架构的工程人才极度稀缺，导致3年长周期ROI虽达9/10，但首年ROI仅6-7/10。</li>
+<li>竞对Kong紧随其后（综合8.5-9/10），凭借更佳的开箱即用易用性、传统API网关整合能力以及Token缓存与智能路由优化，在控制AI推理调用成本方面颇具吸引力。</li>
+<li>由于传统API流量年增速已不足5%，企业预算正加速向Agent通信层倾斜，但目前Agent Gateway大规模生产普及率仅约10%，余下80%-90%市场仍处于空白争夺期。</li>
+</ol></section>
+<div class="body">
+<p>Primary:</p>
+<p>Solo.io, Inc.</p>
+<p>Associated:</p>
+<p>Ensemble Labs, Inc.</p>
+<p>Kong Inc.</p>
+<p>HashiCorp, Inc.</p>
+<p>Buoyant Inc.</p>
+<p>Red Hat, Inc</p>
+<p>Viewpoint:</p>
+<p>Former Executive</p>
+<p>Moderator: Niraj Sheth (NS)</p>
+<div class="tbl"><table class="t wrap"><tbody><tr><td>Dec 14, 2026</td><td>24 Min Read</td></tr></tbody></table></div>
+<p>Sascha R Rowold (SRR), Acting CMO and CDO for LVMH - Financière Agache Société Anonyme</p>
+<p>SUMMARY</p>
+<p>Overview</p>
+<p>The expert, a senior technology and marketing decision-maker at a large multinational luxury group, discussed the company’s selective adoption of Solo.io products. Solo.io supplements—not replaces—the organization’s existing API infrastructure, including MuleSoft, internal gateways, and other tools. Its role is to address gaps in Kubernetes-based connectivity, AI governance, and agent communication.</p>
+<p>The organization uses Solo.io’s Gloo Gateway, Gloo Mesh, and Agent Gateway. Agent Gateway is in production beneath the company’s proprietary gateway, while some agent-to-agent capabilities remain in advanced testing. The traditional API management market was described as mature; enterprise agent gateway adoption remains early.</p>
+<p>Key Insights</p>
+<p>Solo.io stands out in Kubernetes-native architecture, service mesh, performance, and agent connectivity. Its Agent Gateway is considered strategically important, particularly for multi-model traffic management, MCP connectivity, and agent interactions. Implementation and operational complexity are major drawbacks. Adoption requires scarce specialist skills, substantial engineering effort, and a clear business case, making the product best suited to technically sophisticated enterprises. Solo.io may benefit as organizations scale autonomous agents, but its current differentiation could narrow as competitors expand their AI offerings. Kong is viewed as better positioned for near-term AI deployment economics and packaged API consolidation. Solo.io is favored for complex AI infrastructure and agent networking. The expert estimated that scaled, cross-functional agent deployments are still uncommon, leaving considerable room for market growth.</p>
+<p>Competitive Landscape</p>
+<p>12/15/2026 at 07:42 AM UTC</p>
+<p>Provider</p>
+<p>Relative strengths</p>
+<p>Limitations or best-fit considerations</p>
+<p>Solo.io</p>
+<p>Kong</p>
+<p>Google Apigee</p>
+<p>Strongest in service mesh, Kubernetes-native architecture, and agent connectivity; suited to complex, multi-cloud environments and agent-to- agent networking.</p>
+<p>More difficult to implement and operate; less mature and potentially more costly to justify independently.</p>
+<p>Close overall competitor; strong API management, model routing, consumption controls, and cost optimization. Attractive for platform consolidation.</p>
+<p>Less differentiated in stateful agent communication and agent networking.</p>
+<p>Strongest in traditional API management.</p>
+<p>Less competitive in Kubernetes-native and agent-focused capabilities.</p>
+<p>F5 NGINX</p>
+<p>Strong application delivery, multi-cloud capabilities, and perceived cost efficiency.</p>
+<p>Limited service mesh and agent-specific capabilities.</p>
+<p>MuleSoft</p>
+<p>Continues to serve enterprise integration needs, including major business systems.</p>
+<p>Not positioned as a replacement target for Solo.io in this deployment.</p>
+<p>Quantitative Insights</p>
+<p>Measure</p>
+<p>Expert’s assessment</p>
+<p>Organization scale</p>
+<p>75 brands across 85 countries</p>
+<p>Annual budgets cited</p>
+<p>$1.4 billion for marketing and $5.5 billion for digitalization; the expert also described AI- related annual spending as exceeding $1 billion</p>
+<p>Gateway traffic comparison</p>
+<p>A split of approximately 20% and 80% is used to benchmark Solo.io against the internal gateway</p>
+<p>Solo.io ROI</p>
+<p>Short-term direct-spend return rated 6–7/10; long-term organizational impact rated 9/10, with benefits expected over roughly 36 months</p>
+<p>Agent gateway adoption</p>
+<p>Estimated roughly 10% of the market has scaled cross-functional deployments; the expert sees 80–90% as still contestable</p>
+<p>Traditional API market</p>
+<p>Described as mature, with approximately 5% annual growth at most and low-single-digit remaining spending potential</p>
+<p>NS: Good morning, this is Niraj Sheth, I'm Senior Analyst here at Guidepoint Insights. Welcome to our call on Solo.io. Our advisor for today's call is Sascha, who is the CMO at LVMH. Sascha, thank you for joining us today. It's a pleasure to have you in our call. Could you please start off by providing us with a brief summary of your professional background?</p>
+<p>Sascha Rowold:</p>
+<p>12/15/2026 at 07:42 AM UTC</p>
+<p>Yeah, sure. Sascha, I'm the acting CMO and CDO at LVMH. I've been doing this since 2021. Prior to that, I was CEO of Birkenstock, which was acquired by L Catterton, the private equity arm of the Arnault family and some others. I sit on the global marketing budget and digitalization budget . That includes the global AI stack. We operate like a federated system, you know. LVMH consists of 75 brands operating in 85 different countries. So on a group level, we select vendors, global digitalization strategy, AI strategy, take global group overarching investments. I sit on that stack, I'm the financial decision maker on the budget, including relationships with our AI providers. We build our own in-house AI factory, our own AI gateway, so quite sophisticated AI operation . And in that capacity, I'm happy to share my wisdom, as limited as it may be.</p>
+<p>NS: Thank you so much, Sascha, for the introduction and congrats on the great career. So let's start with understanding Solo.io. Firstly, can you help us understand what were the challenges in terms of the API management or microservices which led you to adopt Solo.io and how it was done prior to Solo.io?</p>
+<p>Sascha Rowold: So we are very selectively... we're interested in Solo.io for 3 reasons. One obviously is having a Kubernetes native AI API management service, like the overall service mesh and then increasingly the AI agent connectivity. We already have a very substantial investment in MuleSoft, the Palantirs, and in our proprietary gateways. This is not a rip and replace thing, but we are actually trying to use Solo.io as an underlying technical activity and policy enforcement layer. It solves an architectural gap that we have. It's more around AI governance and agent connectivity rather than replacing our traditional API management estates, if you will. The fundamental challenge, again, I gave you a little introduction on how complex, global, and clustered the organization is, is the fragmentation of connectivity in our organization, like security and policy enforcement across an increasingly distributed application landscape. Operating this federated approach means that, out of all the software packages across the enterprise stack that we select on a group level, the brands based on maturity, sophistication, etc., can pick... complexity is increasingly getting bigger. Previously, there was obviously everything from the whole fragmentation of API gateways, like the East-West traffic security, all those kinds of things, microservice connectivity, we did address. So we had MuleSoft, NGINX, the hyperscale native gateways in place. We did have native Kubernetes networking, open source in Istio in place. We do obviously have the classic, like the firewall, the application level authentication in place. So there were solutions for that. But if I would look at how big the pain points were, the engineering and the overall maintenance complexity of that without a Solo.io was actually substantial. The inconsistent security policies across all of those different organizations, especially with the increasing threats around our AI, were definitely a challenge. And then the scaling, the connectivity around AI, the governance around AI, the duplication of infrastructure capabilities, those were the main pain points that we're thinking that Solo.io can solve. And again, we're doing this very consciously in parallel to a MuleSoft API management, a Palantir-like infrastructure. So MuleSoft still remains highly relevant for our enterprise integration, especially around SAP, Salesforce, those kind of things. But Solo.io basically closes the gap.</p>
+<p>NS: That is true. Now, can you give us an overview in terms of the Solo.io core capabilities and also can you run us through the different products and solutions which are offered by them and what are the use cases and which products are you using currently?</p>
+<p>Sascha Rowold: An overview on Solo.io, what exactly? Sorry, I didn't get that.</p>
+<p>NS: In terms of their core capabilities, what are the strengths and weaknesses of Solo.io and then we'll talk about the products.</p>
+<p>Sascha Rowold: Sure. Again, they are complementing our current stack. We're not using the whole offering from them. We're using the Gloo Gateway, the Gloo Mesh, and we're using the enterprise agent gateway. We don't use, I think it's called</p>
+<p>12/15/2026 at 07:42 AM UTC</p>
+<p>agent registry, or something like that, which is something that we're looking at. The main interest is around API gateways, service mesh and the whole AI infrastructure. If I look at the products that we do use and what are their key strengths and weaknesses? One, again, Gloo Gateway is very, very good and very performant. The Kubernetes native infrastructure is probably best in class. It is extremely flexible when it comes to traffic routing. It does require quite some substantial Kubernetes expertise, which is scarce, especially in a retail organization like ours. There's definitely an overlap today with our existing in-house built gateway and other gateways that have been developed in the past, which is probably on the weakness side on the enterprise, like Istio. Super strong when it comes to the whole zero trust security, the whole multi-cluster connectivity, the ambient mesh side of things. But again, the complexity to implement is very resource heavy on the developer side. It really requires some highly specialized in-house engineering or external engineering support that makes it quite costly as well. As much as the performance basically offsets that, it is certainly a bottleneck when it comes to this. On a pure product side, it's a very strong product. On the gateway, what we very much like, again, but it's the same with our in-house model, is the whole model independence. The MCP A2A support is certainly a required standard today. The runtime policies are also something that is very much at standard today, so we like that. Again, on the weakness side when it comes to the gateway, again, there's a strong overlap with what we build internally. There's a reason that we did this in the past because we were ahead of that product and we needed it earlier. So we'll see if Gloo Gateway from Solo.io is actually able to replace that going forward. It's obviously a very strongly emerging category, super relevant for an organization like ours. When it comes to AI agents and the agent registry, again, we're not using those in production today. I can speak to the evaluated theoretical strengths and weaknesses of it, but we don't have this in production.</p>
+<p>NS: So please.</p>
+<p>Sascha Rowold: But if you look at the overall NS: Yeah, go ahead. No, please continue.</p>
+<p>Sascha Rowold: Overall, I think what Solo.io is very strong at. I think the whole technical architecture, the overall view and basically their focus on performance and overall scalability, even across complex enterprises. Their innovation speed all around AI. The security capabilities are certainly at an enterprise standard that we would expect. The interoperability, their model independency, et cetera. That's all things that certainly elevate them to an enterprise-ready level. So that's something that we very much like from a vendor like this. The global supporting infrastructure, so their ability to support an organization of our complexity, there's still some room to grow. There's still... those are not the most mature products yet. So there's some caution. This is why we don't deploy this rapidly, but very selectively and carefully across business cases and use cases. Again, due to the complexity of implementation, the ROI needs to be seen. Again, because implementation complexity and ease and operational complexity are actually quite high, and substantially higher than some of the competitive products.</p>
+<p>NS: Although for agent gateway, you are currently evaluating agent gateway or you have already started implementing?</p>
+<p>Sascha Rowold: Now we are using it, but it's not our main ones. We basically benchmark it against our own in-house gateway that we self-developed, but it is in production.</p>
+<p>NS: So talking about agent gateway, how strong is Solo.io in terms of if we talk about the agent gateway, is it able to communicate with the AI agents and LLMs effectively? Can you give us your feedback and how does it compare to your internal tool?</p>
+<p>12/15/2026 at 07:42 AM UTC</p>
+<p>Sascha Rowold: Basically, I think compared to our in-house tool, I think that we are a little bit further along than their general capabilities. But again, ours is obviously very specific to our needs. We deployed a lot of luxury models as well. But that said, I think when I look at their offering and the strategic importance for an organization like ours, I would consider Agent Gateway probably the most strategically important product from them for us. It's not only differentiated in its connectivity, but obviously their ability to manage this model-to-agent, agent-to-agent, and then even agent-to-tool communication through a very structured, strong networking and security layer. Currently, we are deploying it underneath our proprietary gateway and not replacing it. So do we use it? We use it for multi-LLM connectivity and traffic management, which is probably its core use case. Again, it's doing that underneath and in parallel to our AI gateway and basically to benchmark it against that. Basically, we route to one of the other, 20% here, 80% there. The whole MCP connectivity and tool authorization side, we are in a very mature piloting phase, basically it's rolled out. Extremely important and performs extremely well. When it comes to agent-to-agent communication, again, we have broad agent deployment across the organization. However, in very selective use cases, here we are also in a very mature testing phase here as well. It performs very well, at par to our own gateway. And then when it comes to the whole authentication, runtime security, rate limitation, consumption controls, here I would say it's too early to make a final judgment. I think it compares, we do not route every single model that we have through it, because again, we have in-house models as well, so our own gateway gets to choose between more models. But on a like-for-like comparison, basically, if we look at the same kind of exposure to some of the big models, some of the European models, et cetera, we see a like-for-like comparison. I would score it on... if I would score it across the whole points of MCP connectivity, agent-to-agent connectivity, security, the Kubernetes integration side on performance... I would give them like a, I don't know, 5 out of 5 score. I think that they're, given what's out there today, probably as good as it gets. When it comes to the whole LLM routing again, I think that that functionality is, when we look at our in- house capabilities, when we look at Kong or something like that, is more and more commoditized, but they're performing at par. When it comes to observability, I think that they have good infrastructure telemetry, but again, it doesn't replace any, like Dynatrace, Datadog, or anything like that. When it comes to the whole AI consumption economics side, on the enterprise maturity side, and the ease of implementation side, I think this is obviously where they still have some way to go. But again, so compared to ours, to our in-house one, I think they're as good on a couple of areas like the one that we've developed ourselves, and they definitely have potential to replace our in- house gateway over time because, again, maintaining that is a very costly endeavor.</p>
+<p>NS: Although, if we think about Solo.io, is Solo.io more suitable to a large organization where they have enough resources to adopt Solo.io? Or do you think it's also suitable for a small to mid-sized organization as well?</p>
+<p>Sascha Rowold: No, I think that due to the complexity to implement and operate, I think you need a larger, technologically sophisticated organization. Obviously, if the organization does have a very high degree of engineering maturity. So, size is obviously not the most important factor. Architectural complexity, engineering maturity are the limiting factors. But that said, I think when it comes to it's best suited for large digital native, large multinational enterprises for sure. Everything, organizations that are heavily regulated, where zero trust security, super granular policies for auditability is important, and they typically have a very strong IT and organizational background are also very well suited. When it comes to AI native scale-ups, well suited as well. When it comes to mid-market companies, small businesses, I would say it's not suited for that. I think the complexity is too high. The governance is too complex. I think that the economies, the ROI will not pan out for smaller organizations. I think that you will have an issue from a cost side of things. Again, the engineering maturity you will typically not find in smaller organizations. So yeah, I think that's probably the biggest reason. It's larger, complex, digital, AI-native organizations.</p>
+<p>NS: Now, let's talk about the competitor. So can you do some sort of a competitive analysis comparing Solo.io versus Kong? There is also Google Apigee, as well as MuleSoft and NGINX, and you can include other vendors as well. In</p>
+<p>12/15/2026 at 07:42 AM UTC</p>
+<p>terms of the strength and weaknesses of each of the vendors, how is Solo.io differentiating?</p>
+<p>Sascha Rowold: Across the KPIs that I think are most relevant or what?</p>
+<p>NS: Yeah, yeah.</p>
+<p>Sascha Rowold: Or what? That, okay, then you know, again, if you don't have any... so I don't know, if I have to rank them, I don't know, 1 to 10 or something like that. And if in our selection criteria, if I would give weight to certain KPIs... if I look for security and again, we go 1 out of 10, something like that. In general, I would rank them 1 to 10.</p>
+<p>NS: Sure.</p>
+<p>Sascha Rowold: I would say Kong is definitely the strongest direct competitor, commercial competitor. I think Google, Apigee is probably much stronger in very much traditional API management. F5 NGINX is stronger in application delivery and those kinds of things. But if I look at our testing and scoring KPIs and our RFPs, when it comes to security and governance, I would say they're, all the Solo.io, the Kongs, the Google, the NGINX, I think that they're at par. I think that they're equally good. I would give them all a 9, 9.5, something like that. When it comes to AI agent connectivity, both Solo, I would say Solo is probably the best one, very closely followed by a Kong. I would give them a 9.5 to 9. Google is 8-ish, F5 is 7-ish or something like that, 7.5-ish. When it comes to a Kubernetes native architecture, Solo again, best in class with 9.5, something like that. Kong with 9. Google, 7-something, 6.7. F5, probably also a 9-ish. When it comes to performance, latency, the service mesh capability, when it comes to performance and latency, I would say same thing. I think Solo is best in class. Just followed by Kong. And again, F5 basically is on the same kind of level, 9, 9.5-ish. Google is at a 7 or an 8. When it comes to service mesh capabilities, I think Solo.io is the best in the business. I think that they're probably at a 10. I haven't seen anything better. Kong was probably 8.5, Google's 8. F5 doesn't really have their capabilities, 4 or 5, something like that. When it comes to multi-cloud stuff, both Solo, Kong, and F5 are on the same kind of level, maybe Solo being a bit better. Google is a distant third. When it comes to, again, traditional API management, Google is the best one, outperforming the other ones, 10 to 7.5-ish. Kong is very strong here as well, almost as good as Google is. When it comes to interoperability, open standards, I think still again, I think Solo is probably the best in class here. Kong and F5 are probably very closely followed. Again, Google is distant, maybe both of them are 9, 9.5, all 3. Google is maybe a 7-ish, something like that. When it comes to TCO, total cost of ownership, F5 is probably the best one, being 9, Solo maybe being 7.5, 8, Kong the same, Google maybe 6, 6.5 or something like that. When it comes to ease of implementation, Solo is the worst of them 3, maybe at 6 out of 10, where the other ones are probably at 8, 8 to 9 out of 10, something like that. When it comes to product maturity, I think that Solo is also still, it's a very solid level. I would give it 7 or 8, but the other ones are certainly more mature, 9, 9.5 between Kong, Apigee, and F5. On observability, which scores very little in our RFP, both Google and Kong are better than Solo and F5, but they're still also very, very strong performing, I think. Across all of those criteria, I would probably rank Solo the highest, which is why we use it. Across all of those criteria and again, there's weighting to those criteria in RFPs, at a 9. I think Kong is a very close second, maybe at almost 9, 8.5 to 9. And then the Google and the F5s are 8. I mean all very strong products with a certain edge for Solo. Okay. Yeah, so that's... sorry for the long answer... but I think that's how I would score them, if you will.</p>
+<p>NS: This was helpful. Now, talking about particularly Kong, as I understand, Kong is a close competitor of Solo.io. So, as you said, both rank similarly, but are there any difference in terms of... just wanted to understand, are there any reason the specific clients would prefer to choose Kong or a specific client would prefer to go with Solo? Are there any differentiation in terms of product? How are they differentiating?</p>
+<p>12/15/2026 at 07:42 AM UTC</p>
+<p>Sascha Rowold: Yeah, but if I, probably. So I think, again, it's... I would choose Kong, probably, if I wanted to, if my main goal was to consolidate API management and governance into 1 commercial platform, that would make me choose Kong. I would pick Solo if I wanted to retain ownership, basically, of my control plane, and if I wanted to standardize the underlying connectivity infrastructure. One is much more technologically sophisticated and complex, the Solo.io case. One is more like a technical consolidation project, if you will. So, if I wanted to build an API marketplace in-house, I would pick Kong. If I wanted to replace legacy API management, I would pick Kong. If I would try to standardize, for example, an Istio infrastructure, I would pick Solo. If I wanted to build a multi-agent AI infrastructure and architecture, I would pick Solo. If I wanted to rapidly expose my APIs to any kind of AI tools, I would pick Kong. If I wanted to, again, retain my proprietary control plane, I would pick Solo. The question is, especially around AI, is Solo genuinely different when it comes to their AI capabilities? I would say yes, today still, but I think that the gap is narrowing today to the point of commoditization and non-relevance. Again, the agent gateway was obviously built very much for stateful, bi-directionally agentic communication, including MCP, A2A interactions, those kind of things. Kong approaches that opportunity by basically extending their established API management ecosystem into AI and agent connectivity. Both are commercially very credible, so it very much comes down to your architectural philosophy. But both can get the job done ultimately, but both require different skill sets in-house. So the ultimate purchasing decision for us... If for any kind of incremental complex AI focused infrastructure investment, I would probably lean towards Solo. If I wanted to go for a consolidation cost saving, I'd probably lean Kong.</p>
+<p>NS: That's true.</p>
+<p>Sascha Rowold: And NS: It's probably, and by the way, basically tapping into the question is, what's the broader customer base? Like Kong probably has the advantage of a broader commercial applicability and a much more packaged enterprise proposition. So I would say based on the question, is Solo or Kong more suitable for an enterprise or complex organization? I think that the Kong customer base is much broader and bigger than the Solo one. Thank you. Understood. Just last 2 questions. Also, firstly, on the ROI side, you said, is it difficult to get an ROI from Solo on an immediate basis? Is that what you meant in terms of ROI?</p>
+<p>Sascha Rowold: From, what do you mean immediately? Like, what kind of time span are we, yeah?</p>
+<p>NS: Now, if we look at from a one-year horizon point of view, what is the ROI which you have realized?</p>
+<p>Sascha Rowold: Yeah. So, you know, ROI is easy to demonstrate basically at an infrastructure scale. Then it's easy. Isolated financially, it's probably very hard. So the whole, you know, again, in our situation, given the existing investments that we already have, Solo obviously has to demonstrate incremental value rather than absolute functionality. There's open source alternatives to this for us. So for us, we're looking at an ROI that is probably, you know, the ROI of Kong is probably higher than on a Solo, on a basically just direct product spend related to return. So basically, I would probably rate it at, I don't know, 7 out of 10, where that's short term, 6 to 7 out of 10, that's short term. Again, due to the infrastructure impact, I'd probably give it 9 out of 10 at an organizational level long term, which is basically 36 months out. But the upfront investment, the operational complexity make it very standalone, make it very hard to justify an ROI, especially if you already have an existing investment.</p>
+<p>NS: Well, Sascha Rowold: And by the way, Agent Gateway, right? If you, Agent Gateway, again, like I said, is probably the most strategically</p>
+<p>12/15/2026 at 07:42 AM UTC</p>
+<p>important product for us. With Agent Gateway, you know, the business case becomes more around cost avoidance rather than cost reduction. So basically, the broader application of Agent Gateway could have a substantial impact on that ROI case once it's broader implemented and has a bigger footprint.</p>
+<p>NS: So also on the agent gateway side, because I guess Solo is pushing more towards agent gateway. So if we compare particularly the agent gateway with Kong, are they both similar in terms of the agent gateway?</p>
+<p>Sascha Rowold: They're basically just those two products, the agent gateway to the Kong offering.</p>
+<p>NS: Yeah, yeah, yeah.</p>
+<p>Sascha Rowold: Well, I think that there's a technical fundamental difference that basically Solo's gateway is an agent-native infrastructure. The Kong gateway is basically just an extension of their API management platform into an agentic. They address the same use cases ultimately, but architecturally there is a very different approach to this. I think all the points on the connectivity, on the model routing, I would even say that Kong is better today, also due to the maturity. On the token consumption optimization, Kong is better today. When it comes to MCP connectivity, when it comes to agent communication, stateful agent communication, this is where Solo is better. On A2A connectivity, Solo is slightly better than Kong. On the granularity on how they authorize tools, those kinds of things, they're very comparable. I think there's fundamentally 2 differences. Functionality-wise, I think that they are very close. And I think broadly they have the same results. The stateful communication is, again, Solo is built, it's basically this Rust-based data plane specifically, handles this persistent sessions, those bi-directional streaming and agent communication. Kong supports that as well, those MCP stateful MCP sessions. So, again, it's an architectural differentiation that is exclusive to their capabilities. They're basically comparable, and the consumption economics are better with Kong today, especially around semantic caching, the cost-based load balancing, the intelligent model routing, and the provider failover functionality. It reduces the inference bill. If that's your primary objective, Kong is your winner in this. And then again, I think thirdly, I said 2, but thirdly, I would say obviously the whole agent networking side, Solo's approach is super attractive when it comes to agent communication, agent-to-agent communication. There are tools and microservices across a distributed infrastructure. That's where obviously their architectural approach to Kubernetes and how the whole service mesh architecture is set up, that favors obviously them. Again, in terms of overall functionality, performance, very close. I think the sustainability of this differentiation is probably not very high. Yet technologically, it is capability and functionality-wise, it is probably not. That's it.</p>
+<p>NS: I should, so Sascha Rowold: So, yeah, NS: I should, yeah, Sascha Rowold: Sorry.</p>
+<p>NS: Yeah, please continue, please.</p>
+<p>Sascha Rowold: Again, and that's feasible. I think, and it comes also to the ROI question, I think Kong is probably better positioned today to monetize the first wave of enterprise AI adoption. Model management, cost, APIs, I think that they're in a better position. They have a broader and bigger customer base. I think Solo is super well positioned for the next wave, if you will, when autonomous agents start communicating extremely and extensively well with each other and the enterprise infrastructure is built around that. If I would, you know, I would favor... a Solo for incremental</p>
+<p>12/15/2026 at 07:42 AM UTC</p>
+<p>investments today. But I would certainly not claim that the current performance or the TCO is any superior with any kind of comparable product benchmarking like Kong or, you know, F5 or anything like that. I think that they're very much at par today.</p>
+<p>NS: Just one last question, if you can cover that quickly. If you think from a maturity standpoint, what do you think, how mature currently the market is in terms of the adoption of a solution for agent gateway as well as for the API management? And what do you think, how should we think from a future growth opportunity standpoint?</p>
+<p>Sascha Rowold: For agent gateways, I think it's very early. I don't know how you would quantify this. I would say it's very early. I think the commercial potential is vast. I would expect it to become a standard component in enterprise infrastructure, basically comparable to API gateways over the last decade, if you will. So I would say this is probably one of the most attractive spaces for commercial products in the whole AI market for larger enterprise organizations, for sure. I would expect that, again, if I look at adoption rate today, I'd probably say maybe 10% have any kind of scaled cross- functional deployments today, multi-agent deployments, if anything. So I would say that there is still at least 80% to 90% of that market being contestable for any of those gateway providers. And that's my estimate. You probably have better market data, but that's my estimate.</p>
+<p>NS: And in terms of the API management, that market is fully mature?</p>
+<p>Sascha Rowold: The API market is pretty mature, right? Again, on the enterprise level, for sure. I think that there is still some... you see that obviously a lot of the mid-size companies are still not fully done adopting, but basically the traditional API management market is very mature. I would say I only think that you still have maybe 5% annual growth rate there if anything, right? So I think that is basically the only thing. Like the whole cloud-native API gateways, there is, I think, still growth in their annual one, but for the other ones... I think, in general, the traditional market is very saturated and spent. I think the spending potential for traditional API management is, I don't know, like low single digits percentage.</p>
+<p>NS: Understood. Well, let's wrap it here, Sascha. Thank you so much for your time, and thank you so much for your thoughts on Solo.io. Thank you. It was really nice talking to you. Have a good day.</p>
+<p>Sascha Rowold: It was really nice talking to you as well. I'm sorry for being 3 minutes late.</p>
+<p>NS: No problem. Thank you so much. Bye.</p>
+<p>Sascha Rowold: Cheers. Bye-bye.</p>
+<p>DISCLAIMER: The statements or opinions expressed today are those of the Advisor and not Guidepoint, who disclaims all liability for the content provided. The Advisor may not disclose material nonpublic or confidential information or any information that would cause the Advisor to breach any duty or obligations. Guidepoint is not a registered investment advisor and the information provided is not intended to constitute investment advice.</p>
+<p>12/15/2026 at 07:42 AM UTC</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

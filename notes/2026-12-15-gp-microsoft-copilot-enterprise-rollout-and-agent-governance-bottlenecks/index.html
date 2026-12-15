@@ -1,0 +1,295 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.15 | GP | Software | Microsoft Copilot Enterprise Rollout and Agent Governance Bottlenecks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.15 | GP | Software | Microsoft Copilot Enterprise Rollout and Agent Governance Bottlenecks</h1>
+<p class="orig">原标题：Enterprise Agentic AI: MSFT and OpenAI — Which Enterprise Agent Uses Could Scale? Former Microsoft Professional Services CTO Discusses</p>
+<p class="tags">#msft #agents #enterprise-ai #openai #anthropic</p>
+<p class="meta">GuidePoint · 2026-12-15</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>曾主导四大某行20亿美元税务AI项目的微软前专业服务CTO指出，依托20亿级Office/Excel装机基数，Microsoft Copilot依然是大型企业切入生成式AI的绝对默认入口，且Copilot Studio内已整合约110个官方Agent并原生开放OpenAI与Claude模型连接器（复杂代码与长文档分析中Claude更受开发者青睐）。</li>
+<li>但企业级AI全面落地目前仍处于“冰山一角”（棒球赛第三局）：百万美元以上级别预算需CEO与董事会历时一年审批，单项目落地需3-6个月（复杂税务长达2年）叠加8周组织变革培训，整体实施精力80%耗费在业务流程重构，基础设施与安全治理各占仅10%。</li>
+<li>目前进入规模化生产的核心场景高度集中于人力资源（HR）、客户服务及财务税务三大后台部门。</li>
+<li>阻止企业彻底放开自主Agent规模化部署的首要瓶颈在于安全风控与“紧急熔断开关”（Kill Switch）缺失，管理层无法承担AI自主越权操作的合规责任。</li>
+<li>用量结构方面，内部观测Token调用量飙升52倍而客户实际账单支出仅增长8倍，除算力单价下降外，主因早期提示词工程低效及缺乏标准SDK规范，预计随着工程化成熟将逐步优化。</li>
+</ol></section>
+<div class="body">
+<p>Primary:</p>
+<p>OpenAI Global, LLC</p>
+<p>MSFT</p>
+<p>ANT</p>
+<p>Associated:</p>
+<p>NVDA</p>
+<p>META</p>
+<p>GOOGL</p>
+<p>AMZN</p>
+<p>Viewpoint:</p>
+<p>Former Executive</p>
+<p>Moderator: Brian Oh (BO)</p>
+<div class="tbl"><table class="t wrap"><tbody><tr><td>Dec 14, 2026</td><td>33 Min Read</td></tr></tbody></table></div>
+<p>Maria Michelle Wallig (MMW), Former CTO and Strategic Client Technology Lead for Professional Services - Microsoft</p>
+<p>SUMMARY</p>
+<p>Overview</p>
+<p>The expert, a former technology leader at Microsoft who now advises large organizations on AI strategy, discussed enterprise adoption of Copilot and AI agents. The conversation covered platform competition, agent use cases, deployment timelines, governance, budgets, and the shift from AI assistants to systems that can execute work autonomously.</p>
+<p>The expert’s central message was that AI programs should be driven by business needs, not technology excitement. Organizations must identify valuable workflows, assess infrastructure and data, and establish governance before deploying agents.</p>
+<p>Key Insights</p>
+<p>Microsoft is well positioned to make Copilot a common enterprise entry point because it is embedded in widely used workplace software. However, the expert does not view it as the best tool for every task; model choice should depend on the use case. Enterprise AI adoption remains early. Many organizations are experimenting, but production deployment requires investment in governance, infrastructure, security, and employee training. Risk management is increasingly the main obstacle to scaling. Organizations need controls for data quality, security, monitoring, and unexpected agent behavior. Automating an inefficient process can preserve or worsen its shortcomings. Companies should redesign workflows before assigning work to agents. The expert expects a cautious period as companies develop safeguards for systems that act with limited human oversight.</p>
+<p>Competitive Landscape</p>
+<p>Platform or provider</p>
+<p>Positioning and considerations</p>
+<p>Microsoft Copilot and Copilot Studio</p>
+<p>Benefits from integration with workplace tools and connectors to other business systems. The expert sees it as an accessible option, particularly for business users and workflow automation.</p>
+<p>OpenAI</p>
+<p>One option among several, with suitability depending on the task. The expert said many enterprises have not yet defined their AI requirements, rather than having rejected the provider.</p>
+<p>Anthropic’s Claude</p>
+<p>Described as attractive to software engineers, particularly for coding tasks and handling large documents.</p>
+<p>Salesforce and ServiceNow</p>
+<p>Their agents are tailored to data and workflows within their respective platforms. The expert considers these a natural starting point for work centered on those systems.</p>
+<p>Open-source and other models</p>
+<p>May suit particular enterprise needs; organizations should select models based on requirements rather than assume one platform fits all.</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+<p>Quantitative Insights</p>
+<p>Metric</p>
+<p>Expert’s estimate or observation</p>
+<p>Former Microsoft program</p>
+<p>Team of about 400; roughly $2 billion revenue target; reported adding 20,000 accounts and about $10 billion in revenue for client firms over two years</p>
+<p>Common agent use cases</p>
+<p>HR, customer service, and finance</p>
+<p>Typical project timelines</p>
+<p>Two to four weeks for simple projects; three to six months for many deployments; about two years for complex tax systems</p>
+<p>Budget approval</p>
+<p>Large investments may take months to a year to approve; amounts above $1 million may require CEO or board approval</p>
+<p>Deployment planning</p>
+<p>Approximately 80% of planning effort should focus on workflows and business outcomes, 10% on infrastructure, with the remainder devoted to governance</p>
+<p>Organizational change management</p>
+<p>Clinical Data</p>
+<p>Not applicable.</p>
+<p>The expert typically reserves eight weeks for training and adoption</p>
+<p>BO: Hello everyone, this is Brian, Enterprise Agentic AI, Microsoft and OpenAI, which enterprise agents use could scale. We have former Microsoft professional service CTO. Her name is Maria Wallig. Again, I said she is a former CTO and strategic client technology lead for professional services at Microsoft. And we'll hear more about her from her directly soon enough. Before we get started, if you have any questions, just email me at ask@guidepoint.com and I'll work your question into today's call. With that, Maria, again, thanks for joining us for today's call.</p>
+<p>MMW: Thank you, Brian. Great to be here. There's certainly no shortage of things to discuss right now in the AI market.</p>
+<p>BO: Right.</p>
+<p>MMW: So happy BO: Yeah, MMW: to BO: you're absolutely right.</p>
+<p>MMW: talk BO: Yep.</p>
+<p>MMW: about BO: Yes.</p>
+<p>MMW: full time, but other things.</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+<p>BO: Yeah, we're very excited, too. I mean, so first, as always, could you summarize your background, your CTO role for professional services at Microsoft?</p>
+<p>MMW: Sure. I had a progressive career at Microsoft over 20 years. My last role was CTO in professional services in charge of strategic accounts, in particular the Big Four accounting firms, EY, Deloitte, PwC, and KPMG. I'm a tax expert, so we were doing a tax and data finance modernization exercise with their legacy tax compliance software, all 4 of them at the same time. It's fun.</p>
+<p>BO: Okay, so let me clarify this. So you were helping build the software for tax, or how does the dynamic with the 4 accounting firms you just mentioned?</p>
+<p>MMW: Sure, I was a CTO over the entire program, chief architect and program manager. Each of the firms had their own CTO, so I had 4 CTOs that aligned with me as well as probably 100 each with experts in certain technologies, Power Platform, infrastructure, data, supporting each of the firms. So I oversaw a team of about 400. My goal was to manage a revenue target for the team of about $2 billion, which we succeeded in 2 years to add 20,000 new accounts and about $10 billion in revenue for the firms.</p>
+<p>BO: Okay, that's great. And more importantly, after that, and now what are you working on today and what were you before after you move up from Microsoft?</p>
+<p>MMW: Yes, I had an LLC called Technology Trailblazers, which was named after an article I was in and working with a magazine during my Xbox days. My company provides AI strategy service, partial CAIO services, but mostly AI strategies and helping very large multi-billion dollar customers on defining their requirements, defining the architectures, roadmaps and helping deploy the systems into production. So I've BO: Okay.</p>
+<p>MMW: done cross-industry, so any industry pretty much I've worked with.</p>
+<p>BO: Okay. And the scope of AI strategy, does that mean have them getting into the new frontier model or have set up the infra and have the application to enable the AI features? Is that fair to say or is there more scope to it?</p>
+<p>MMW: The AI strategy begins with value drivers. Are they trying to grow revenue? Is it a customer experience project? Is there operational excellence they need to achieve, innovation and risk mitigation? From that, as an architect, I will take it to understand their infrastructure, data needs, governance needs, and talent needs, and then we'll design a roadmap that will take their top 4 priorities from hundreds of priorities usually and then implement based on a budget that they've given me. So I'll determine BO: I see.</p>
+<p>MMW: ROI, total cost of ownership, all that.</p>
+<p>BO: All right. Makes sense. Thank you. Let's go to Copilot. Moving to Copilot, which matters most to enterprise buyers? Is it workspaces or a pilot or role-based Copilots?</p>
+<p>MMW: Yeah, I think we've matured beyond Copilot as an assistance to autopilot, which will be executing work on its own. And so there's a lot of delegation from an enterprise perspective to Copilot. So think about it as the work isn't just a sidecar to employees such as Copilot. Autopilot is where the agents are designed to run and execute major aspects, not just the things that people want to get off their plate. It could run security, especially is a good topic, looking for risk mitigation. So it aligns with those value drivers more with risk mitigation, innovation, rather than just operational excellence.</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+<p>BO: All right. And can Copilot become the default agent platform at work? What do you think?</p>
+<p>MMW: Yeah, I mean, probably because of Microsoft's reach, right? It's the largest platform in Office and Teams and SharePoint and all that, where you have end-to-end workflows going through all of the Microsoft platforms and stack. And so it just makes sense. Copilot is attached to each of those as an assistant. And so, you know, it makes the most sense. 2 billion people use Excel around the world, 2 billion, right? So think about the reach. Nobody else has that kind of reach with their office products. And so that Copilot, because it's already there embedded in the software, becomes the easiest way to adopt.</p>
+<p>BO: Okay, then what has been the client's feedback on the Copilot or Agents for Microsoft 365?</p>
+<p>MMW: Yeah, it's not an end-all, be-all, right? And so Microsoft has done a pretty smart thing and embedded OpenAI, Claude, because Copilot is good for like workflow automation, but the other models are good for other things. So ChatGPT is good for language-based chat. It's good if you're doing language translation, you know, there's some. Each of the software companies like OpenAI, Google, Claude, they've designed their software, which is what it is, right, for very specific activities. So it depends on what the activity is. Claude is good for if you're managing through large LLMs and documents, you know, OpenAI has different strengths. And so Copilot is a good assistant and it's easy for people to pick up and learn. It also has Copilot Studio, which comes with 110 agents already available. Things like DaVinci, which allows you to do artwork. Things like CodeGen, which allows you to do code generation. So it already has built-in agents that you can start right away in the marketing and the finance and the development teams.</p>
+<p>BO: Okay. And, you know, we heard that Microsoft 365 now governs agents from Salesforce, Anthropic, and OpenAI. So does that make Microsoft a control point?</p>
+<p>MMW: So with Copilot Studio, they've built a lot of connectors, as they typically do with their other data products like SQL, to those places that have other agents, Salesforce, ServiceNow, etc. Right. As far as the control point, they don't control what the other software companies are doing, but they control the business initiatives, outcomes, because they're so well embedded in those business outcomes in finance, in sales, in marketing, in a company already. There's a lot of muscle memory already going on around the use of Microsoft products.</p>
+<p>BO: Got it. What stops a company with a Copilot license from actually using agents daily?</p>
+<p>MMW: It's the business outcome. I think picking, like I said, I've had clients that have 250 outcomes they want to achieve by department, 7 different departments. I have had 17 clients at once with 176 personas that have all kinds of different jobs. And so it's really enabling that business outcome as well as nowadays risk mitigation is a huge factor that people have to start thinking about. In addition, you don't want to automate a bad process. If it's not a good process, I wouldn't automate it. It's really going to create different ways of working. You're going to work differently with agents in place than you did in the past. So it's not simply doing the knowledge transfer as you would like person to person if somebody moves to another job. It's not just simply having that human translate whatever they do to the agent. It's rethinking that workflow. Could we do it better and how can the agent help support it?</p>
+<p>BO: I see. Okay, another thing, looking at the cost side, agents are not cheap. So Microsoft added cost control for agents. So are enterprises already worried about agent bills?</p>
+<p>MMW: Agents? Yeah, I mean, it's... I get a lot of requests from CIOs that say, "Oh, I want to fire half my development team." Okay, well, do you even know what they do? Right? It's like the things that we're seeing now in the real world... people weren't at the FAA, people got fired, right? And then things started to fail. It's like if you have not automated the process or put in procedures in place, it's going to fail. And so, it really is understanding the business outcome, understanding the business processes leading to that outcome. That is the number 1 thing, not necessarily the</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+<p>deployment of agents. Because I can deploy agents left and right, but if I don't know what I'm trying to solve or do, they're useless pieces of software. I mean, you have to use... I'm not going to use DaVinci to write code, right? DaVinci is for artwork. I'm not going to use CodeGen to do artwork. It's for writing code, right? So you have to really understand. What I do is I'll look at the personas, I'll look at what they do, and then I'll suggest different agents for each of the 176 personas on what they're doing because it's going to be different what I recommend per person potentially or per group like marketing, sales, finance.</p>
+<p>BO: Understood. Moving to models, why is Microsoft pushing its own Microsoft AI models alongside OpenAI?</p>
+<p>MMW: They're a software company. We have had PhDs and very highly skilled data scientists that can build their own models. It's kind of like when Oracle Finance took over the SAP footprint, right? They wanted that $40 billion a year footprint for themselves. And so, AI models, like I said, they're designed for very specific purposes. Microsoft can oftentimes replicate and improve on those because they're a software company and this requires software. There's a lot of discussion about chips. Chips are nothing more than a laptop without software on it. It's nothing more than a doorstop, right? You need the software to actually execute whatever you want to happen on the chips. So I think that's where Microsoft will win.</p>
+<p>BO: Okay. And it's more the end users, like the enterprises. What do they choose? Like would enterprises choose a Microsoft model over an OpenAI or the other way around? What do you see the most and why?</p>
+<p>MMW: Into a strategy will include an enterprise perspective which is, you know, building a system that like an accounting system or something that's huge to do the actual compliance or regulatory HIPAA, a lot of rules that have to be brought into the large language model versus the everybody solution which in this case is Copilot and can be. It's right there at the fingertips. I worked on a project last year with Microsoft, Lenovo and Qualcomm. And it was to introduce the new Lenovo AI PC with a Qualcomm Snapdragon NPU, neural processing unit. It's a brand new thing that sits next to the CPU and GPU on the laptop, and is designed specifically to run algorithms for AI which could be long running. And so that is sitting on a laptop, and so the power that that laptop gives the individual to run their own software or create their own models based on what it's doing, what they do through prompt engineering, you know, is kind of like the everybody approach; it's to give the power of AI into everybody's hands. And then IT departments will do the enterprise approach and build through Copilot Studio, for example, the larger applications that need to be created.</p>
+<p>BO: Okay, so what we hear from OpenAI is that their enterprise sales reportedly ran 20% behind their expectation or target. So do you see enterprise actually moving away from OpenAI? What do you see from your clients?</p>
+<p>MMW: I love to see on the stock market news it's over, the end of AI. I'm like, we're at the tip of the iceberg. I don't even know what the requirements are. I go in, as I said, I have 250 requirements. Companies don't know. And these are very large companies, tens of billions of dollars a year that you guys would have heard of. Their household names, they're on television, you see their commercials all the time. They don't even know what they want to do with the AI. So it's not that there's a product out there, OpenAI. They don't know what to do with it yet. What is the workflow that they want to automate, or what is the work that they want to redesign, or what are the opportunities there? So, OpenAI, I think. We are at the beginning of a 5-year cycle, 2 to 5 years, where people are finally figuring out what they want to do. They can invest millions of dollars to hire engineers to build the software that they need once they've determined their priorities. And then based on what it is they're actually doing, it could be OpenAI, it could be Claude, it could be Copilot, it could be DeepSeek, it could be a number of different models or ChatGPT because those models have been developed to specialize in different areas of business enterprise solutions.</p>
+<p>BO: Okay. Let's say you have 100 clients that you dealt with this year helping them with AI strategy, as you mentioned. What were the theoretical numbers for Claude versus OpenAI versus Microsoft-owned model versus open source?</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+<p>MMW: So it depends, right? If you have a citizen developer, we call them, but that's usually just a power user or somebody in the business, an accountant. Right. You're going to see a lot of deployments there in Copilot way more than you're going to see in OpenAI or Claude, which requires programming experience. I have a small 10-person software engineering team. Well, it's going to take them a lot longer to actually complete the project and... gain productivity by taking their demos and making them production-ready versus a person who's just an accountant or a salesperson and doing productivity for themselves once we teach them how to do prompt engineering using ChatGPT or Copilot, some of the more consumer-friendly ones, I would say like the citizen employee. So I'm seeing a lot more deployment initially on the Copilot side. But I also recommend to my clients that they should make an investment in the AI PC because it's a huge investment in infrastructure. If you're talking about chips or data centers, a lot less investment in just a $3,000 laptop for your employees, right? That's an immediate, easy to implement, easy to start using right away. So that's why the Copilot is more pervasive because it's embedded in the office tools, Office, Word, Excel, PowerPoint, all those.</p>
+<p>BO: Okay. And you mentioned your clients are usually either already a Copilot user or the Azure users of enterprises. If so, for them, how easy is it to switch around from, let's say, Copilot to their own Microsoft model to Claude or OpenAI if they want to switch? Or is it sticky or is it like easy to switch? That's the kind of thing that we want to understand.</p>
+<p>MMW: So when I built an architecture plan, they have to buy the license for OpenAI service, they have to buy the license for Anthropic Claude, but it's embedded in Copilot Studio. So they can launch the model within Copilot Studio if they want to use Claude or OpenAI because Microsoft realized that they don't have all the software in place yet, even though they're building their own. Their own model AI, it's going to take a little while to build those. If you think about the things that Claude and the things that Copilot do, it's already embedded and they can also already get the license and make the options available to the engineering team depending on what the solution is. Like you're not going to use Claude for chat, you're going to use ChatGPT. You're not going to necessarily use OpenAI for software engineering. Claude has clearly come out of the gate with the best solutions and there's a lot of engineers that are adopting Claude because of the ease of use of the language Python that it generates, all those things are readily available and easy for the engineers to implement or to work with right away.</p>
+<p>BO: Understood. Let's talk about the agent use cases. So, which 3 agent use cases reach production most often in large enterprises?</p>
+<p>MMW: From a business perspective, it's probably HR, customer service, and finance. Those are the 3 that I get requested the most because they have repeatable manual processes that are right for automation and the AI can help assist in those roles where you're not necessarily needing to hire more people. So if you look at HR systems right now and you're applying for jobs, the HR agents really are nowadays managing that recruiting process by looking through the resumes and matching resumes with the available job descriptions and things like that. So there's been a lot of implementation in the HR space. Customer service is there to help an agent answer questions based on the library of prior answers. It's kind of like a machine learning solution. And then finance, I'm a tax and modern finance expert. Taxes are taxes, right? The rules for taxes around the world, 8,000 jurisdictions I've implemented are the same. There's an IRS tax code that everyone can read. It's 25,000 words. Why not let the machine figure out the situation of the customer and based on the tax code, what is their best position?</p>
+<p>BO: Okay. And if you group your enterprise clients, what most of the time you see whether they're in a pilot stage or production stage and where they are and if you average them out.</p>
+<p>MMW: Most of them, it's like I said, in the tip of the iceberg, right? A lot of them are still dipping their toe in it. There's a lot of prototypes and stuff that the engineering teams are playing with, but putting it into production requires governance, it requires infrastructure and a bunch of other investment that has to be made ahead of time. So that</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+<p>could take 1 or 2 years to get approved. Even if it's... I have a customer now, they have $5 million they want to invest, how should they invest that in 2027? Well, that's going to take, first of all, in their budgeting cycle, it could take a year before the CEO approves that and they will have to approve it because of the amount, right? During that time, I will spend with them to figure out what their priorities are and then figure out a game plan with a Gantt chart, like what's the project plan look like? What do you do for organizational change management after implementation? Because now you've got to train everybody and now you have to train everybody from the engineers to the citizen community on how the products are going to change their world. So that's my approach anyway.</p>
+<p>BO: Okay, and then you said it usually takes about a year... from maybe a kickoff to production MMW: That's because of budgets. That's just to approve the budget. That doesn't even have started development yet. It could take months to 1 year because those are budgeting cycles that happen in every company and these investments are in the millions and so anything over 1 million usually has to go all the way up to the CEO to approve or the board, right? So there's a lot of process in between understanding their needs to budgeting it, to getting the budget approved, to starting. Because they might need additional people, they might need consultants, they might need to buy servers, there's a lot of moving parts in these budgets for AI, right? Especially at the enterprise level.</p>
+<p>BO: Okay, then, how long does a typical agent project take from kickoff to production?</p>
+<p>MMW: It could be, you know, I use agile development, so it could be 2 to 4 weeks for very simple things. But generally, I would say anywhere from 3 to 6 months to put in something that, like it took 2 years to put in a tax solution. That's pretty fast. And these tax solutions are very complicated because of all the legal regulatory rules, GDPR around the world, you know, there's a lot of things that have to be followed. You can't just throw it out there and hope for the best, right? It's got to match the laws. So, you know, that could be like 2 years, something very complicated like that to HR systems and that kind of, you know, customer service. You can implement it, you know, iteratively, right? You can implement some things immediately. So like HR systems, you can implement some agents that deal with resumes, and then you can implement some agents that deal with the interviewing capture, you know, of information, and what's said, things like that. So it depends, you know, you can break down a business process by its moving parts. I always look at like for very large initiatives, like I did an oil and gas. You know, we were looking to see they want to build an AI data center, so they want to build a new grid. So I need to understand where, you know, what we can do from an agent perspective for where the energy is generated to how it's transmitted to the energy being consumed at the AI data center, right? So there's 3 places where we can look at the opportunities for automation, for AI, you know, capturing metrics, capturing logistics, things like that in the generation of the energy, the transmission of the energy, and the consumption of the energy. And that's a very complex project, so you can break down a business outcome into 3 things I have found and then work the agents within those 3 compartments. And, you know, spend the money iteratively, slowly but surely, where you're getting immediate value, you know, a little bit at a time through the workflow and through the pipeline.</p>
+<p>BO: Understood. So from your cases, what was the biggest bottleneck from a pilot from scaling to production? Is that the unclear returns, as you said, or is it security review or is it layers of, you know, the budget approval? What is the most bottleneck that's killing the scaling?</p>
+<p>MMW: Nowadays, it's going to be risk mitigation. You need to have governance before you actually implement. Governance is, you know, arduous. It's documentation. There's a lot of work that has to be done in governance on the infrastructure itself. And so you can't just implement without thoughtfully thinking about risk mitigation, especially nowadays because of the... not hackers, but the AI itself. How do you shut it off? Right. If it starts going rogue, if it starts doing things that you don't want it to do or you have not instructed it to do. I mean, that's the thing that people haven't thought about before. Nobody has thought about that. Right. And so now we have to think about it. And so it's really important to understand what... what you actually have to do. I have an article out there in my LinkedIn that talks about what is the actual, what do you actually have to do when you're talking about governance? It's everything</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+<p>from capturing metrics and logs and things like that in your infrastructure to other measures that you're treating different areas of that pipeline and making sure that you understand data anomalies, that you understand where there's... where you haven't treated the data. One of my friends in Azure Data just had a LinkedIn article at Ignite. They announced a bunch of agents that help you with the data preparation that has to happen with security concerns now. So I would say that's going to be the longest thing because there's not enough security, cybersecurity experts, one, but also that thinking it through is not how you're not just automating a process, you're thinking about what could go wrong. And that's not something that we've typically done in building IT systems. And so it's interesting to think that through. It's a different way of thinking and it's certainly something that we have to start thinking about right now.</p>
+<p>BO: Got it. Is this currently still your clients or professional service firms included too, or that was a Microsoft time?</p>
+<p>MMW: Consumer products, I've had some consumer products, I've had ITSMs. I've had insurance companies, I've had everything cross-industry in the last couple of years with my own firm. I know a lot of people, so I know a lot of C-suite executives at these companies, and they tap me on the shoulder and ask me to come help them. And the current one I'm working on is for law firms.</p>
+<p>BO: Mm-hmm. Okay. All righty. Then, you know, let's move to the budgets itself. Like, how are enterprise-sizing agents spending for 2027?</p>
+<p>MMW: It depends. It depends a lot on what's in their current infrastructure. One of my big clients last year, they had... or when I was at CDW, head of transformation for AI and automation... we did an architecture review. They had about 50 databases, including large systems like ServiceNow and Salesforce. They had 100 different types of infrastructure because as a service managed service provider, they have everything from mainframes to client server to cloud. So they had 100 different integrations within their full enterprise architecture. So it depends how big it is and then where you want to target investment. We were trying to reduce infrastructure, for example, in that example. Not only the footprint, where can we optimize the footprint, but also the people managing that infrastructure because it was all around the country. It was costing a lot of money to send people around the country running around updating the infrastructure by hand that can be automated from a centralized location. So it really depends where the costs go. I can't give you any kind of nuanced answer because every environment is really different. For at least 10% of your time understanding the infrastructure, about 80% of your time understanding the workflows and the business outcomes, and the rest of it really developing governance. You can't deploy without governance, guardrails, rules, which include security policies, governance policies. Adherence to external policies like HIPAA, GDPR, there's a lot of governance around these policies when you're doing your risk mitigation plans.</p>
+<p>BO: Okay. You know, you talk to many C-levels of deciding which route they go to with the AI agents. And, you know, speaking of which, you mentioned most of your clients or the prominent ones come with, as you said, the Microsoft licensing or the Copilot, but they also may have a Salesforce for CRM... which. The Salesforce had their own AI features in promoting and ServiceNow, all that. And plus, there's OpenAI, standalone new frontier models. So how do you streamline this or how do you recommend them to streamline all these different AI features coming from third vendors to the sole vendor to Microsoft to, yeah, all that.</p>
+<p>MMW: A lot of it is just like when I look at developers and what languages do they know? Do they know Java? Do they know Visual Studio? I have to teach them Python. Similarly, what are the technologies or the tools that people are using in the departments, finance, marketing, sales, right? If you're sales and you're relying on Salesforce, Salesforce already has something called Agentforce and these are very specific agents designed around their databases in the Salesforce application. Similarly, ServiceNow has a bunch of agents and it's called Now Assist that also has agents, but it's specific to the database within ServiceNow. So when you're using OpenAI and some other things, you can grab different databases. So it's a concept called composability. Composability of data means it's kind of like federated data warehouses in the day where you don't have one source of the data, right? You haven't put it all in one big</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+<p>database and stuff like that. You have all these different places, and you create a composable database that AI will use depending on what the question is. It'll use the right database. So if it's really related to ServiceNow, you don't need to look at the Salesforce agents at all or interact with them at all. You just need to know what data is in ServiceNow, and then this can help you answer it. So if you're trying to take the ServiceNow agents to a different level or combine them with Salesforce, for example, for customer database or other things Salesforce might have that ServiceNow doesn't... you have to... you can use something like OpenAI or Claude even. So it depends. The software companies are spending a ton of money and a ton of investment in building their own agents specific to their data. So you're going to start off right away using whatever ServiceNow's or Salesforce because their stuff is... their agents are designed with their data in mind and are going to be the best and most efficient agents, in my opinion. But if you have to combine data from two sources, that's where you're going to potentially use multi-agent. You're taking agents from Salesforce and adding them to OpenAI, or you're taking them from Salesforce and ServiceNow and combining them in OpenAI. At the end of the day, you can't predict. So this is the difference. Composability is different than relational databases because relational databases are based on what we know. It's like finance. I know how to do an asset depreciation based on some rules from the IRS. Right? Those rules are rules. That's it. But if you want to understand if your sales are affected by a tariff, if your sales are affected by promotion, then you'll need composability because that's a prediction that AI is good for, but it's not in the relational database. That's the type of information that wouldn't necessarily be in your existing data. Does that make sense?</p>
+<p>BO: Yeah. And then, you know, of course, enterprise doesn't have all the money in the world. So they have to make choices, right? So they cannot have a ServiceNow Agentforce and then again now from the ServiceNow and then OpenAI and then Copilot, right? So they have to make a decision which one to use, which not to use. So what is the kind of pattern that you see how they optimize because they cannot pay for everything they're offering.</p>
+<p>MMW: They could, I'm sure, because now if they have a Copilot license, they already have access to OpenAI, they already have access to Anthropic Claude, so they already have access to other models already as part of their enterprise agreement so they can start playing with it, dipping their toe. It's always driven by the business outcome, those 5 value drivers. Most of my customers want to increase their revenue 3x to 1 billion dollars, you know, whatever, and then followed by customer experience, then operational excellence. It's really hard to budget innovation, but you can create, like I create centers of innovation, not centers of excellence, but centers of innovation that allow you to continually keep up with what's going on in the market in the AI industry, along with how it aligns to your value drivers. And then, like I said, risk mitigation is becoming more and more important nowadays with all the security concerns we've had and outages and everything else that's been going on in the world.</p>
+<p>BO: Okay. One platform's data shows token volumes of 52 times while spending rose only 8 times. So is that also what you see? And there's some fear around, I think it was a Gartner that, you know, showing that the token volumes are up, but the spending is not as much as up. And so do you see that as well while you're helping your clients out?</p>
+<p>MMW: Yeah, the ServiceNow implementations have limited tokens. So you have to divvy them up like you're playing a card game with your engineers. A lot of that is education on how to efficiently write the code. Microsoft, 7 or 8 years ago, developed the very first responsible AI governance policies and models, and that included a software development kit that showed you how to write the software so that you're avoiding hallucinations, maintaining data integrity, and security policies. I think a lot of it is driven by a lack of understanding. Also, you have companies like Meta that are rewarding high token utilization. That's not necessarily, in my opinion, how this should be approached, because you're going to have a limited amount of tokens. Tokens are designed to help measure those things. But if you have a job that runs all night, you're going to burn through all your tokens... a lot of tokens. That means that program wasn't written efficiently. I think it's a lot of education right now. It's a lot of people learning how the tokens are working for the business software that they're writing. I think we're not going to really see the results of token consumption for probably a year until everyone gets up to speed and is using it efficiently against the software</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+<p>engineering. It's a combination.</p>
+<p>BO: Got it. Okay. And if you look at the historical context when the software eats the world, enterprise adoption was pretty slow where they still use prem versus a cloud. And that was a hard hurdle for them to even go, even though it was much better. Do you see that same phenomenon or pattern for this towards AI or AI agents from enterprise point of view they want to slow down or MMW: So it's muscle memory, right? People are used to doing their jobs a certain way, like Excel. Only about 20% of Excel capabilities are actually used. So it really... you have people at the end of any software, agentics, I don't care what it is, ServiceNow, there's still people that have to use it, customers, employees. And so once they get used to a pattern of how they do things, they complain. So at the end of every deployment, I have 8 weeks set aside just for organizational change management, and that is to teach people how to use the software, how do you do prompt engineering in Copilot Studio or Copilot even, or any of those languages, Claude, OpenAI, ChatGPT, there's specific ways to ask the computer things or to tell it to do things. You have to be very detailed. So people have to get taught that. And then the organizational change management is really you have to have the buy-in of the leadership team down to the management team in charge of those teams. And what I typically do is I'll go in and train the trainer, right? We're going to pick super users out of the groups, the top marketing, finance, sales, HR people, and train them and then they become a resource to train the team and also going forward the team... this is a person on their team, an employee, that they can then go to if they have questions or things change, this person owns that. So you have to have owners like that, not just the top senior levels, but within the groups themselves.</p>
+<p>BO: Okay, so if you use a baseball analogy for enterprise to use agent, what inning do you think they are right now? First, second, or third, or fourth, or ninth? And then would you just give us more color why you think that way?</p>
+<p>MMW: Like I said, people are afraid, you know, that AI is going to replace them. So I spend a lot of time showing them how we can assist them instead. That's the first stage. And now we're moving into... moving away from demos to production, but we're also moving to agents executing on their own. So you might have heard the stories about Claude. Anthropic has something called Claude. And Claude is a security set of agents that will go and find where the security breach is and fix it itself without human interaction. Well, that can get you into a lot of trouble, one. But that's where we are with the agents where they're executing things on their own without human interaction. But I think it's going to get slowed down from there where there are going to be more humans interacting because of the bank failures and the FAA and all the stuff that's in the news right now around AI. And so I think it's going to be a little bit slow for the next year as people try to figure out how to get control of the AI in a better way, like through the responsible AI software development engineering kits and things like that.</p>
+<p>BO: Okay, so very last question. I mean, you mentioned for agent perspective, the third inning, what about the AI perspective, including the chatbots and whatnot?</p>
+<p>MMW: Yeah, they will continue to work that way, but as I cautioned, you don't want to automate a bad process. You have to rethink about what is the best way to do the process and automate that. And so I think, you know, chatbots are going to be great for chats and language translation and things like that so you have a better customer experience in other countries, for example, that you're working in. But at the end of the day, if it's a bad process and you automate it, it's still going to be a bad process. So you have to... again, comes down to the business outcome. It cannot be technology-led. It's got to be business outcome-led.</p>
+<p>BO: Well, Maria, thank you very much. It was very insightful. And then hope to have you probably next month and then hear your more updates and the progress. All right. Thank you so much.</p>
+<p>MMW: Yes, thank you. Thanks, everybody. Take care. Bye-bye.</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+<p>BO: All right. Have a good one. Bye-bye.</p>
+<p>DISCLAIMER: The statements or opinions expressed today are those of the Advisor and not Guidepoint, who disclaims all liability for the content provided. The Advisor may not disclose material nonpublic or confidential information or any information that would cause the Advisor to breach any duty or obligations. Guidepoint is not a registered investment advisor and the information provided is not intended to constitute investment advice.</p>
+<p>12/15/2026 at 07:39 AM UTC</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

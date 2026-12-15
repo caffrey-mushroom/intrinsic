@@ -1,0 +1,198 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.14 | AC | Cloud | AWS Ergo LLM and Trainium 3SR SRAM Disaggregation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.14 | AC | Cloud | AWS Ergo LLM and Trainium 3SR SRAM Disaggregation</h1>
+<p class="orig">原标题：Ergo模型或加速替代国产开源，Trainium 3SR优先自用和大客户，27年Bedrock ARR或翻倍。算力租赁价格仍向好，向Rust迁移对存储消耗优化等。GLM_OpenAI_Anthropic</p>
+<p class="tags">#amzn #cloud #llm #asic #inference</p>
+<p class="meta">AceCamp · 2026-12-14 · article 70570320</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>AWS于re:Invent期间推出基于约1万张GPU训练的开放权重自研模型Ergo，基准测试表现优于Kimi与GLM；因1P模型利润率空间更大，AWS可在定价策略上给予企业客户更激进折扣，原有Nova 2正并入Ergo体系（保留Sonic/Lite/Forge分支）。</li>
+<li>目前Ergo已率先接入Kiro与Bedrock并即将上线Quick，而中国出海客户因Anthropic合规限制已大规模迁出Bedrock。</li>
+<li>算力出租方面，面向零散需求的Capacity Blocks（单次通常不超过128张GPU）全球年化收入仅数亿美元量级，定位类似于Spot闲置算力变现。</li>
+<li>硬件创新方面，AWS推出专用推理芯片Trainium 3SR，彻底取消HBM并改用大容量片上SRAM（单机柜144颗芯片共约500GB SRAM）专门承接Prefill/Decode分离架构中的Decode阶段。</li>
+<li>Trainium 3SR初期优先供应内部Ergo模型推理，随后再向Anthropic开放，预计2027年出货量约10万颗量级；AWS整体Trainium采购计划并未下调，供应链依然偏紧，同时内部Java转Rust与日志精简工程已节省15%-20%存储及CPU资源（峰值达50%）。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>/ Bedrock ARR预期更新，算力租赁价格趋势。/ Ergo的内部和外部渗透进展，Trainium 3SR需求等。</p>
+<p>专家观点：</p>
+<p><b>亚马逊开发Ergo大模型的考虑？未来一年的路线图？是否目标开源SoTA？</b></p>
+<p>整体反响还是不错的，内部客户测试的反馈也比较好。这个模型切中了一个关键点，就是美国用户担心使用中国开源模型。虽然开源模型开放了权重，但其内部网络和生成机制在外部调教时，可能无法保障国家安全等方面的信息安全。AWS主要解决了两个问题：一是针对美国市场，二是开放权重。第三，这也是一个参数量极大的开源模型。从这个角度来看，它的定位还是很有优势的。因此，在开源和开放权重方面，这个模型的优势还是比较明显的。</p>
+<p><b>是否已经看到客户有显著需求，希望尽快从国产模型迁移过来？</b></p>
+<p>尽快迁移的情况在中国还没有出现，但在全球范围内使用的客户还是很多。对于中国本土企业在海外，其实没有必要强行采用Ergo。AWS还有很多其他模型，比如DeepSeek、Kimi等。Kimi在某些方面，比如编程能力表现不错，但Ergo还是比GLM更强一些。整体来看，各有优劣。AWS官方在REINVENT的K NOTE测试中，Ergo的表现是优于Kimi的，测试结果也显示Ergo更强。</p>
+<p><b>Ergo是完全自主预训练和后训练的吗？用了多少张卡，训练了多久？</b></p>
+<p>据悉训练用的不像外界有传言说用的是Trinium 3或Trinium3SR。实际上，推理阶段确实用到了Trinium。集群规模没有对外公布，但基本是在万卡级别的集群上完成的。</p>
+<p><b>未来两个季度怎么看Ergo与国产及海外开源模型在Bedrock上的竞争关系？</b></p>
+<p>在Bedrock上，竞争关系非常明确。Ergo属于一方模型，和三方模型相比，AWS是完全自有P&amp;L的，因此在价格上有很大空间，折扣力度也会更大。遇到价格战时，AWS的模型竞争力会更强。原来的Nova竞争力不强，现在Ergo基本具备较强的竞争力。再加上资源优势，以及后续的PD分离、Trinium3SR的应用和token吞吐速度提升，未来在价格敏感、对模型要求不是特别高的场景下，Ergo有很大市场空间。内部激励方面，EP是全部计入的，对销售激励更有利。财报上，一方模型和三方模型的算法也不同。现在完全自有P&amp;L，对销售激励非常友好。另外，折扣和优惠券可以完全应用，无论对客户还是AWS都很有利。</p>
+<p><b>内部应用场景方面，比如Kiro内已经支持Ergo？模型调用会显著倾斜Ergo？</b></p>
+<p>已经支持了。Kiro和Bedrock都已支持，Quick下一步也会接入。一般Bedrock接入后，Kiro和Quick也会很快上线。Quick不会直接显示使用了哪个模型，但测试后基本也会接入。Kiro已经上线。</p>
+<p><b>公司是否有Ergo在Bedrock上的共收入或token消耗占比目标？</b></p>
+<p>近期没有设定相关目标。一般不会因为上线新产品就马上设定销售目标，内部设定目标意义也不大。可能会有一些速度指标，但目前还没有看到相关数据。其实已经有很多用户在用Ergo，尤其是那些有自有ML平台的客户。上线后，他们会把Ergo集成到自己的ML或MaaS平台，最终用户可以直接通过平台使用。定价也比较便宜。</p>
+<p><b>怎么看7月以来的AI策略调整进展和效果？Ergo的FMR团队和Nova团队未来的关系和各自侧重点？</b></p>
+<p>目前这两个团队的上级是同一个人，都是Peter负责。包括训练员、量子计算等相关内容也在Peter这边。Peter是公司的老员工，之前负责英法业务，后来转到现在的岗位。7月份整体整合力度很大，把几个大的板块合并，因为大家花费太高，所以进行了整合，成本也因此降低。未来在产品方面，Nova因为已经有一定的用户基础，内部推广力度也很大，所以会继续保留这条产品线。在语音方面，Ergo目前只做语言类模型，未来也会拓展。声音模型Nova Sonic肯定会保留。Nova Lite是一个极度便宜的产品，这个也会保留。Nova Forge主要是做模型训练的，虽然和NOVA有IP上的联系，但其实关系不大，这个产品也会保留。这些产品是明确会保留的，但多模态的Nova 2，虽然之前销量不错，后续可能会逐步整合到Ergo里。Nova 2目前的收入贡献相对较高。Ergo开源后反响很好，未来资源可能会更多地向Ergo倾斜。</p>
+<p><b>最近有没有听说其他重要客户，在Bedrock上有较大增长或贡献或迁移？</b></p>
+<p>中国的客户基本都迁移走了。现在整体管控比较严格，Anthropic对中国客户尤其是头部互联网大厂的态度比较激进。原来很多客户在AWS平台上，现在基本都不再使用Bedrock相关的云模型了。</p>
+<p><b>Capacity block 的兆瓦规模和卡的组成是什么样的？</b></p>
+<p>Capacity block不是专门为其单独配置的集群，而是从大集群中灵活调度出来的，有点类似spot instance，利用空闲资源以较低价格提供服务。AWS采用的是IP形态的交换技术，而不是InfiniBand。比如在训练时，可能5台和3台机器合并使用，不一定在同一个cluster里，但整体性能表现不错。集群规模上万卡、上万台都比较容易，主要取决于机房布局。GPU训练一般也倾向于单一机房，这样性能更好。Capacity block整体性能表现良好。卡的分配是根据谁家有空闲资源，或者上线周期的时间规划，将资源释放出来，最终由终端用户通过capacity block获取。价格方面，capacity block的价格一直在上涨，反映了整体缺货的情况。</p>
+<p>MW规模占比不大，不会有一成那么高。capacity blocks属于GPU领域的一个细分市场，主要满足部分初创企业的需求，规模有限。一般来说，单次构建可能几十台卡是上限，比如128卡左右，最大规模大概是64或16乘以8的数量级，再大就无法构建了。使用周期一般是几周，具体可以查spec。和万卡集群常开、五年闭口合同相比，capacity blocks的体量无法相比。后者是几个billion级别，capacity blocks一年全球也就几百million。</p>
+<p><b>Spot和On demand加起来能占到收入的几成？</b></p>
+<p>GPU一般不做On demand，有些型号甚至没有On demand选项，主要通过CAPACITY BLOCKS和Spot instance销售。Spot instance的优势在于可以随时收回资源，主动权在AWS手里。而On demand一旦开通，理论上AWS不能主动关闭，这就是两者的主要区别。ML blocks在这个阶段确实没有人用，它一般是在上架期间使用，比如说那边需要2000卡，你让我交付，现在我可能只有1500卡，你要不要？如果不要，那我就不用交付。因为我可能只需要用两天卡，你给了我还得付你钱。在这个期间，他可以把卡放到 ml blocks里，因为上架时间是相对固定的，在这个期间内可以交付。他放到 ml blocks 里，这样 startup或者一些有需求的用户可以在这个时间内去定。这两者之所以这样设计，背后的原理就是如此。关于价格，他们的定价基本上会踩在一个边缘上，不会是一个有意义的大用量。</p>
+<p><b>是否预期Capacity blocks 最近会进一步涨价？</b></p>
+<p>我觉得不会，因为现在价格已经不是特别理想。</p>
+<p><b>Trainium 3SR上量的时点？主要面向哪些客户需求和应用场景？</b></p>
+<p>首先还是AWS自用为主，主要是给 Ergo 用。原因是它是 PD 分离，这个不是所有人都能用，对模型结构等方面有要求，包括中间的 KV Cache怎么设定。所以AWS自己的 EP一方模型做这个事情会比较容易。新上产量可能也没有那么多，所以一开始还是AWS自己用。它的好处是上量会稍微快一点，因为没有 HBM，是用 SRAM 做的。总量其实也不大，144卡可能加起来一个柜子里边500多GB左右，考虑到冗余。</p>
+<p><b>明年（2027年）3SR的出货预期？</b></p>
+<p>个人预计最终可能会是10万级别的量。能不能更进一步可能后续还要看是不是继续走Trainium 4加4SR这种形态。</p>
+<p><b>Trainium 3SR是否会给Anthropic 用？还是完全自用？</b></p>
+<p>会给 Anthropic。AWS很早就和 Anthropic 讨论过 PD 分离这个事，后面如果AWS自己跑没问题，也会和 Anthropic 合作。对他们来说，推理速度肯定会变快，成本还不好说，要看具体情况。</p>
+<p><b>今年（2026年）Trainium整体的出货预期是不是有比较多的下调？您了解到的原因是什么？</b></p>
+<p>没有下调，像近期海外如Lambda出了点问题但整体来看AWS还是比较乐观，目前供需还是供不应求。Trainium 在 Phoenix、都柏林这些大地方开始慢慢上量了，有时还会提前一周进场。不过 re:Invent刚刚announce，虽然不影响出货量，但节奏上大家关注度和上架还没完全展现出来。AWS内部一般在黑五到 Cyber Monday 期间是封闭的，不允许做服务和调整。</p>
+<p><b>AWS能否在两年之内完成从所有非AI业务从Java向Rust的迁移？显著减少对内存和CPU的需求？</b></p>
+<p>AWS内部其实已经用了Rust很久了，像交换机等硬件部分也都在逐步用Go和Rust重写，不只是网站层面。肯定会有优化。之前从Java升级到新版本时，相关应用的效率提升大约70%。另外，内部还有一部分计划，比如现在内存和存储供应链差不多，SS D和HDD的供应有问题，AWS也在要求内部删日志、做优化，这些措施大致能带来20-30%的优化。关于调优，如果单看应用，虚值可能能提升到50%左右，但从整体工程化或内部占比来看，优化幅度大约在15-20%。最终在真实环境下，整体提升大致就在这个区间。也就是说，这些优化是有意义且覆盖面广的，但不会在单个应用上看到百分之几十的提升，最终整体提升就是百分之几十。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
