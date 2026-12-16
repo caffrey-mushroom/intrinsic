@@ -1,0 +1,216 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.15 | AC | Robotics | Tesla EMAG Acquisition and Optimus Precision Gear Bottlenecks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.15 | AC | Robotics | Tesla EMAG Acquisition and Optimus Precision Gear Bottlenecks</h1>
+<p class="orig">原标题：从特斯拉收购EMAG（埃马克）看Optimus量产卡点：精密齿轮加工能力</p>
+<p class="tags">#robotics #tsla #optimus #actuators #supply-chain</p>
+<p class="meta">AceCamp · 2026-12-15 · article 70570417</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>特斯拉于2026年11月23日向德国联邦卡特尔局申报资产收购EMAG集团（案号B5-132/26），仅收购知识产权、产线及约220名工程师以规避历史负债，核心目的是为Optimus补齐精密齿轮垂直整合加工能力。</li>
+<li>EMAG的KOEPFER滚齿及VLC 350 GT一次装夹车铣磨工艺可实现ISO 1328 4级精度与3至5微米跳动公差，能将波发生器加工时间缩短30%至40%，解决单台超40个关节及灵巧手定制微齿轮的一致性与可靠性难题。</li>
+<li>EMAG集团经营承压，2024年收入同比下降4.58%至约4.96亿欧元、净亏损扩大至约4,280万欧元，流动金融负债升至2.952亿欧元，凸显其具备被特斯拉资产并购的财务背景。</li>
+<li>特斯拉Fremont工厂已拆除Model S/X产线安装Optimus产线，2027年底目标实现周产2万台（年化104万台），但按期末6,000、15,000、20,000台/周三种情景扣减运行损耗，全年合格整机分别约5.44万、20.32万及36.60万台。</li>
+<li>谐波减速器与行星滚柱丝杠仍存在明显产能与工序瓶颈，Harmonic Drive Systems四厂2027年3月规划非车用产能仅17.7万台/月（年化212.4万台），面对100万台整机对应约1,400万套需求存在6.59倍缺口，特斯拉同步依赖中日供应链补足。</li>
+<li>国内供应链中三花智控（2026H1收入169.00亿元）与拓普集团已推进执行器批量或小批交付，均胜电子截至11月13日高算力控制器累计交付突破2,000套并向宇树交付首台高算力背包。</li>
+<li>特斯拉Optimus BOM目标压降至2万美元，中国供应链占比核心件价值的60%至70%，但在产能爬坡、路线未收敛、成本良率及地缘合规要求（1至2年内向墨西哥或加拿大建厂）下仍将维持高比例外采。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>1.特斯拉近期收购EMAG集团，是为Optimus人形机器人量产补齐精密齿轮加工能力，本质是一次垂直整合。2.德国联邦卡特尔局发布的通告显示，特斯拉于2026年11月23日申报取得EMAG集团相关资产，案号B5-132/26。3.特斯拉三季业绩会把手和仍在开发的定制齿轮列作难点。灵巧手要在狭小空间内持续输出可控抓力，同时承受重复接触、摩擦和偶发碰撞。刚性微齿轮传动定位直接，齿隙、磨损和壳体散热会拉开手指间的一致性。</p>
+<p>1.特斯拉为什么要收购EMAG集团？</p>
+<p>特斯拉近期收购EMAG集团，是为Optimus人形机器人量产补齐精密齿轮加工能力，本质是一次垂直整合，而非看中其汽车业务。马斯克在2026年三季度财报会上亲口承认，手部结构是Optimus最大硬件难题，定制齿轮存在可靠性隐患；单台机器人超4 0个关节，外采难以保证精度一致性与交付节奏。</p>
+<p>EMAG的价值在于其齿轮加工公差可达ISO 1328 4级、谐波减速器柔轮与波发生器径向跳动小于5微米，且能在年产数十万件时保持同一精度，这恰是特斯拉所缺少的。交易采用资产收购而非股权收购，只取知识产权、产线与约220名工程师，规避历史负债，办公地仍在德国总部园区，目前案号B5-132/26，仍在德国联邦卡特尔局审查阶段。</p>
+<p>2.截至近期，收购进展如何？</p>
+<p>德国联邦卡特尔局发布的通告显示，特斯拉于2026年11月23日申报取得EMAG集团相关资产，案号B5-132/26。11月27日发布的通告把产品市场写为精密金属工件生产系统和机床、电化学加工及激光加工。这个描述给出了工艺范围，尚未公开买方法律实体、各资产所属子公司、工厂、知识产权、人员和负债的转移清单。12月2日对监管列表的公开记录显示，12月1日结案栏仍为横线。判断交易价值需要区分四类资产：可以复制的生产设备、可授权使用的程序和图纸、熟悉量产异常的工程师，以及仍对原客户生效的售后义务。</p>
+<p>3.EMAG 的经营压力体现在哪些方面？</p>
+<p>EMAG登记财报显示，EMAG集团收入从2023年5.198亿欧元降至2024年约4.960亿欧元，下降约4.58%，净亏损从约2498万扩大至约4280万欧元。2023年商品销售3.9758亿欧元，服务备件1.22244亿欧元，占收入23 .52%。同年息税前利润2983.3万，融资费用2736.2万，税前利润314.0万，所得税费用1548.0万，持续经营税后亏损1234万，另有终止经营亏损1264万。2024年镜像的毛利额降至约1.246亿欧元，两年毛利率都在25%左右，单靠收入下滑解释不了亏损扩大。集团资产由约6.137亿降至5.850亿欧元，期末流动金融负债由约2.730亿升至2.952亿欧元，2023年合并现金流表经营净流入3612.2万、期末现金等价物2822.8万欧元。</p>
+<p>4.特斯拉为什么要取得机床能力，有哪些可行的做法？</p>
+<p>取得机床和工艺工程能力，价值首先体现在缩短设计修改到合格件放行的时间。齿形、材料或预紧一改，刀具、夹具、热处理后的加工余量、量具基准和检验程序都要重跑；只改图纸，前一版良率和报价很快失去参考价值。对特斯拉而言，收购的特殊收益是接手现成工艺和工程人员，需要为整合、留人和资产固定成本付费。自建设备可围绕独有齿形和节拍开发，风险是设备与产品要同时验证。采购成熟件可少付初期资本、引用供应商既有经验，代价是换版排程和良率数据容易受对方约束。</p>
+<p>还有另外一种组织方式：特斯拉经营首套工艺、发布量具与放行标准，由外部厂家照要求加工并提供批次追溯。</p>
+<p>5.EMAG 的设备能解决哪几道精密加工问题？</p>
+<p>最明确的对应关系在柔轮的薄壁外齿、波发生器的椭圆轮廓，以及行星齿轮的齿面加工。柔轮壁薄，夹紧后加工合格、松夹却可能失圆，材料受热也会改变齿面，因而要把夹紧力、温度与跳动测量配合起来。EMAG的柔轮资料给出KOEPFER滚齿方案、ISO 1328精度等级4级和5微米径向跳动限值，适用条件以该厂商方案为准。波发生器要求内孔基准和外椭圆轮廓同时满足位置与形状要求，分两次装夹会累积误差。Oliver Hagenlocher在EMAG技术文中披露，VLC 350 GT在一次装夹中集成车、铣、磨，可达到3—5微米范围的公差，其预铣加精磨对比仅磨削的加工时间减少30%—40%。若该工步占总时间的40%，该段改善对应全流程时间缩短12%—16%，其他工序维持原节拍时，整段理论增产约14%—19%。电化学去毛刺和激光工艺还可服务其他金属工件。</p>
+<p>6.EMAG 工序与特斯拉德国自动化团队怎样衔接？</p>
+<p>EMAG典型方案靠前，处理毛坯基准、成齿、硬加工、装夹和工件检测。到了装配段，机器人轴承或丝杠预紧如何控制、扭矩曲线如何判断装配偏差、哪批零件被装进哪台机器，都依赖自动化系统。二者最有价值的衔接是把加工数据带到终端功能测试，由总成噪声、温升或反驱扭矩追溯到齿形、加工批次和量具口径，再反馈到工艺。马斯克在股东会上称德国工程团队参与，且大部分Optimus制造设备由特斯拉设计。</p>
+<p>7.Fremont 工厂现在到了哪一步，2027 年可能产出多少？</p>
+<p>Fremont已启动早期生产，特斯拉二季报更新披露拆除Model S/X产线、安装Optimus线，首批用于训练和功能开发。10月21日三季度更新第6页把加州列作早期爬坡、得州列作建设，两个地点的已装机年产能均留空。根据特斯拉三季度业绩会显示，马斯克说达到每周2万台大概要至少一年，外部企业交付看向2027年末；12月3日股东会上重申Fremont最终设计约100万台/年，预计2027年四季度左右做出实用且可规模生产的机器人。每周2万台乘52周得到104万台的年化速率。即使第五十二周达到这个速度，之前的低排产、停线和报废仍会减少全年合格量。逐周工程情景把期末排产速度设为6000、15000、20000台/周，分别扣运行损失和最终不合格，得到约5.44万、20.32万、36.60万台全年合格量。再分配训练、测试、库存与外部放行。中档即使开放最后4周交付并设每周9000台验收上限，情景外部交付也只有3.60万台。</p>
+<p>表1特斯拉2027年optimus产出情景测算</p>
+<p><img src="https://aecapllc.s3.ap-southeast-1.amazonaws.com/images/acecamp/acecamp_article_70570417_28b8a35f9f49060a.webp" alt="" loading="lazy"></p>
+<p>数据来源：笔者绘制</p>
+<p>8.灵巧手为什么比许多关节更难做成耐用品？</p>
+<p>特斯拉三季业绩会把手和仍在开发的定制齿轮列作难点。灵巧手要在狭小空间内持续输出可控抓力，同时承受重复接触、摩擦和偶发碰撞。刚性微齿轮传动定位直接，齿隙、磨损和壳体散热会拉开手指间的一致性。腱绳把电机移出手指，有利于减轻远端重量，但张力会随使用变化，绳索和导向件需要检查及更换。直驱可减少传动回差，电机尺寸、热负荷和低速扭矩会限制适用的关节。</p>
+<p>9.几家工厂的谐波减速器产能现在是多少？</p>
+<p>Harmonic Drive Systems的业绩资料第33页列出四厂非车用月产能。截至2025年3月，穗高9万、有明4万、德国林堡3.2万、美国贝弗利0.8万台，2027年3月规划分别为9万、4万、3.2万、1.5万台。合计17万增至17.7万，增量全部来自贝弗利，四厂总计划增4.12%，美国单厂增87.5%。月产乘以12是212.4万台的年化能力。</p>
+<p>股东会上，提问者Scott Walter用100万台机器人需要1400万套举例，折合14套/台。若以这一提问口径做压力测算，50万和100万台整机分别需要700万和1400万套，是HDS四厂规划年化产能的3.30倍和6.59倍。如果部分关节改用行星减速或采用重新设计的齿轮组，需求倍数也会改变。同时根据调研了解，哈默纳科的配合度一般，特斯拉依靠日本和中国的谐波减速器供应链来解决这一问题。</p>
+<p>10.行星滚柱丝杠卡在哪道工序？</p>
+<p>瓶颈容易出现在螺纹精度、滚柱配组和负载下的寿命一致性。丝杆、螺母和多根滚柱应均匀承载，导程误差、螺距差和偏心会把载荷集中到少数齿面，使名义推力相同的总成出现不同磨耗。车削或滚压可以准备螺纹毛坯，热处理后要按变形量留余量；高负载和微间隙规格采用硬精加工或精磨时，工序还要控制热变形和砂轮修整，对零件测量分组，再通过装配预紧、全行程阻力与负载循环验收。滚压是否适合批量使用取决于规格、材料及最后一道精整；梯形丝杠、滚珠丝杠和行星滚柱丝杠应按负荷、效率、反驱性、尺寸和容许间隙选用。北特半年报披露三类产品和规模化量产的基本条件，Ewellix目录按结构、载荷和寿命选型。真正可与外采比较的数据应分规格列出硬加工后的首过良率、配组合格率、装配后返修和耐久测试结果。多套设备到厂只缩短在制工件排队，成套件的配组仍可能拖住总产出。</p>
+<p>11.怎样区分硬件卡点、训练卡点和真实经济性？</p>
+<p>硬件看同载荷下的无故障周期和故障后恢复时间。训练看相近硬件版本在多个任务上的整套成功率，批次间摩擦、起点偏移和触觉漂移都会改变数据分布。特斯拉业绩会给出约1万至2万台自我训练的量级，股东大会把AI5规模生产放在2027年二季度期望中；芯片可扩充端侧计算，机械磨损和安全放行仍须各自验证。</p>
+<p>根据一些其他同类机器人的测试成功率来推导经济性，例如Stanford的Mobile ALOHA实验表明，在各自50次示范的设置中，使用联合训练后擦杯任务从50%升至95%，清锅从0到80%，柜门流程仍为85%。这类任务差异提示，客户现场要计入失败重做、人工介入和停机。GXO与Agility的多年度服务协议从搬运料箱的试点转入商业部署，是可对照的窄任务。用20万元购置、5年、每年3000计划小时和1万元维护的简单情景来测算，40%、60%、80%，有效率对应41.67、27.78、20.83元/有效小时，达到25元需66.67%有效率。</p>
+<p>12.哪些海外厂商能提供相关产能，有哪些真实交易可以作为参照？</p>
+<p>Harmonic Drive Systems的日欧美工厂提供精密减速器能力，Ewellix目录覆盖滚柱丝杠和直线传动，美国Kollmorgen的TBM2G展示无框电机集成，瑞士maxon同时提供小型电机与集成关节的选型资料。把定转子装入关节会把轴承支撑、散热路径、编码器安装和电磁间隙留给总成开发方，电机目录参数要在总成工况下重测。能够具名确认的交易参照是Schaeffler与Hexagon Robotics公布联合开发和供应谐波、行星齿轮执行器，以及Schaeffler同英国Humanoid的优先供应安排，但尚无这些合作的出货和价格条款。</p>
+<p>13.根据公开财报，三花、拓普等厂商分别走到什么阶段？</p>
+<p>三花与拓普推进执行器交付，均胜已披露高算力控制器进入规模化交付。三花智控2026年半年报披露集团收入169.00亿元，机器人核心机电执行器稳步推进批量交付和产线爬坡，集团总收入不能用来分摊机器人业务规模。拓普同期披露旋转、直线执行器与灵巧手电机进入小批交付，躯体结构件、足部减震器和柔性电子皮肤处在量产能力建设。均胜11月13日官方披露高算力控制器累计交付突破2000套，客户未具名。同日另一则公告确认，旗下公司11月10日向宇树交付首台高算力背包，两项交付按各自客户口径。三花、拓普三季报也已披露相关进展。</p>
+<p>14.国内机器人零部件项目的投资强度如何？</p>
+<p>美湖向上交所提交的再融资回复提供了四项工程预算，可以分别观察丝杠、RV、谐波混合线和智能执行单元。原表单位产能投资分别为1396.87、3276.69、413.60、648.70元。北特泰国一期用表列固定资产32760.32万元除以80万套，得409.504元/套年产能。北特原始募集说明书把327.60万元预备费列为非资本性；加回后得到413.599元，与原表数值吻合，这是算术勾稽。采用单列设备购置及安装20664.90万元，结果为258.31125元/套年产能。若同工艺同价格线性放大至100万套，对应设备投资2.5831亿元，预算还要以当地建设、分选和产线重新询价。环动RV设计32万套，较高的单位投资分母是高承载减速机；绿的谐波120万为减速器和机电一体化混合。</p>
+<p>表2国内四项募投项目资本强度（人民币元/单位年设计产能）</p>
+<p><img src="https://aecapllc.s3.ap-southeast-1.amazonaws.com/images/acecamp/acecamp_article_70570417_f00daa26a4fadd44.webp" alt="" loading="lazy"></p>
+<p>数据来源：美湖股份再融资回复及北特科技、环动科技项目文件，笔者绘制。</p>
+<p>15.什么情况下，特斯拉会扩大外采零部件？</p>
+<p>特斯拉扩大外采的触发条件，集中在“自研自产覆盖不到、或覆盖不划算”的环节，集中在四类情形。</p>
+<p>一是产能爬坡跟不上，Optimus按产能阶梯从外资方案逐步切向中国供应链，2026年7月起周交付从150台提到1000台，部分供应商被要求1500台，部分零件美国本土无法供应，只能外采。</p>
+<p>二是技术路线尚未收敛，芯片、算法、数据自研，执行器总成与Tier1联合开发，减速器、丝杠、电机、传感器、编码器均对外采购，灵巧手方案仍在迭代，未定型部分倾向外部供给，宁波三家供应商已接关节模组、执行器、精密结构件订单。</p>
+<p>三是成本与良率不达标，BOM目标压到2万美元，其中中国供应链占核心件价值60%~70%，垂直整合只做壁垒最高、量最大的环节，其余外采更划算，供应商须对标国际一线并跟上迭代节奏。</p>
+<p>四是地缘与合规倒逼，特斯拉要求供应商1~2年内把产线迁至墨西哥、加拿大等地。</p>
+<p>16.特斯拉供应链后续验证路标有哪些？</p>
+<p>路标一：特斯拉收购EMAG集团进展，验证时间2026年末至2027年上半年， 复查德国联邦卡特尔局B5-132/26、双方公告和法定登记。监管作出1次放行仍须与1份交割公告区分。若明确转让至少一套精密工艺及可用技术权利，支持工艺控制假设。</p>
+<p>路标二：2027年上半年及四季度Fremont产出。 以Tesla IR季度更新或实际经营披露的合格整机为准，区分实际周产达到2万台及实际对外销售情况。</p>
+<p>路标三：2027年上半年｜四厂及工艺爬坡。 核查HDS更新的贝弗利月产能是否达到1.5万台，以及有无同规格客户验证数据。若月产能达标而经认证的可用供给有限，关注规格与良率。</p>
+<p>路标四：2027年上半年至四季度采购和应用。 跟踪整机或供应商至少1份具名定点/合同及1项履约数据，以及首个外部客户至少一个工位、连续一个班次的任务完成率情况。</p>
+<p>风险提示：以上内容根据公开资料及调研整理，可能存在不全面的情况，不代表任何投资建议，请自担风险。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

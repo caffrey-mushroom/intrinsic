@@ -1,0 +1,250 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.15 | AC | LLM | US Model Research Multi Agent Token Scaling and LoopTransformer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.15 | AC | LLM | US Model Research Multi Agent Token Scaling and LoopTransformer</h1>
+<p class="orig">原标题：北美模型调研：Multi-Agent 潜在增加数倍token 消耗、Astra 6.3 原生多模型能力评估、LoopTransformer 预期、效率提升对capex_模型通缩影响等</p>
+<p class="tags">#llm #agents #tpu #multimodal #capex</p>
+<p class="meta">AceCamp · 2026-12-15 · article 70570413</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>Neon模型在A-index智力水平上对标Opus 5.5 Max但成本仅为后者的约1/3（Opus 5.5 Max约为Neon的3点几倍），核心得益于运行在Google自研TPU（运行成本约为英伟达GPU的一半）及动态MoE大幅压降简单Token的专家激活率。</li>
+<li>Google现有10至11条常规Transformer训练产线因无法停机保持固定运行，而新就绪的TPU V8T集群可支撑6条全新LoopTransformer产线并发。</li>
+<li>LoopTransformer通过中间层循环计算等效扩展深度，理论上限高于动态MoE且已在Astra 6.3 Teacher模型落地，但因至少需循环一次，计算效率不如可将激活率降至2%的动态MoE。</li>
+<li>Astra 6.3升级至原生纯多模态架构并在Agentic Arena等榜单高居第二，凭借纯像素理解与多模态Visual Validation大幅提升3D生成表现，而视频生成仍需LLM调用Sora或OmniFlash等底层单元完成。</li>
+<li>Multi-Agent协作的核心卡点在于Context Bug与Attention错乱，目前Main Agent通常有效调度10至20个Sub-agent，当增至20至40个且上下文达300k至400k时易死锁，相关Bug预计最快在1H27完成系统性修复并释放百级调度能力。</li>
+<li>Multi-Agent架构普及将带来Token消耗量级跃升，内部评估显示使用Agent Team的员工日均Token消耗（约1.5B/日）是普通模式的近10倍，配置完善后单人Token消耗可达3D或音视频的10至100倍。</li>
+<li>基础设施软件优化每年可带来30%的per-token efficiency提升，TPU年度硬件迭代贡献10%至20%效率增益，结合文档略读机制等工程优化（上下文Token消耗降至原先百分之几），尚未观测到模型收入通缩。</li>
+<li>真实付费用户（含GCP企业场景）主要集中选用约2T参数的中杯模型（如Sonnet Flash、Terra或Luna），而非极小模型或5T至10T超大模型；同时安全防护栏的输入输出与工具调用黑盒扫描带来与基础调用量成正比的刚性Token消耗。</li>
+<li>前沿实验室算力投入并未与CapEx脱钩，DeepMind在2027年预计拥有超40万张TPU V8T，其中全美罕见的约10万张TPU V8T全互联单一数据中心集群（算力相当于20万张GB300）将专门用于超大规模前沿模型训练。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<ol><li>LoopTransformer 架构通过循环层等效扩展深度，理论上限优于动态 MoE，已在 Astra 6.3 落地，解决 3D 生成中多模态视效验证的瓶颈。</li><li>Neon 模型其智力水平对标 Opus 5.5 Max，但成本仅为后者的 1/3，核心得益于动态 MoE 与 TPU 硬件优化。</li><li>Multi-Agent 协作成为 Token 消耗新增长极，Agent 团队人均消耗量（1.5B/日）是普通模式的 10 倍</li><li>文生视频模型功能退化为基础生成单元，复杂逻辑、长程规划与编辑控制权全面向大语言模型（LLM）转移，产业分工发生结构性重组。</li><li>安全防护机制带来与基础调用正相关的刚性算力消耗。</li></ol>
+<h2>专家观点</h2>
+<p><b>Q&amp;A</b></p>
+<p><b>目前neon模型的最新进展如何，后续是否有新的模型发布及更新流水线计划？</b></p>
+<p>初步计划在年底前发布三个新模型，越大的模型评估难度越高。尽管备选模型性能均优于现有的carbon，但在所有领域中目前尚无任何一个模型能实现绝对胜出。</p>
+<p><b>本次模型替换的评估逻辑是什么，对于整体成本和推理算力是否有硬性下降要求？</b></p>
+<p>模型评估涵盖诸多细节。若模型过大，会引发推理算力方面的顾虑，但核心考量仍在于各类内部及外部benchmark评测分数的稳定性与一致性（部分模型在benchmark跑分上存在一定随机性与波动），同时高度结合内部及外部测试的主观体感。在成本方面，对中号模型（存在明确要求，整体效率持续提升，且成本至少不会增加；但对替换carbon的SOTA级别模型则没有成本限制，因为SOTA模型的使用方通常对成本并不敏感。</p>
+<p><b>准备替换neon、hydrogen和carbon的模型依然由carbon流水线蒸馏得出，还是采用了新的模型路线？目前是否仍维持多条产线并行训练并筛选checkpoint的机制？</b></p>
+<p>替换neon和hydrogen的模型依然源自carbon流水线蒸馏。至于替换carbon的模型，目前是由另外两个teacher model加上carbon自身的后代模型共同作为备选，目前处于多方评测阶段，尚未出现能够完全压倒其他选项的绝对优势模型。整体训练机制依然维持在10至11条流水线上同时运行，最终选取表现优异的checkpoint。</p>
+<p><b>现有的模型训练算力是否仍在进一步扩展？</b></p>
+<p>现有的10至11条流水线在数据中心内的部署相对固定，且对业务至关重要，不可能停机两周去更换硬件。因此该部分流水线无法直接扩展硬件，目前算力扩展依赖新集群。</p>
+<p><b>之前的十多条产线与即将在TPU V8T集群上运行的产线在架构上有何差异，之前为何没有采用loop transformer架构？</b></p>
+<p>之前的流水线主要采用普通transformer架构，配合各类sparse attention、差异化的预训练recipe，以及动态计算（如不同的MoE实现方式）。此前架构研究团队在2026年8月份做技术探索时，loop transformer在小模型上的scale ladder测试尚未完全跑通。近期loop transformer已完全跑通并产出整套recipe，但由于此前缺乏卡资源且不愿暂停现有的11条流水线，团队一直在等待TPU V8T就绪。目前TPU V8T已到位，足以支撑6条新流水线同时运行。</p>
+<p><b>neon模型受到广泛使用的核心原因是什么，其性能水平与成本相比Opus 5.5 Max如何？</b></p>
+<p>额度充裕且价格低廉是受到欢迎的原因之一，但核心仍在于模型的综合能力与使用体感。以公开的A-index为参考标准，neon的智力水平高于5.5Max，体感上略低于Opus 5.5 Max，整体处于与Opus 5.5 Max相当的水平，且速度更快、成本更低。根据内部基准测试团队在特定任务下的对比评估，在最高档位（即NEW的Extra High档对应Opus 5.5的Max档）对比下，Opus 5.5 Max的成本大约是NEW的3点几倍。</p>
+<p><b>NEW模型实现低成本的主要技术机制是什么，目前行业内其他前沿实验室是否也采用了类似方案？</b></p>
+<p>成本优势主要由硬件与架构共同决定。硬件层面，模型运行在Google自研的TPU上，成本显著低于采购或租赁英伟达GPU，同等模型下运行成本大约仅为后者的一半左右。架构层面，主要得益于动态MoE对算力的节省。在Transformer架构中，绝大部分参数集中在MoE的FFN专家参数中，Attention和Embedding的参数占比较小。动态MoE针对简单Token大幅减少激活的专家数量，相较于在Transformer端优化Sparse Attention，降低专家激活率带来的算力节省更为显著。目前行业各家都在进行MoE优化，部分厂商以及Google未发布的部分模型采用了类似DeepSeek的Shared Expert方案，但该方案与动态MoE的思路并不完全相同。就目前市面上已公开发布的模型（包括开源模型）而言，基本只有neon采用了这种动态MoE机制。</p>
+<p><b>产线规划上线Loop Transformer架构的背景下，如何评估Loop Transformer架构的前景，各家厂商在训练路线上有何差异？</b></p>
+<p>Loop Transformer属于较为重要的技术方向。该架构能否成功落地与各公司的训练配方高度相关。在三家代表性公司中，Google极为偏向预训练（Pre-train heavy），OpenAI则相对极为偏向后训练（Post-train heavy），Anthropic介于两者之间。根据最新动态，Anthropic正在逐渐向Google的路线靠拢，倾向于减少后训练比重、增加预训练比重。因此，Loop Transformer架构能否取得成功，取决于各家具体的模型架构与训练配方的契合程度。</p>
+<p><b>如何理解Loop Transformer架构？其与动态MoE相比有何优劣势？</b></p>
+<p>当前头部厂商（如OpenAI和GLM）的做法是在模型中间部分层实现固定次数或N次的循环计算，属于动态计算架构。在神经网络中，层数往往是决定模型解决复杂问题能力最关键的因素，众多消融实验（Ablation Study）表明，在算力分配上增加层数的效果通常优于增加宽度、扩展MoE或设计稀疏注意力变形。因此，Loop Transformer无需增加物理层数，通过重复循环已有层即可等效扩展层数，理论上限高于动态MoE，展现出较好的发展潜力。</p>
+<p>但Loop Transformer的主要问题在于计算效率与性价比相对有限。动态MoE攻守兼备，处理简单Token时可将激活率动态控制在极低水平（如2%），而目前的架构尚无法直接跳过某些层；Loop Transformer目前也无法实现零次循环，至少需要循环一次，因此虽然训练充分时上限更高，但整体计算效率不如动态MoE。</p>
+<p><b>Astra 6.3是否采用了Loop Transformer架构？该模型目前的实际表现与行业口碑如何？</b></p>
+<p>Astra 6.3的Teacher模型目前均采用了Loop Transformer架构。从评测表现来看，无论是在Arctic Fusion Analysis榜单，还是在Large Language Model Arena上的Agentic Arena排行榜中，Astra 6.3均位列第二，展现出强劲的实力。</p>
+<p>评测榜单的客观分数与实际用户体验（体感）高度一致。此前Astra 6.2在Arena上排名虽然处于第二或第三位的高位，但体感排名甚至无法进入前十，导致口碑出现分化；而Astra 6.3的分数与体感表现完全匹配。业内类似兼具高评分与良好体感的模型还包括Opus 5.5 Max以及neon，这类模型在市场上均获得了积极正面的反响。</p>
+<p><b>Astra 6.3相较于前代版本在哪些能力上有显著提升？其在3D生成方面表现出色的核心原因是什么？</b></p>
+<p>相较于Astra 6.2，Astra 6.3最大的升级在于构建了原生纯多模态模型架构，因此所有与多模态相关的能力均实现了大幅跃升。在3D生成场景中，除了代码编写能力外，核心环节在于多模态视效验证（Visual Validation）。由于采用了原生纯多模态架构，模型在基于图像或视频进行验证反馈时表现极佳，这是其3D生成能力显著增强的关键支撑。</p>
+<p><b>多模态视效验证的具体运作机制是什么？Google等厂商在此类能力上的技术储备如何？</b></p>
+<p>Google在该领域起步最早、技术积淀最深厚，目前xAI与行业头部水平差距不大。视效验证的具体流程为：模型生成3D模型（如鼠标）后，需通过3D软件进行渲染；渲染完成后截取图像或录制视频，利用原生多模态理解能力（即传统VLM视觉语言模型能力）审查模型是否存在异常结构或缺陷，并提供反馈优化。如果不是纯多模态架构，则必须先将3D模型转化为文字再去验证文本，但许多视觉图像难以通过文字精准表述，验证效果会大打折扣。</p>
+<p><b>目前模型操作3D设计软件进行内容生成与验证的具体技术实现路径是怎样的？</b></p>
+<p>目前行业在3D生成与交互上，绝大部分是通过代码直接驱动命令行接口（CLI，Command Line Interface）来实现的，例如通过非图形界面的编程接口去调用Blender或Three.js等工具。由于直接调用图形化软件界面会消耗海量Token和算力，因此基本不会采用GUI交互，而是将专业软件封装为编程接口，通过纯代码加命令行的方式完成所有3D相关的构建与渲染操作。</p>
+<p><b>原生多模态理解能力的技术本质与底层实现逻辑是什么？</b></p>
+<p>原生多模态理解能力在本质上类似于让大模型解析真实照片或剪辑视频中文字难以描述的细节。其实现的关键在于不能将图片、图像或视频转化为文本Token（例如不能描述成特定位置存在特定像素或特定按钮，或类似于传统A1级UI测试的文本映射方式），而是必须使用纯像素数据直接让模型进行学习训练。由于现实生活中许多事物（如艺术画作的美感与意境）无法被统一且准确地转译为文字，直接输入纯多模态数据进行训练能使模型的理解更为精准。</p>
+<p><b>当前大模型生成视频的底层实现机制是怎样的，是否属于直接生成像素？</b></p>
+<p>当前大模型生成视频本质上仍是操作软件，与Google Genie 4的机制类似，底层均需调用文生视频模型。例如OpenAI基于Sora架构的模型，以及Google的OmniFlash等。以生成较长视频为例，大模型自身并不能直接生成视频像素，而是通过调用底层的文生视频软件，像剪辑视频一样进行逐步生成、修改和剪辑。图片生成目前更为激进，已无需调用外部软件即可直接生成像素，但视频生成目前尚无法做到这一点，仍需依赖外部工具调用。</p>
+<p><b>大语言模型接管视频处理逻辑后，对文生视频模型的要求及产业分工产生了怎样的变化？</b></p>
+<p>文生视频模型面临被大语言模型整合与取代的趋势，其商业变现和定位发生改变。例如Google新推出的基于Flash 3.6套壳的产品，展现出工作重心的转移。目前图片可以直接由模型端生成像素，而视频仍需调用文生视频工具。但文生视频模型的功能要求大幅降低，仅需承担最基础的视频片段生成即可，不再需要负责复杂的排版、分步生成、分而治之的片段拼接或剧情修改。以往视频团队常纠结于视频修改、超长视频生成、视频拼接校正及合规/美感检查等工作应由视频模型还是语言模型承担，当前趋势已明确将这些复杂逻辑全部交由大语言模型处理，视频模型退化为纯粹的基础生成执行单元。</p>
+<p><b>学术界与工业界在文生视频模型架构探索上的演进路径是怎样的？</b></p>
+<p>在过去阶段（约半年前），学术界与工业界的论文聚焦于在文生视频模型内部解决复杂任务。例如Meta提出的Transfusion架构，以及相关企业提出的异步Diffusion架构，旨在文生视频模型内部解决超长视频生成、实时视频流、视频编辑与理解、提升生成速度以及与人类多轮交互由粗到精生成高分辨率结果等问题。当前的行业趋势已逐步将这些高级理解、长程规划与编辑控制能力转移至大语言模型中完成。</p>
+<p><b>业内主流模型在原生多模态视频能力方面的竞争格局如何，本次模型升级的核心突破体现在哪里？</b></p>
+<p>在多模态理解与生成领域，Google凭借原生多模态视频能力此前一直保持领先。相比于绝大多数语音信息可相对容易地转译为文字（音乐或富含语气的诗歌朗诵除外），视频和图像蕴含的意境极难通过文本完整表达。Google目前的模型已能广泛用于生成各类汇报视频（如团队制作替代传统PPT直接向管理层汇报的视频演示），此前的Fable模型在视频生成方面也具备成熟能力。本次astra6.3系列模型之所以获得市场高度关注与良好测评反馈，核心突破在于其自身架构实现了从以往技术路线向原生多模态的演进，这一底层能力的跨越构成了其最为显著的进步。</p>
+<p><b>当前大模型在多智能体系统（Multi-Agent System）方向的演进路径、核心卡点及技术瓶颈是什么？</b></p>
+<p>当前模型演进的重要且能快速落地的方向是构建各类Multi-Agent智能体团队，涵盖主动型与传统协作型架构。核心卡点主要集中在解决Attention机制的各类缺陷与上下文管理瓶颈。当主Agent需要管理大量子Agent时，极易混杂自身信息与各子Agent传回的多源消息，导致在混乱的上下文中产生注意力错乱与逻辑冲突。现实任务中常出现智能体团队运行数天仍无法达成共识的现象，主Agent在此情况下会陷入无法决策的死锁，频繁派发新的监管服务或强制重启，但引入更多Agent往往加剧了协作复杂性而无法解决分歧。多智能体协作的关键技术瓶颈在于混乱上下文环境下的管理与控制能力。</p>
+<p><b>当前评估多智能体团队（Agent Team）的核心指标是什么，现有模型在这一指标上的表现及未来演进预期如何？</b></p>
+<p>目前评估多智能体团队较为有效的指标是主智能体（Main Agent）能够有效调度的子智能体（Sub-agent）数量，且在此架构下的任务成功率需与单智能体模型相当。当前行业普遍水平为主智能体调度10至十几个子智能体。一旦子智能体数量达到20至40个，由于现有模型存在上下文漏洞（Context Bug），主智能体极易曲解或无法准确理解子智能体汇报的信息，导致上下文混乱且无法达成预期目标。以Fiber 5.2 Max为例，通常调用10至20个子智能体，在此范畴内能实现上下文的良好隔离，从而提升总体任务完成率。随着上下文缺陷的持续修复，预计在半年以内（2027年上半年），单个主管理智能体调度并管理几百个子智能体在技术演进上可行。</p>
+<p><b>多智能体架构主要适用于哪些具体业务场景？</b></p>
+<p>该架构主要适用于能够高度并行化、且通过增加实验采样数量能够显著提高回报上限的工作，尤其覆盖涉及数字工作的软件领域。第一是模型训练场景，如架构研究团队在探索新模型、新架构或超参数配置时，并发尝试越多，性能上限越高。第二是软件开发，绝大多数软件开发工作天然具备高度并行化特征。第三是系统运维与软件发布，在服务部署或回滚过程中，通常存在多种发布路径，通过构建模拟系统进行多路径仿真测试，能够筛选出最平稳的方案。第四是电商选品或自媒体视频制作等场景，生成并探索的变体越多，产出上限与效果越好。</p>
+<p><b>视频生成与3D生成任务在Token及算力消耗方面的特征是什么？</b></p>
+<p>3D与视频生成均属于极度消耗算力与Token的高负载场景，其核心消耗不仅体现在生成本身，更集中在复杂代码与自主校验审核环节。在3D生成方面，通过Blender等工具编写的生成代码本身极其复杂，远超常规前后端开发代码；完成代码编写后，系统需进行渲染、录屏并回传给大模型进行视觉校验，大模型通过多轮反复审阅与挑错来修改3D模型，流程极度消耗算力。在视频生成方面，主要的Token消耗并非体现在调用Sora或Omni Flash等API接口的工具调用阶段，而是视频生成模型本身就会产生比常规编程模型高出一个数量级或更多的Token消耗；此外，验证环节通常需要生成3至6个候选视频，并由主语言模型逐一完整审阅以排查不符合提示词的瑕疵，多轮自我审阅机制带来了巨大的Token与算力需求。</p>
+<p><b>在模型效率持续提升的背景下，有哪些潜在需求增长能够平滑单次推理消耗减少带来的影响？</b></p>
+<p>软件开发领域由多智能体团队（Agent Team）带来的Token消耗潜力尚未完全释放。一旦多智能体团队模式普及，单个工程师调用的Token消耗量将出现10倍甚至百倍级别的增长，同时会加速企业从雇佣人力向消耗Token的预算转移。内部评估数据显示，普通员工在日常开发中日均消耗的Token规模在相关新模型发布后，该消耗规模保持相对平稳；而采用编排器调度智能体团队的员工，人均消耗量约为普通模式的近10倍。尽管部分企业出于成本考虑可能会缩减人员编制，但多智能体架构的大规模采用将显著提升单体业务流程中的Token消耗规模。</p>
+<p><b>Agent在实际应用中如何赋能用户并解放人力？</b></p>
+<p>Agent的核心价值在于实现高度并行化处理。以内部基准测试为例，研究人员选取近期100篇数学论文让模型验证推导结果的正确性。在不使用Agent Team的传统模式下，单一Agent很难同时处理这类任务，若开50个窗口让每个窗口处理两篇，甚至由于数学推导需要分治处理（divide and conquer）而为单篇论文开启多个窗口，研究人员将陷入频繁查看上百个窗口反馈并进行决策的困境。而在Agent架构下，只需在单一窗口触发任务，模型即可全自动推进100篇论文的证明工作，用户无需介入执行细节，生产力得到显著释放。</p>
+<p><b>如果让Agent同时研究100家公司或行业，如何解决用户信任度不足的问题？</b></p>
+<p>用户无法放心委托大规模任务的核心在于对模型能力的不信任。Agent Team架构引入了分工机制，包含多个角色的Review Agent，例如三Agent或五Agent的审核系统。该机制要求三个或五个Agent之间达成共识后，才会最终生成并发送报告。当交叉审核（cross review）达成共识且在实践中被证明具备极高准确率时，用户信任度将显著提升。在此机制下，让Agent并发研究100家公司或行业并输出达成共识的报告，用户仅需完成最终审核（final review），即可实现大规模并发研究。</p>
+<p><b>Sub-agent与Multi-agent系统的落地时间节点以及目前面临的技术障碍是什么？</b></p>
+<p>该系统目前已在内部投入使用，不存在根本性的技术架构障碍，核心工作集中于修复大量Multi-agent系统的初级Bug。例如，某个Agent输出较多内容，而主Agent仅保留了部分信息，导致后续步骤无法达成共识。由于目前已有自动化、系统化的修复方法，预计耗时最慢约6个月（即2027年上半年左右）完成修复，进展顺利可能会更快。</p>
+<p><b>在修复Multi-agent系统的Bug时，核心难点与具体流程是怎样的？</b></p>
+<p>核心难点在于第一步如何抓取数据并稳定重现Bug。由于单一Prompt不一定能稳定复现问题，Bug的出现与当前上下文窗口长度、所使用的模型以及随机执行顺序高度相关。目前的测试中，很多Bug通常需要上下文窗口达到300k至400k或以上才容易复现。具体的修复流程是：首先抓取并重现Bug；其次构造同款模型条件下的变异数据以确保Bug能稳定复现；最后将这些数据回填至预训练环节进行训练。整体流程较为自动化，关键挑战依然在于Bug的捕获与复现。</p>
+<p><b>相比于3D或音视频生成，Multi-agent或Agent Team在Token消耗量上有何趋势？</b></p>
+<p>做好配置的情况下，Multi-agent或Agent Team单人消耗的Token量至少是3D或音视频的10倍，甚至可达100倍。虽然视频是大众更容易理解和使用的媒介，但视频创作者通常采用固定的订阅制模式，而非完全按Token付费。从单任务基线来看，长程编程任务与视频生成的消耗量相当，目前一个长程任务的Token消耗量普遍在几百万甚至达到1,000万左右。</p>
+<p><b>随着模型效率提升，开发者Token消耗量大幅增长但实际花费变化不大的原因是什么？</b></p>
+<p>开发者花费未显著增加主要与付费模式有关。目前市场上存在各种固定套餐及机制，部分超级开发者熟悉不同套餐的规则并能有效利用其权益，因此在Token使用量从过去的每天几万激增至如今的几百万时，总支出未明显增加。但如果是纯粹按照Token用量进行按量付费，实际成本支出必然呈现增加趋势。</p>
+<p><b>内部如何看待模型效率的提升，各项技术路径（基础设施、硬件及模型架构）的效率提升空间及衡量指标是怎样的？</b></p>
+<p>基础设施团队设有专门的OKR来提升模型或推理的每Token效率（per token efficiency）。这部分工作与模型本身关系不大，主要集中在底层优化，例如针对TPU编写专用算子以提高利用率。在模型架构不发生改变的前提下，仅依靠基础设施层面的纯软件优化，每年可实现30%的效率提升。硬件方面，考虑到TPU基本保持每年一次迭代更新，保守估计硬件升级每年能带来10%至20%的效率提升。</p>
+<p>在模型架构层面，目前仍存在大量低垂的果实（low-hanging fruit）与低效问题，优化空间非常大。例如，在搜索工具（search tool）等工具调用的场景中，模型常将通用词汇（general words）作为搜索关键词，导致匹配出过多文档而降低效率；若改为将熵值较高的词汇置于前列并优化逻辑检索规则（如减少“或”逻辑的使用），效率即可大幅提升。当前这类低效缺陷非常普遍，按照现有的体量，仅排查和修复此类问题即可持续带来半年到一年的效率改进空间。</p>
+<p><b>类似版本升级中输入输出价格下降、任务完成成本降低40%的现象，具体是通过哪些优化手段实现的？</b></p>
+<p>这类成本与价格的下降主要得益于对各类低效环节的精细化优化。以Agent处理上下文为例：在面对10篇可能重要的长文档时，若全部塞入上下文窗口（context window）会导致成本过高甚至超出限制；以往的做法是直接调用大语言模型进行摘要，但依然消耗较多Token。目前的优化流程引入了略读机制，优先通过轻量工具提取文档的前10至20行、首段内容或所有标题与层级结构，该过程仅调用工具而不消耗大模型Token，从而完成初步筛选。在初筛剔除非必要文档后，再调用模型进行摘要生成。这种架构优化使得塞入上下文过程中的Token消耗量仅为原先的百分之几。由于关键词检索与文档填入上下文属于普遍需求，此类工程与机制优化的空间依然十分广阔。</p>
+<p><b>在大模型向小模型蒸馏、参数降低及推理效率增强的背景下，内部采用何种指标来衡量效率增益？</b></p>
+<p>针对模型评估的团队通常会在基准测试上持续监测Token消耗量。此外，管理层近期较为看重并推行一个名为“自动化程度”的新指标，即衡量完成同一任务所需与大模型交互的对话轮数。该指标旨在优化模型的积极主动性与综合自动化能力，若模型具备更强的前瞻性，在用户明确指令前即完成潜在需求并交由用户确认，即可减少交互轮数，从而更全面地评估任务完成效率。</p>
+<p><b>模型单任务Token消耗量与单价双重下降，是否会导致模型收入走向通缩？</b></p>
+<p>目前尚未观察到收入通缩的迹象。从内部员工的实际使用情况来看，从早期版本迭代至效率更高的新版本时，虽然单任务的Token效率显著提高，但由于运行速度更快、并行度更高，员工在固定预算内执行的任务总量大幅增加；相较更早期的版本，单人总Token消耗量依然保持上升趋势。</p>
+<p>虽然单Token价格因效率提升、硬件升级及维持利润率等因素呈现长期下降趋势，但需求端的释放弥补了降价效应。未来如果Agent团队（Agent Team）的协作模式在2027年全面落地，衡量维度将从单个Token消耗转变为每人调度的子Agent（sub agent）数量，整体Token使用量将跨入新的台阶。直到未来每个人日常调度上万个Agent的多智能体范式达到增长上限（类似于目前顶尖SOTA模型所面临的单Agent瓶颈），效率提升对总需求的推动作用才会放缓。</p>
+<p><b>目前大模型在注意力机制计算中存在哪些效率问题，RSI是如何解决该问题的，其在训练自动化流程中扮演怎样的角色？</b></p>
+<p>当前模型效率问题主要表现为信息未能被有效利用。模型上下文中明明已存在正确信息，但在计算attention时却将信息遗漏，导致重新计算。此类问题在Gemini及新模型中普遍存在，本质上属于attention机制自身的计算缺陷。RSI的作用在于根据员工反馈，自动生成类似的数据以重现该bug，随后将其回流至预训练库中进行修复。整个数据采集、生成及调优过程目前基本已实现自动化。人工介入的环节极少，仅在大模型无法重现bug需要在线发布规则、强制员工调用特定模型等涉及权限审批的行为，或对日常修改内容中模型与人类认知存在偏差的项进行优先级调整。</p>
+<p><b>市场上付费用户对于不同参数规模模型的选择偏好是怎样的，未来绝大部分token消耗是否会由类似DeepSeek或Flash等极小模型承担？</b></p>
+<p>目前尚未达到99%的token都由极小模型承担的阶段。对于真实付费用户（包括GCP企业办公场景），主要选择集中在2T左右参数的中等规模模型（即“中杯”模型），例如Sonnet Flash、OpenAI的Terra或Luna等。模型选择是基于价格与满意度的综合权衡，小几百B参数的模型虽然成本较低，但综合满意度与2T左右的模型相比仍有差距；而5T至10T规模的模型（如Carbon、Fable）由于成本过高，用户也无法接受其用于日常任务。在小、中、大三种模型规格中，绝大部分付费场景仍选择中档模型。</p>
+<p><b>网络安全防护机制对大模型token调用量和算力消耗有何影响，其成本与需求关系应如何看待？</b></p>
+<p>网络安全会带来巨大的token增长。由于大模型本身缺乏内生安全机制，目前的解决方案是在周边部署大量防护栏。在模型输入端需要扫描Prompt注入；输出端需要检查API Key等敏感信息泄露及恶意内容；工具调用阶段也需进行权限合规扫描。由于大模型交互具有动态性，常规扫描方式无法奏效，必须依赖大模型本身作为黑盒防护墙来进行扫描，导致周边安全调用量极大。此外，除成本高昂的在线实时扫描外，企业每天还需要进行离线审查，进一步加剧算力消耗。在当前的Transformer架构及训练范式下，大模型本身的安全性难题短期内无法根治，安全相关的token消耗将长期与大模型的基础调用量保持正比例关系。</p>
+<p><b>前沿实验室（Frontier Labs）的模型进展是否正在与资本开支需求脱钩，目前算力投入与数据中心互联建设呈现怎样的状态？</b></p>
+<p>模型进展与Capex并未出现脱钩。由于行业竞争加剧且各家尚未拉开实质性差距，DeepMind及Anthropic等前沿实验室的算力投入持续增加，都在运行更多的训练Pipeline。例如出于竞争防御考量，新规划的十万张TPU V8T算力将全部用于运行新的架构探索。从基础设施层面来看，DeepMind在2027年预计拥有40多万张TPU V8T，但大部分是以1,000至2000张卡分散在不同数据中心，仅能用于蒸馏、实验和数据清洗。2027年唯一准备就绪的、能够实现全互联并协同运行超大规模模型的单一数据中心体系规模约为10万张TPU V8T（计算能力相当于20万张GB300），该规模在全美范围内处于前列。</p>
+<p><b>基于OpenRouter等平台的token吞吐量推算全球推理算力需求是否存在偏差，实际推理中决定算力卡数和并发度的关键因素有哪些？</b></p>
+<p>仅基于token吞吐量推算推理卡数并不准确，实际产业中通常按QPS和并发度测算。主要原因在于任务在调用工具等环节存在等待时间，不可能保持持续满载的token吐出，绝大部分实际任务难以达到理论峰值的吞吐率。在实际部署中，并发度受到两方面制约：一是用户体验，并发度过高会导致资源争抢、延迟增加；二是硬件卡数约束，在算力短缺时企业会适当拉高并发以节省算力租用成本。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

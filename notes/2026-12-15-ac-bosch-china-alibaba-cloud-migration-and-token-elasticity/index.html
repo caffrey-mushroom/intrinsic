@@ -1,0 +1,228 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.15 | AC | Cloud | Bosch China Alibaba Cloud Migration and Token Elasticity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.15 | AC | Cloud | Bosch China Alibaba Cloud Migration and Token Elasticity</h1>
+<p class="orig">原标题：阿里云客户调研：Token单价大幅下降触发需求弹性，AI替代人工使业务调用量激增</p>
+<p class="tags">#china #cloud #alibaba #llm #china-ai</p>
+<p class="meta">AceCamp · 2026-12-15 · article 70570412</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>博世中国四大板块（2025年销售收入1,498亿元，其中智能驾驶100亿元）99%以上业务已上云，公有云占比约20%，架构正由全球统一的微软Azure私有云加速向阿里云等本土云厂迁移，且2025年欧洲总部已与阿里巴巴签署全球战略合作协议。</li>
+<li>2026年博世中国在阿里云的整体采购规模达3亿多元，预计未来三年翻倍以上；智能座舱AI推理2026年占比18%，2029年预计升至30%，智能驾驶AI训练云开支2026年占比不足1%（数百万元），2029年有望升至4%，电商与出海配套维持在7%至8%。</li>
+<li>Token单价大幅下降触发显著需求弹性：2024年通义千问VL输入单价由每千Token 0.008元降至0.0015元（降幅81%），缓存Token价格由输入价40%降至20%（降幅50%），带动调用量数倍扩张并呈现降价80%而总IT支出反增10%的增长规律。</li>
+<li>大客户与阿里云签有5至7年长协，每年重谈一次价格并绑定保底用量（如2026年100亿Token、2027年200亿Token），基础量免受目录价上调影响且全额享受降价让利，增量涨价则分摊3至6个月平缓执行。</li>
+<li>AI对传统IaaS与SAP预算形成明显替代侵蚀（2023年起传统CPU云资源已降价百分之十几，叠加自建算力中心与国产管理软件替代SAP），未来传统基础云资源支出绝对值预计停滞甚至下降。</li>
+<li>博世在智能驾驶早年因图商资质选用腾讯云，2025年起重估阿里云与高德地图组合，主因比亚迪、吉利、奇瑞等主流车企深度绑定通义大模型、PAI工具链及平头哥体系，选择阿里云可大幅降低Tier 1二次适配成本。</li>
+<li>博世在苏州自建的GPU算力中心2026年投用，未来云端AI算力拟按50%自建（核心模型训练与敏感IP）与50%阿里云公有云（突发训练、微调与非敏感AI）分流，并保留Azure与AWS作为海外多云架构及价格谈判筹码。</li>
+<li>博世苏州工厂的人形机器人及制造业大模型预研试点初选字节火山引擎而非华为云，核心考量在于规避地缘合规及长臂管辖对研发成果全球复用的潜在限制。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>本文核心要点包括：1，中国云架构正由微软Azure向本土迁移，AI业务占比将大幅提升。2，Token单价大幅下降（如Qwen降幅81%）触发需求弹性，AI替代人工使业务调用量激增，导致IT总支出呈现“单价降、总额升”的反直觉增长。3，制造大模型试点选型火山引擎而非华为云，核心考量在于规避地缘政治合规风险及长臂管辖对全球业务复用的潜在限制。4，传统基础云资源（IaaS/SAP）受AI侵蚀效应明显，预算占比下降，业务逻辑由规模驱动转向效率替代。</p>
+<p>以下为专家观点：</p>
+<p><b>1，博世中国目前的业务上云情况、部署架构以及未来的上云预期如何？</b></p>
+<p>博世在中国拥有智能出行（汽车零部件）、消费品（家用电器与电动工具）、工业（包括博世力士乐、工业互联网4.0及设备制造）以及舒适科技（安防监控和供暖系统）四大业务板块。目前四大板块涵盖办公、研发、制造、供应链采购及物流等业务，已有99%以上的业务实现上云。</p>
+<p>在架构分布上，主要由私有云与公有云构成：私有云占据大部分比例，一是基于全球战略体系统一采用的微软Azure（在公有云上开辟私有空间），二是博世中国自2025年开始在苏州自建、2026年正式投入使用的自建算力中心，目前体量相对较小；公有云占比目前约在20%左右。未来该比例预计会发生显著变化，公有云使用比例将进一步提升。跨国企业过去因对数据、技术IP、员工及用户隐私要求极高，传统业务多依托私有云满足需求。随着智能驾驶、智能座舱、国内AI和数字化业务爆发式增长，算力调用需求剧增，现有Azure体系难以完全满足；欧洲因能源和劳动力成本高企、订单减少，且智能化领域中国明显领先于欧洲，大量研发业务正加速向中国转移；中国本土承接研发后，研发成果与数据面临严格的跨境合规监管，推动业务更多地转向中国本土云厂商。</p>
+<p><b>2，在数据合规要求提高的背景下，为何增加国内云厂商的使用而非完全采用本地私有化部署？具体的合作模式是怎样的？</b></p>
+<p>合规要求主要源于国内严格的监管法规。以本土智能驾驶团队开发为例，智能驾驶产品上车后需持续采集车主行驶数据并回传训练模型以进行OTA升级，国内监管明确要求数据严禁出境，且禁止存放在微软Azure等跨国云端，必须存放在具备国内资质认可的云服务商平台。在具体合作中，博世选择接入了腾讯云等国内云厂商，采用的形式属于依托公有云基础设施开辟独立私有空间的专属专有云模式，兼顾了国内数据合规资质与云计算弹性资源的需求。</p>
+<p><b>3，当时在智能驾驶业务上为何选择腾讯云而非阿里云，未采用高德地图的原因是什么？目前在云服务商选择上有何最新评估与考量？</b></p>
+<p>当时选择腾讯云的核心原因在于地图资质。智能驾驶不仅要解决车辆安全行驶问题，最终要实现用户从A点到B点的点到点出行，这一过程必须依托地图。即便当前行业推行“无图方案”，实际并非完全不用地图，而是不强依赖高精地图，运行中仍需地图进行路线规划与全局导航。腾讯具备图商资质，选用腾讯云在智能驾驶全套方案的地图协同上具备优势。当时未选择高德地图，主要是因为价格因素未达成一致。</p>
+<p>自2025年开始，内部已启动对“阿里云+高德地图”组合的重新评估。主因在于阿里云及其通义大模型底座已与国内主流主机厂形成深度绑定，比亚迪、吉利、奇瑞等车企的诸多车型均接入其生态，用于构建自动驾驶基础模型，涵盖车规级上下文、语音降噪及系统适配等。作为Tier 1供应商，若所供产品的技术底座与主机厂采用的阿里云底座不兼容，将产生高昂的二次适配成本，这是腾讯云目前所欠缺的生态壁垒。基于此，阿里云未来极有可能成为智能驾驶业务的主力云服务商。</p>
+<p><b>4，智能驾驶业务在整体业务体量中的占比如何，其对云算力和数据资源的需求有何特征？</b></p>
+<p>智能驾驶在整体业务中的收入体量相对有限。2025年四大业务板块销售收入合计为1,498亿元，其中包含低阶、中阶及高阶在内的智能驾驶业务销售额共计100亿元。但该业务对数据调用及算力资源的需求极大，与传统家电等数据吞吐小、无需AI训练与推理的业务不同，智能驾驶涉及数百亿乃至上千亿级数据吞吐量的AI模型训练与推理，对GPU算力和头部云服务商的基础设施存在刚性依赖。</p>
+<p><b>5，在非智驾的传统业务管理软件方面，目前是否仍在沿用SAP，国产化替代的进展与原因是什么？</b></p>
+<p>传统供销存等业务此前主要采用SAP。SAP的优势在于体系完整且全球统一，跨国协同与各模块兼容性好，但缺点在于系统较为呆板、功能迭代和升级速度迟缓。目前单个产品性能维度上，国内工业与管理软件已展现出更强的竞争力，内部正加速向国产软件切换。例如引入了上海沃趣科技等专业厂商提供的劳动力考勤与工序排班软件，该系统可根据产线工序测算流水线所需的操作工、电工、维修工等工种配比，功能丰富且契合实际需求，已从无锡工厂逐步推广至长沙工厂和济南工厂。</p>
+<p><b>6，采购国内SaaS软件时，在云资源部署架构与数据安全方面采取了怎样的落地模式？与阿里云的战略合作有何新进展？</b></p>
+<p>国内多数管理软件原生基于阿里云公有云开发。厂商对外报价通常包含软件年费与阿里云底层授权服务费。由于内部建有完善的私有云基础设施，商务谈判中直接扣除了这部分公有云资源费用，将软件统一私有化部署在内部私有云上。该架构由内部IT团队主导，依托厂商提供的接口进行二次自主开发，避免外部厂商触及内部敏感业务数据与隐私。此外，欧洲总部首席数字官已于2025年与阿里巴巴集团管理层签署了全球战略合作协议，未来双方将开展更深层次的业务协同。</p>
+<p><b>7，中国区业务的云架构迁移规划是怎样的，自建算力中心与公有云之间如何分工？</b></p>
+<p>中国区许多原本使用微软云私有云的业务正逐步迁移至阿里云，后续采购SaaS等软件将直接部署在阿里云上运行，不再由供应商承担云资源费用，整体使用成本会更低。自建算力中心并非用于普通业务，而是专注服务于智能驾驶、智能座舱、工业AI以及未来的人形机器人软件开发。针对人形机器人业务，总部倾向于维持传统定位，即不生产本体，仅提供零部件与操作系统；中国区则规划进一步拓展至关节模组等大模组环节，未来亦不排除开发全套软件。自建算力中心通过自行采购GPU进行搭建，在中国开展的开发项目将全部部署于该自建云上，以满足中国本土架构与数据合规要求。</p>
+<p><b>8，在选择公有云供应商时，为何重点布局阿里云，对其他云厂商的评估考量及多云策略的逻辑是什么？</b></p>
+<p>在本土公有云的选择上，未来主力倾向于使用阿里云，同时在评估火山引擎，目前也已在使用腾讯云，华为云亦有少量合作（主要在其平台上部署工业套件），但华为云在评估序列中排序相对靠后。采用多云策略的原因在于，供应链通常遵循双源或三源结构，避免过度依赖单一供应商导致议价权受损及供应链风险。此外，面对中美关系的不确定性，自建云和多供应商布局可在外部供应商面临制裁等极端风险时提供备选方案。</p>
+<p>评估并倾向选择阿里云的核心考量包括节点布局、云基础设施的成熟度，以及其自主研发的通义大模型。通义大模型在国内车企和工业企业中已有广泛落地应用，基于其生态进行产品对接的适配成本最低。相比之下，火山引擎尚处发展阶段，生态完整度与成熟度略显不足，对接其他系统时的验证与适配会产生额外成本，并拉长交付周期。</p>
+<p><b>9，从原有云平台迁移至阿里云的迁移难度与成本如何，数据安全边界如何划分？</b></p>
+<p>当前云服务商的技术已非常成熟，迁移成本不高，周期与时间问题均已得到较好解决。但在数据迁移方面保持严格界限：核心IP、工程图纸等最为核心且高度敏感的数据严禁向外迁移；通用的、敏感度较低的业务模块则可平滑迁移。</p>
+<p><b>10，若阿里云出现价格上涨（例如上调10%至12%），后续将如何应对？</b></p>
+<p>面对价格上涨，首要应对方案是进行业务切换。由于自身拥有自建算力中心且当前存在填补负载的需求，若成本测算不具备经济性，可直接切换回自建云或原有的微软云环境。另一应对举措是引入市场化竞争，利用亚马逊云科技中国、腾讯云以及华为云的报价作为筹码与阿里云进行商务谈判。</p>
+<p>阿里云近年来整体呈现持续降价趋势，近三年内基本都在降价，而非涨价。2024年阿里云的大模型服务经历三轮降价，例如Qwen（通义千问）VL的输入端价格从最初的每千token 0.008元（相当于每百万token 8元）降至0.0015元，降幅达到81%；缓存token价格从原先相当于输入价的40%降至20%，降幅达50%。在传统云服务方面，受国内云服务商整体价格战及竞争压力影响，自2023年起CPU等传统云资源价格也下调了两位数，降幅大约在百分之十几。</p>
+<p><b>11，面对云服务商的价格差异，企业是否存在供应商切换成本？如果阿里云调整价格，对战略合作大客户有何保护机制？</b></p>
+<p>切换云服务商存在一定转换成本，通常需要一个季度的时间完成切换，但若价格优势显著且确有必要，企业会执行切换。对于价格上涨风险，企业与阿里云签订了为期5年或7年的战略合作长期协议，作为长协大客户，基础采购量的价格受到协议保护。即使供应商对外公布目录价上涨（例如针对中小客户或中小经销商调价10%），长协绑定的基础调用量（如10亿或100亿token）也不会涨价。对于超出基础量的增量部分，双方会另行谈判，但价格通常不会达到公开市场的涨幅水平。大客户通常享有平缓调价的过渡机制，且该涨幅会分摊在3至6个月内逐步执行。</p>
+<p><b>12，针对token单价下降，云服务商是否会将降幅完全让利给大客户？具体的计价与核算机制是怎样的？</b></p>
+<p>单价降幅会全额让渡给大客户。虽然长期协议的合作周期为5至7年，但具体价格每年重新谈判一次。价格核算与每年的基础用量紧密挂钩，企业每年的业务需求不同，例如2026年使用100亿token，2027年因业务拓展预计需要200亿token，则会将200亿token作为保底基础量进行下一年度的协议谈判。大客户充足稳定的调用负载有助于云厂商保障自身业务稳定性，因此供应商愿意据此锁定下一年度的基础价格。若在已定价格基础上产生新的额外增量，则在当年根据实际增量情况另行协商。</p>
+<p><b>13，大模型token降价后，企业的实际调用量与整体IT支出呈现怎样的变化规律？</b></p>
+<p>单价大幅下降后，企业的实际调用量显著增加，且总支出金额往往反向增长。过去单价较高时，很多非核心或成本敏感型场景会被抑制；单价大幅下调使得各项业务均具备承受能力，进而激发了更大规模的调用需求。整体呈现出类似降价80%而总支出金额反而增加10%的规律，价格门槛的大幅降低带动了使用总量的数倍扩张，最终推高了整体采购规模。</p>
+<p><b>14，2026年企业在阿里云的整体采购规模是多少，其中智能座舱AI推理业务的金额及未来三年占比预测如何？</b></p>
+<p>2026年企业在阿里云的整体采购金额为3亿多元。其中，智能座舱AI推理业务在2026年占整体采购体量的18%，预计未来三年整体采购规模将实现翻倍以上增长。随着业务发展，智能座舱AI推理业务的支出占比预计将在2029年提升至30%。</p>
+<p><b>15，在整体云服务采购中，智能座舱、企业内部Copilot、客服推理以及传统基础云资源的规划如何？</b></p>
+<p>智能座舱方面，由于相较于智能驾驶更容易落地，国内众多主机厂均在配套，其中大量出海方案由博世提供。该业务的AI推理与阿里云合作，未采用Azure（因其体量不足）；自有算力目前处于刚建成运行阶段，未来定位为阿里云的补充和备份（如应对调价切换）。该板块体量最大，未来在采购中的占比和总金额均会上升。</p>
+<p>企业内部Copilot推理方面，主要涵盖普通研发、BOM、图纸档案、测试报告、故障辅助等内部知识库应用，以及CF单据解读、ERP单据、合同初稿、会议纪要、周报和供应链报表的自然语言问答与工作台支持，均基于通义千问模型。</p>
+<p>客服推理方面，涵盖外部用户、400热线（涉及供暖、家电、电动工具及汽车售后的直营店与加盟店）、消费者、经销商、维修服务商和渠道伙伴的售前售后咨询，包括配件型号查询、质保政策解读、维修工单识别、分流与摘要等，通过语音转文本、大模型理解对话及调用知识库完成。</p>
+<p>传统基础云资源方面，主要包括IaaS及传统软件，原先部署于Azure上的SAP等系统正逐步切换至阿里云。受2025年所签协议驱动，2026年正处于集中切换期，该部分占比下降主要是因为智能座舱、企业Copilot和客服推理等AI业务增速更快。</p>
+<p><b>16，AI与Token消耗的增加会对传统云预算产生怎样的影响？传统基础云资源未来的规模走势如何？</b></p>
+<p>AI的使用对传统业务预算体现为此消彼长的侵蚀与替换关系。使用AI和Token后，许多传统系统和劳动不再需要继续使用，原有资源得以释放，业务从传统劳动中解脱，使得传统业务用量减少，这也是未来对阿里云的采购金额会超越原Azure的核心原因。业务结构上，智能座舱属于纯新增量，客服与企业推理在引入AI前体量较小、引入后带来增量与效率提升，而传统基础云资源则直接受到替代侵蚀。</p>
+<p>在规模走势方面，传统基础云资源的绝对值在未来预计不会持续增长，甚至可能出现下降。一方面，从Azure向阿里云的迁移过程中，最核心的内容会保留在私有环境而不做迁移，可迁移部分完成后迁移空间有限；另一方面，随着云服务商费率的降低，该项支出也将随之缩减。</p>
+<p><b>17，公司在传统云服务方面的支出趋势如何？</b></p>
+<p>假设在不发生价格战的情况下，传统云服务商为保证维护利润，价格走势预计相对平稳。当前由于各云厂商竞争激烈，价格仍在持续下行。从用量来看，传统基础云的支出变动主要由自身业务规模决定。目前公司整体业务年增长率维持在5%左右，传统云服务用量会随业务体量自然增长，而非受云服务商提价或使用比例调整驱动。</p>
+<p><b>18，公司在电商及出海配套业务上的云服务合作情况与规划是怎样的？</b></p>
+<p>在电商与出海配套业务方面，公司选择与阿里云合作而非腾讯云，主要是为了借助阿里云的电商生态与平台，将博世的产品推广至东南亚及欧洲市场，实现海外生态绑定。2026年该板块在云服务开支中的占比约为7%，预计到2029年占比将维持在7%至8%的水平。随着业务向海外逐步转移，绝对支出金额会持续增加，但整体占比相对稳定。</p>
+<p><b>19，智能驾驶AI训练云服务的支出现状及未来增长预期如何？</b></p>
+<p>2026年智能驾驶AI训练云服务开支占比不足1%，金额仅数百万元，主要处于评估与试验阶段，前期主要使用了腾讯云。由于多家主流主机厂内部深度集成了阿里云的PAI工具链以及平头哥体系，为实现与主机厂生态对齐，公司预计到2029年该板块支出占比有望提升至4%。受汽车长研发周期影响，未来三年内该业务增速相对平缓，但若放眼五至十年周期并实现大规模应用，其支出占比有望大幅提高，进而进一步稀释传统基础云的开支比例。</p>
+<p><b>20，公司在人形机器人及制造大模型方面的技术路线、云厂商选型逻辑是什么？具体采购了哪些服务？</b></p>
+<p>博世集团总部对人形机器人的战略定位倾向于提供工业平台操作系统底层软件以及传感器、电机、摄像头等硬件设备。博世中国区为避免陷入纯硬件价格战，计划向高附加值的关键模组延伸；同时苏州工厂正结合自身产线数据，推进制造业大模型预研以提升整体附加值。在云厂商选择上，初选了字节跳动旗下的火山引擎，主要采购其基础设施、GPU算力包以及大模型服务，目前处于小规模试点阶段。选择火山引擎而非阿里云，主要是因为阿里云在工厂制造与机械领域缺乏竞争优势，而火山引擎在该方向投入较多且价格更具优势。</p>
+<p><b>21，在制造端云服务能力上各厂商表现如何？为何在制造大模型试点中未选用更具制造根基的华为云？</b></p>
+<p>在制造端云服务领域，华为云凭借自身深厚的实体制造业背景具备显著优势，而阿里云底层脱胎于电商平台大数据与用户画像体系，在制造端根基相对薄弱。博世未选择华为云，核心考量在于全球业务复用与海外合规风险。当前中国在智能化及人形机器人领域的发展领先于欧美，总部将相关研发交由中国团队主导，其成果未来需面向全球市场复用以分摊研发成本。鉴于产品后续需推向欧美市场，若采用华为云将面临潜在的合规与地缘限制风险；加之2026年博世曾因向华为关联企业销售传感器引发外部合规关切，出于全球化布局及合规安全考虑未选用华为云。</p>
+<p><b>22，随着智能驾驶和座舱等AI应用落地，未来的IT预算会更倾向于分配给阿里云还是倾向于自建数据中心？</b></p>
+<p>AI落地后的算力需求会采取分流策略。车辆端侧的座舱及智能驾驶边缘算力直接由芯片承载，不计入云支出。在云端部分，核心模型训练以及敏感IP相关业务会部署在苏州的自建数据中心，占比约50%；突发性训练、实验性微调以及非敏感业务的AI需求，则部署在阿里云公有云（如PAI和百炼），占比约50%。由于汽车业务从拿到订单到落地需要较长周期（例如2026年拿订单，2027年或后年才落地），若销量未达预期，前期全额自建的投资风险极高，因此阿里云被作为弹性调度的缓冲池，由自建满足基础且确定的需求。此外，涉及AI出海的电商和业务协同等小体量业务，会部署在A10等架构上。自建与公有云的最终比例取决于模型迭代速度和单位训练成本：若阿里云的模型迭代速度更快且更能满足客户需求，则会向其倾斜更多份额；在成本方面，目前自建数据中心（采购国产GP U）的成本整体仍高于公有云，自建主要出于数据安全、兜底备份以及防范涨价或断供的考量。</p>
+<p><b>23，汽车主机厂及Tier 1供应商在AI底层设施选择上倾向于阿里云的核心原因是什么？</b></p>
+<p>阿里云具备从底层芯片（平头哥）、工具链（PAI平台）、真武GPU到通义大模型的全栈能力，自主可控性强且供应链安全性高，其整体生命周期成本属于行业最低水平。目前包括比亚迪、吉利、理想、长安、东风、北汽、长城、上汽等众多主流车企均已接入其通义大模型，形成了显著的汽车产业生态壁垒。此外，阿里云在电商领域也具备深厚积累，软硬件协同的成熟生态是短期内其他云厂商难以替代的关键。</p>
+<p><b>24，未来三年内，Token单价持续下降是否依然会推动企业总IT支出反向增加？</b></p>
+<p>这一逻辑在未来三年依然适用。此前由于大模型推理和使用成本过高，许多潜在业务场景在经ROI测算后发现使用AI的成本高于人力，因而未推进落地。当Token单价大幅下调（如降价80%）至临界点时，企业会发现AI能够以更低成本替代大量人工，从而释放出大规模原先被抑制的业务需求，最终带动算力使用总量几何级增长，促使企业在云端的整体IT总开销不降反升。</p>
+<p><b>25，引入AI对企业人员结构及业务管控流程带来了哪些实质性改变？</b></p>
+<p>AI的应用确实对部分基础岗位造成了冲击，但若不引入AI，企业的运营效率与产品竞争力将落后于行业，最终也会面临生存困难。AI的核心价值体现在提升整体效率与建立防错机制。以往诸多业务维度的管控高度依赖人力，存在较强的主观性和执行偏差，且多局限于事中或事后管控，缺乏前置程序；引入AI后，能够在决策产生前预先提供优化方案并嵌入流程，实现事前的主动管控，从而显著优化了管控精度与业务流转效率。</p>
+<p><b>26，综合考虑合规、技术与生态，当前云服务商的选型策略与供应商格局是怎样的？</b></p>
+<p>重新评估云厂商选型时，国内首选依然是阿里云，主要由于其通义大模型、PAI平台、GPU算力以及主机厂合作生态构筑了极高的壁垒，短期内腾讯云难以复制；华为云虽然能力接近，但因长臂管辖限制，与华为关联主体的合作在全球合规与出海业务中面临较大审查与处罚风险。出于供应链安全与风险分散，不会采取单一云策略：国内市场在以阿里云为主的基础上会引入第二供应商；海外业务则采用多云架构，以微软云作为主供，亚马逊云作为二供。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

@@ -1,0 +1,215 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.15 | AC | Semis | Lattice Security FPGA PQC Upgrade and AMI Integration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.15 | AC | Semis | Lattice Security FPGA PQC Upgrade and AMI Integration</h1>
+<p class="orig">原标题：安全FPGA龙头收入或提速增长，PQC升级推动或28年体现，短中期毛利率或存波动。收购AMI转型方案提供商，直销分销比重趋势等。AMD_Altera_Microchip</p>
+<p class="tags">#semis #security #pqc #supply-chain #datacenter</p>
+<p class="meta">AceCamp · 2026-12-15 · article 70570396</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>Lattice安全控制FPGA在2026年约占其FPGA总收入的25%，目前主力走量为XO3D（ASP约20多美元）与量产爬坡的MachXO5-NX TDQ（常规ASP小几十美元，PQC版本高15至20美元，前两大品类占安全芯片出货90%以上）。</li>
+<li>2026年9月发布的新品Mach-N2/AMI尚处样品（单价120美元以上）与小批量工程单阶段，预计2027Q3毛利率才有望达到70%以上；XO5毛利率约70%出头，高阶方案打包溢价可达75%。</li>
+<li>2027年安全FPGA增速将高于公司整体，但驱动力主要来自已锁定服务器平台长协、单机attach率提升（传统节点0.5至1颗、高密度多GPU托盘1至3颗向4颗演进）及retrofit存量改造；PQC大拐点因云厂及ODM跨季度认证周期较长将延后至2028年体现。</li>
+<li>相比专注军工安全的Microchip及主打x86平台集成安全的Intel，Lattice在海外Hyperscaler机架独立低功耗控制与硬件信任根二合一FPGA赛道占据领先份额，Sentry可为纯芯片带来15%至30%（基准约20%）溢价，打包方案溢价可达30%至40%。</li>
+<li>收购AMI使Lattice从单颗硬件器件升级为FPGA可信根加BIOS/BMC固件及机架管理整套方案商，打通电源与散热管理域并将软件订阅与工程服务纳入收入结构，但短期无形资产摊销与较低毛利的固件业务并表拉低了2026Q3 GAAP毛利率。</li>
+<li>公司正推动直销与分销双轨制转型并提升直销占比：艾睿等头部分销商仍占70%至80%渠道份额以覆盖中小客户，而AMI并表与北美Hyperscaler及国内算力客户长协绑定将拉升直销比例并降低渠道库存波动。</li>
+<li>2026年中国客户收入占比因国内AI服务器、工业机器人及供应链备份需求提升，但本土竞争与长协压价导致国内同等型号ASP及毛利低于北美Hyperscaler打包订单。</li>
+<li>代工结构方面，联电（含USJC）占约40%、三星占30%、台积电占25%、爱普生占5%；预计2027年整体代工成本上涨约6至7个百分点（基准约4个百分点叠加台积电较高溢价），对明年毛利结构与执行力形成考验。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>/ 大厂安全FPGA单价、代工成本、和毛利率趋势。/ 收购协同、直分销比例趋势、PQC升级对收入带动。</p>
+<p>【以下为专家观点汇总，具体细节仅供参考。】</p>
+<p><b>Lattice的这几个安全控制FPGA品类的出货和占比？哪款芯片最受益于PQC升级趋势？</b></p>
+<p>第一梯队是NT系列，是主力产品，基数最大。目前正在上量的是Mach XO5NX TDQ，这款已经实现量产。剩下的像Mach AMI，有些还处于早期阶段。短期来看，接下来一两个季度，Mach XO5NX TDQ可能会有增长，属于阶梯受益。因为已经量产，客户可以直接部署新平台，也可以通过retrofit方案进行存量升级。目前客户的PQC迁移主要选择这款。中长期来看，像AMI和MHR1D，随着逻辑接口、算力和安全架构的更新，会面向下一代AI机架和服务器新平台，但放量时间会更靠后。超3D这类老的安全芯片，主要依靠后续软件做安全改造，但原生不具备完整的PKC硬件能力，所以主要是存量续单，不会成为升级增量的主力。目前前两个品类在安全芯片中的出货量占比最高，接近90%以上。</p>
+<p><b>XO5和AMI今年（2026年）的具体出货量和单价水平如何？明年（2027年）的增长预期大致是多少？</b></p>
+<p>XO5刚刚量产，目前主要是客户部署阶段。AMI是今年（2026年）9月刚发布的，还没有大规模量产出货，只有样品寄出。今年基本上只有样品和小批量工程单，体量较小，还达不到大规模水平。</p>
+<p><b>整体来看，Lattice的安全类芯片的FPGA出货明年（2027年）预计增长？</b></p>
+<p>安全类芯片明年增速肯定高于公司整体增速，因为新服务器平台单机搭载的PR器件数量会提升。另外，Sentry 5.0和security retrofit的改造方案会持续放量，上半年已经有更多底单转为量产，包括第一批retrofit客户。下半年，更多云厂商的新机平台切换，AMI会逐步爬坡，但相关收入预计要到2028年才会有明显提升。整体能见度主要来自backlog、长协和已锁定的平台项目。</p>
+<p><b>为什么安全FPGA的放量要等到后年？</b></p>
+<p>因为更多PQC客户还在验证阶段，大拐点预计在2028年。PQC的放量属于后置曲线，不是2027年的主力增量。2027年的增长主要来自已锁定的存量平台红利，比如已签署的长协锁定了一些服务器平台，还有原有服务器attach的提升，包括AMI固件并表、工业板块修复等，这些都已在管道中。整体增量和市场预期基本一致。安全类增量主要来自X55NX TDQ，随着新一代服务器平台上量，以及少量retrofit落地。客户平台的验证和换代周期较长，大型云厂商和ODM的新机架平台，从底单、安全合规评审、CNSA验证到固件、硬件联合测试，再到批量投产，通常需要跨越几个季度。PQC不仅仅是更换一颗芯片，还涉及DME、BROS、证书体系和运维流程的适配。目前很多PQC项目还未进入大规模量产阶段。2027年仍以客户评估和小批量试产为主，上量要跟随下一代机架平台，基本要到后年。</p>
+<p><b>整体安全控制FPGA，今年（2026年）和明年（2027年）在FPGA收入中的占比预计是多少？</b></p>
+<p>今年（2026年）大概在25%左右，主要还是XO3D为主，叠加一些XOX。N2今年基本都是样片。</p>
+<p><b>Lattice的安全控制FPGA是否绝大多数都用于安全元件和硬件信任根？终端市场明细？</b></p>
+<p>绝大多数都是安全加上板级控制二合一，并不是只做单纯的安全硬件。在服务器、机架项目中，安全、可信和固件韧性是采购这些器件的主要动因。实际落地时，客户通常用一颗芯片同时完成两项任务，这样可以节省一颗控制PLD和单独的安全元件。另外，也有一部分工业和通信客户购买，主要用于板级控制，顺带启用安全能力，安全只是附加项。还有一些通用FPGA并不属于安全控制系列，安全功能仅限于比特流保护，与上述用途并不完全一致。</p>
+<p><b>MachXO5和Mach-N2的毛利率与非安全类FPGA相比如何？</b></p>
+<p>芯片本身的毛利率倾向更高。X5 NX系列由于采用28纳米工艺，晶圆成本高于老的成熟节点，所以整体毛利通常高于存量的老款非安全控制PRD FPGA。大致可以与高端通用FPGA相当。N2的工艺成本更高，定位为下一代平台，方案溢价更强，但目前处于早期小批量阶段，良率和工程摊销较高，毛利会被压低。</p>
+<p><b>XO5的毛利率能达到75%到80%的水平？</b></p>
+<p>X5的毛利率大约在70%出头，达不到75%。因为大部分订单是长期协议客户。如果是小批量评估版、带方案服务溢价的订单，局部可以达到75%，但这不属于纯器件口径。</p>
+<p><b>N2明年（2027年）大概在哪个季度能达到70%以上的毛利率水平？</b></p>
+<p>预计明年（2027年）第三季度。下半年产能和订单批量有望提升，可能进入头部平台的框架长协。定价结构没有被过度压价。</p>
+<p><b>N2、XO5、XO3D的ASP水平差异？</b></p>
+<p>小批量和长期订单的单价差异较大，大致在几十到一百多美元区间。XO5普通版本大约是小几十美元，PQC版本会高15到20美元，特殊高密度分装、小批量则上百美元。AMI基本都是样片，单价在100多美元，120美元以上。今年（2026年）主力走量的XO3D，ASP大约在20多美元。</p>
+<p><b>Q3公司毛利率较上季度有明显下降的原因？Q4趋势？</b></p>
+<p>毛利率下降主要有几个原因。首先，芯片毛利本身变化不大，但摊销有所不同，并购带来的无形资产摊销计入GAAP成本，或者AMI固件业务毛利低于FPGA，拉低了合并后的混合结构毛利。如果不按GAAP口径对比，变化其实不大。Q4是完整并表一个季度，区域摊销压力仍在，但非GAAP向上的产品结构有利于部分对冲混合结构压力，不会出现明显的跳跌。</p>
+<p><b>近几个季度中国客户收入占比提升明显的原因？对毛利有压力？</b></p>
+<p>中国客户占比提升主要是国内服务器和工业需求爆发，客户对供应稳定和备份有需求。毛利确实有压力，但不是单向恶化，具体要看订单结构。下游大盘拉动，国内AI服务器、ODM云厂商机柜出货量增加，板级安全控制需求提升，工业机器人和通讯设备需求也在修复，导致本地项目增多，供应链多元化。客户倾向于多供应商备份，不依赖单一海外方案。低功耗控制和硬件线路匹配需求推动本地项目落地，FA方案团队加强联合验证和参考设计，加速了第三方方案落地。</p>
+<p><b>中国客户占比提升对毛利的影响如何？ASP与海外客户相比大致低多少？</b></p>
+<p>整体来看，毛利偏负面影响，因为国内竞争更激烈，本土FPGA厂商和ODM批量项目价格更敏感，部分长协框架会压低ASP，早期安全评估项目也常有价格让步以获得准入。因此，同等型号国内批量订单的平均ASP通常低于北美超大规模客户的方案打包订单。不过，国内新增量中如果高价值安全新品如X5 NX、TDQ占比提升，新品毛利结构更好，部分安全项目配套方案也能获得溢价。短期看毛利有压力，后续要看国内PQC服务器安全合规落地和新品渗透进度。国内客户的ASP大致比海外客户低。</p>
+<p><b>安全控制FPGA领域Lattice当前的市场份额和趋势，尤其与Microchip和Altera相比？</b></p>
+<p>在当前细分领域，Lattice处于领先地位。尤其是在Hyperscale服务器机架和独立HRO、LOT方案方面，已在多家头部云厂商和ODM平台获得订单。标准线和后续叠加AMR固件，形成了面向合规的PQC、SPDM和SN、GNSA等整体方案。打包方案的产品路线是“first on last off”控时加上安全二合一，这正好贴合了服务器客户当前的需求。Microchip在安全性方面表现较强，包括PUF、加密协议处理器等，并且具备高可靠军工认证，广泛应用于工业和航空领域。在房屋安全方面优势明显，基础深厚。但在当前超大规模云服务器机架领域，渗透率相对较弱，依然以高可靠和长生命周期的军工、工业安全为主，并不像Lattice这种专注于hyperscaler服务器大批量应用。线下来看，英特尔的MAX和Agilex系列都支持ROT和SPDM、PQC的安全启动，与英特尔服务器平台有天然协同，很多x86原生参考设计中都有体现，但英特尔的定位更多是平台集成的安全和管理功能，并非专门做独立低功耗的安全控制芯片。因此，在工号和保姆成本等方面，在整个系统中并不是最优选择。目前Lattice在海外hyperscaler主线占据相对较大的份额。</p>
+<p><b>如何测算一个服务器或GPU需要搭配多少个安全控制FPGA？</b></p>
+<p>安全控制FPGA的需求不能直接用GPU颗数线性推算。基本的测算方式是：服务器机架数量乘以单平台的attach点数，再乘以安全功能渗透率，最后再乘以市场份额。这样计算会更合理。传统低级PU AI节点一般是一颗安全控制点，0.5到1颗，高密度多级PU托盘架构则是1到3颗。有的设计只用一颗安全控制，有的架构会放两到三颗。</p>
+<p><b>是否听说Lattice在Q3在有较重要的云厂商获客？</b></p>
+<p>目前没有具体点名哪家大客户，只是说整体搭配和design window表现很好。应该还是原有的云平台客户在迭代，算不上新客户。基本上是原有大客户扩平台，提升渗透率，另外有20%到30%是国内ODB和算力云新项目导入，剩下部分是海外的二线托管客户。</p>
+<p><b>怎么看AMI收购对Lattice产品赋能的主要体现？在哪个季度能看到对Lattice份额有较大推动？</b></p>
+<p>方案层级实现了升级，从单独的FPGA硬件可信根升级到可信根加平台固件和机架管理的整套安全管控平台。交付单元也从单个芯片变成可信根系统方案。联合方案落地，包括机柜流失启动security的retrofit存量安全改造、机插机用部署电源的散热管理，以及集成Sentry的框架。PQC加速项目落地，也能扩大客户界面，可服务市场明显翻倍，客户从机械工程师延伸到固件、平台运维和数据中心运营团队，可以触达更多CSP服务器、ODM、OEM等。安全方案实现闭环，过去只有单腿硬件的LOT，现在收购后5.0直接整合安全AMI和SP，整个验证流程一体化，无需跨两站联调，并打通了管理域，包括机架BMC、电源、散热器管理。AI高密度slide和design granted机架安全、持续电源遥测故障恢复本来就是联动的，现在可以将板级控制FPGA和平台管理固件打包，提升PATCH内容值，不再只是单颗安全芯片，而是整套管理控制方案。客户与渠道也实现交叉赋能，缩短交付周期。两者客户高度重叠，hyperscaler ODM服务器的OEM，AMI在BIOS、BMC端深耕多个平台，团队熟悉客户、固件、评审和安全准入流程。Lattice可以在AMI现有项目中带动安全控制FPGA导入，AMI也能继续保持微重力，不会失去多芯片平台客户。管理层也提到，可以帮助客户缩短验证落地周期。最后，AMI固件本身是refusing软件订阅加工程服务属性，非GAPP盈利表现不错，能让收入结构更加丰富，不再完全依赖电商卖货。</p>
+<p><b>Sentry对单芯片的销售价值增量能有多少提升？另外Attach的提升怎么预期？</b></p>
+<p>这一块的话，15-30%都有可能，批量的长线芯片，按纯芯片口径计算。如果是打包方案口径的话，会更多一些，可能能达到30-40%。其中很大一部分是工程验证和生命周期管理服务，并不全是芯片本身的涨价。像Sentry，并不是每个芯片都有固定的收费增值，很多客户只是拿一些参考设计IP来降低开发周期，不一定会直接支付额外溢价。但更重要的是提升中标概率，而不是每单固定加多少钱。所以一般来说，20%左右的溢价是比较适合的模型，打包方案则更高一些。</p>
+<p><b>Lattice最近这两年在主动提高直销的占比的考虑？</b></p>
+<p>确实在提升直销占比，一方面是战略选择，另一方面是因为AMI并入带来的结构性变化。当然，并不是要放弃分销，目前是双轨制。分销负责中小客户的广度覆盖，包括现货和补货，直销则主要针对大客户和战略客户，以及一些高价值的方案设计。同时，绑定了头部服务器厂商，拿下长协和安全整套方案，主要是为了深度合作。像AI数据中心、PQC、AMR安全站、不是单纯卖芯片，而是需要深度联合验证、固件联合开发和跨季度的框架定价，包括保密路线图的对齐。直销团队加上FA直接对接，更容易提升attach rate和下一代平台的定点。如果走分销，很难承接这种深度方案协同，而且需要控制定价和毛利，减少渠道价差扰动。分销天然会有渠道加价和库存周期分流。高安全、高价值安全新品的方案打包业务，通过直销更容易守住SP，掌握真实的重大需求，减少渠道库存波动对景气度判断的干扰，特别是北美头部云和国内头部算力客户的长协主合同，这样更符合双方的需求和诉求。</p>
+<p>AMI的收购带来的叠加效应也比较关键。AMI本身就是直接卖给服务器大厂和云厂商的部件、软件服务模式，本来就是直销收入。并表后会直接拉高直销比例，同时打通硬件和固件，统一客户对接窗口。后续可以将芯片、Sentry和MEGA RAC打包，统一面向大客户销售。这样整个需求和交付的能见度会更高，也降低了渠道库存周期性风险。以前渠道占比太高，容易出现渠道囤货和去库存，导致报表收入和终端需求脱节。直签的框架订单更容易看清白品牌站真实服务器上线节奏，对产能规划有利，差异化技术壁垒也能更快落地。后量子密码机架安全级改造、SPDM等都需要跨硬件和BMC BIOS联合调试，直销团队加上方案团队可以端到端推动D单位，缩短验证周期，把方案B0转化为订单。但分销依然是主力，中小客户、工业散单、现货、本地交付还是要依靠分销商。</p>
+<p><b>分销商主要是哪几家？有没有份额的大致明细？</b></p>
+<p>头部分销商主要有艾睿电子、中港电、微电国际、德杰、茂泽等，份额大约能占到70%到80%。</p>
+<p><b>Lattice的代工厂和明年成本趋势？</b></p>
+<p>主要的代工厂有三星、台积电、联电和爱普生。联电加上USJC大约占40%，三星占30%，台积电占25%，剩下的是爱普生。明年（2027年）的代工成本增量大概在4个百分点左右，各家情况不同，台积电的溢价可能高一些，整体来看，基本上就是6到7个百分点左右。</p>
+<p><b>最近是否预期Lattice会对安全新控制FPGA涨价？</b></p>
+<p>这类产品从第一阶段就有溢价，并不是后续再涨价。与前几代产品相比，定价本身就更高，属于产品价值定价，并不是在原有版本基础上加价。像Sentry和AMI的验证服务是单独收费，或者打包进项目，这是另一层价值，不是裸芯片直接涨价。存量的老安全器件，超三迪这块提价不明显，意愿偏弱，已经锁定头部hyperscaler ODB的长协，ODM的长协一般在周期内维持价格。部分小批量或分销现货，偶尔会因代工厂成本或交付周期压力上调，但这不是PQC驱动，而是供应链成本驱动。在国内环境下，大家都在比价，老款安全芯片不可能因PQC直接涨价。价格上涨主要体现在新项目采用TQDAMI，获得更高ASP，这不是在原有器件上调价。明年（2027年）中后段的变量在于，如果CNAC、PXC合规强制加速落地，客户切换刚需增强，竞品供给出现切口，新的续约框架和retrofit改造项目的溢价空间会更大，同时叠加代工成本上调压力，可能在新合同中体现更高价格。如果本土竞品跟进PQ7方案，安全芯片价格弹性可能会被压制。软件或固件服务包更容易随合规需求单独谈价值，与芯片价格分开。现货或评估版、小批量工程单有一定波动很正常，长协批量价格基本谈好，不会变动。</p>
+<p><b>怎么评价管理层的执行力？</b></p>
+<p>管理层的执行力有做得好的地方，战略聚焦比较果断，目前抓住低功耗控制FPGA和硬件信任赛道，收购AMI后，公司定位从单一器件升级为安全管控平台，服务市场范围明显扩大。较早聚焦低功耗小FPGA和服务器硬件更新，没有分散到和AMD、Altera拼高性能数据通路，整体路线连贯。PQC、PFR、SPDM等合规时间点和新品节点，流片送样、设计、量产节奏都较可控，投资较为精准，战略把控清晰，大客户和attach rate后续有望持续提升，打入头部ODM单机市场，从一提升到三，下一代向四推进，这不仅是卖芯片，还能推进板托板机架多点方案。直销占比主动提升，绑定长协，加深方案协同，转型推进较稳。AMI收购的决策和执行也不错，管理层在安全站需要固件闭环时出手，守住了AMI归中立的底线，没有流失原有客户，合并后快速推出联合方案，推进速度高于市场初期预期。管理层也会主动安排降杠杆，资本分配逻辑和动作一致。供应链和渠道因交期紧张，渠道库存波动问题逐步理顺，代工厂份额安排合理。后续AMI整合是中期变量，Q3表现不错，长期还需看能否保留AMI原有团队和客户，剥离低毛利专售业务，真正实现FPGA硬件和固件交叉销售，转化为增量订单。整合风险不在于失败，而在于协同红利兑现慢于预期，内部流程摩擦可能拖慢落地，成本和毛利端的执行压力也是后续要验证的点。因为代工厂涨价，明年（2027年）AMI爬坡良率和国内比价压力都会有影响，直销团队费用较高，管理层需持续平衡，毛利结构未必持续提升。后续还需证明产品结构溢价能覆盖成本上行，包括竞争和DNY不约束，这不仅仅看执行力。不同区域的定价策略、合规、出口管控、本土安全、Altera平台方案跟进等，都要求团队快速调整方案和报价，考验领导层后续应对能力。目前在北美HIPSQ路线较强，但国内份额扩张，溢价兑现难度更高。后续还要看AMI和Sentry迭代，以及AMI平台管理，向工业和汽车新方向拓展，业务范围扩大，优先级和研发资源分配难度增加。整体来看，执行团队较强，战略收敛不错，特别是在安全控制主线设计和ATTACH RATE新品节奏上基本达到预期，能够果断收购AMI，资源分配合理。后续还需关注长期成本和费用管控，明年（2027年）金源和新品爬坡表现值得关注。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
