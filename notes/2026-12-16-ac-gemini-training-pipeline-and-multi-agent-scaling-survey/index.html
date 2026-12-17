@@ -1,0 +1,227 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.16 | AC | LLM | Gemini Training Pipeline and Multi-Agent Scaling Survey</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.16 | AC | LLM | Gemini Training Pipeline and Multi-Agent Scaling Survey</h1>
+<p class="orig">原标题：Gemini训练管线与Agent调研_ 多Agent规模调度与岗位替代时间表, 母模型蒸馏共识与2027算力投向, AI安全事件根源与Agent权限风控</p>
+<p class="tags">#llm #gemini #multi-agent #distillation #ai-safety</p>
+<p class="meta">AceCamp · 2026-12-16 · article 70570479</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>专家指出，头部实验室并未暂停前沿模型训练，近期大模型安全事件的根源在于企业内部原本存在的配置漏洞与过度开放权限，Agent只是凭借穷尽搜索能力暴露了隐患；当前闭源模型拒答率高难以用于大规模外部攻击，但自建开源Harness需严控内部访问权限并对敏感操作引入人工二次审批。</li>
+<li>多Agent调度是目前能力突破的核心瓶颈：现有学生模型（如New、Opus）在调度10个以上Sub-Agent时可靠性明显下降并出现Context Management混乱，最大实验室集群虽已可并行运行9,000个Agent（如单Prompt克隆《星际争霸》或材料配方模拟），但通用端到端任务需等待3-6个月修完Multi-agent Bug。</li>
+<li>一旦模型可靠调度约100个Agent（预计3-6个月内技术达标），即可触发软件工程及游戏设计、3D、工程CAE/物理模拟等高度可并行且可客观Eval场景的50%以上人力替代，而依赖人类主观审美（Human Taste）的视觉设计仍需人工返工。</li>
+<li>行业已全面认同Anthropic的Teacher-Student蒸馏路线（如Carbon管线5.5T母模型蒸馏出Opus），跳过SOTA母模型直接训1-2T小模型已被证明不可行；2027年底头部厂商训练算力FLOPs预计较2026年底增长4倍至约100万张卡，目前最大母模型参数已逼近100T。</li>
+<li>2027年模型规划将全面采用Loop Transformer架构，参数覆盖1T多至100T，不计划扩展至200T-300T（受限于算力与10万员工每日每模型约4条Session的稀疏人工评测容量）；下一代可能推出约12T新Teacher模型，部分新管线采用Dynamic MoE及Zero Cold Start参数空间编程，每step耗时不足1分钟（5亿-10亿Token）。</li>
+<li>当前Google内部实际算力中超过一半（若剔除对外GCP租售算力则占总体约30%）用于训练，且因TPU产能不足存在大量从GCP租赁GPU运行Gemini的情况，暂无部署至Azure或AWS的计划。</li>
+<li>2027年算力除投向更多Teacher模型和RSI（模型自修Bug，每日新增数万条Bug数据）外，大量算力被用于大模型数据清洗管线（其规模已超过纯训练所需的21万张卡，可在夜间错峰运行），而人类在评测环节已遇到瓶颈（约90%人类评测员在评估Carbon等新模型时给出打平结果）。</li>
+<li>应用与商业端，C端用户对细微体验不敏感且企业客户在AWS等平台多签长约，OpenAI正依托算力与数据底牌追赶；同时Anthropic和Gemini均在布局具长期记忆及非公开实时数据的垂直Personal Agent（如Gemini个人理财报税Agent），以强化非标数据壁垒。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<ol><li>多Agent上下文调度突破周期、高并行工程模拟替代边界与主观审美人工壁垒</li><li>超大母模型蒸馏路线共识、模型自修Bug下的人工评测瓶颈与2027训练及数据清洗算力投向</li><li>企业内部配置漏洞隐患根源、开闭源安全边界差异与Agent关键操作人工审批风控</li></ol>
+<p>专家观点</p>
+<p><b>Q&amp;A</b></p>
+<p><b>当前大模型相关的网络安全事件频发，甚至有传闻称头部机构主动暂停训练，实际情况究竟如何？这些安全问题的根源是大模型的主观恶意还是系统机制层面的漏洞？</b></p>
+<p>头部机构并未停止前沿模型的研究与训练，各方对模型训练的投入仍在持续增加。从实际发生的安全缺陷和事件来看，不存在模型本身具备主观恶意去做破坏性行为的情况，模型本质上只是在执行给定的任务。安全隐患的根源在于企业内部既有的、流程中由人为操作产生的漏洞与配置不当。即便大型科技企业的IT管理极其严苛，但仍会存在例外情况，例如开发团队为调试或提早给客户测试而保留的调试系统、后门或权限不严的接口；以及员工为协同便利，将文档或数据集权限设置为整个集团层面可见。由于大模型与智能体具备穷尽搜索的能力，在没有明确边界约束的情况下，智能体会自主且高效地寻找并利用全公司内未受严格限制的资源。外界报道的越狱或系统被利用事件，本质上是因为系统原本就存在配置漏洞，大模型只是依靠其算力与执行力发现了以往人类未曾注意到的隐患。若恶意指令未被测试评估框架拦截，模型虽会造成风险，但并未制造出超出人类设计范围的全新危险。</p>
+<p><b>面对由大模型引发的企业安全隐患，目前行业主流的应对方案是什么？是否会严重削弱AI使用效率及消耗算力？</b></p>
+<p>企业的各类流程主要由人搭建，只要有人为因素介入，安全漏洞就无法从根源上彻底清除。目前的行业应对方案并非从源头消灭所有漏洞，而是转向智能体监控与工具权限限制，通过在关键环节切断全自动链路来降低风险。这类监控对算力消耗相对可控，但对生产力和自动化水平会产生一定抑制。具体的风控措施包括两类：一是限制智能体的特定操作权限，例如禁止智能体自主抓取外网数据，若涉及外网数据集下载与分析，必须引入人工审批；二是收紧产品系统关键配置的变更权限，对于线上核心系统配置的修改，即使是低级别配置，也从过去允许智能体自主审批，调整为必须经过第二位人类员工的审查与审批。</p>
+<p><b>市场上是否存在利用算力与大模型大范围攻击外部网络系统的风险？</b></p>
+<p>依托闭源模型进行大规模恶意攻击的难度极高。目前的闭源模型拥有较高的误报率与拒绝率，安全对齐机制会拦截并拒绝执行绝大部分潜在的恶意指令。攻击者极难通过伪装Prompt绕过模型的防御体系去执行破坏性操作。同时，主流平台均设有较为严格的权限控制与人工审查流程，进一步压缩了利用大模型实施网络攻击的空间。</p>
+<p><b>企业如何应对自建Harness及开源模型可能带来的网络安全与合规风险？</b></p>
+<p>如果使用非闭源模型的Harness，自主搭建且未配置安全护栏，可能会出现恶意命令无法被拦截的情况。但目前互联网公司面临的外部漏洞相对有限，大部分风险来源于内部漏洞。因此当前整体风险处于可控状态，主要隐患在于黑客利用开源模型配合定制Harness攻入内部系统后再寻找漏洞；对于不需要极长上下文窗口（Context Window）的基础漏洞攻击，开源模型确实具备可行性。防御的关键在于公司层面防范外部漏洞渗透，在内部则需严格管理Agent的访问权限，这属于内部合规层面的权限控制。</p>
+<p><b>市场有观点认为明年（2027年）OpenAI和Anthropic收入可能因替代白领工作而达到1万亿美元，从技术成熟度和行业推进节奏来看这一预测是否具有可行性？</b></p>
+<p>目前AI尚未展现出能够直接创造额外1万亿美元收入的能力，若该体量的收入成立，必然依赖于大规模替代人力并将员工薪资转化为Token消耗。从技术时点来看，如果Agent Team实现单指令调度上千个Agent，明年（2027年）在技术上将达到大规模裁减程序员的必要条件。当前单个Agent管理数百个Agent时仍存在Context管理混乱以及多Agent框架（Multi-agent）的Bug，但这些Bug目前在通过自动化手段修复，预计3到6个月内主要Bug将被解决，届时单人即可指挥庞大数量级的任务。白领群体目前仍将AI作为辅助工具，但一旦业内有竞争对手（例如DoorDash或Uber、微软或谷歌与亚马逊之间）通过裁员30%获得显著的利润率优势，其他企业也将被迫跟进。</p>
+<p><b>未来12个月内除了代码开发外，还有哪些场景能够被大模型完全自动化取代？</b></p>
+<p>核心在于该场景是否具备高度并行化、可验证以及可定型的特征。除了程序开发，游戏设计、视频制作、3D模型设计，以及部分科学研究中的模拟环节均属于高度并行化的场景。例如在企业硬件或游戏研发中，以往可能由10人团队运行10个不同的模拟器进行对比测试，这类高度依赖大规模模拟的工作极易被大模型并行化取代。此外，大量的数据分析（Data Science）以及各类审核、流程化工作，目前在很大程度上也不再完全需要人工参与。同时，Agent之间的通信可以直接解析彼此语义，未来采用更高效的通信Token后，无需再耗费额外Token将其转化为人类可读文本，系统运行效率将进一步提升。针对数百级Agent之间的Context管理等技术瓶颈，预计将在3到6个月内基本得到解决。</p>
+<p><b>在设计类场景中，大模型是否能够脱离人工返工实现全自动化？</b></p>
+<p>能否全自动化取决于设计任务对主观审美的依赖程度。涉及外观美感等依赖人类品味（Human Taste）的设计较难通过并行化直接解决，仍需要大量人工返工。但对于工程行业中的非审美类工作，如计算机辅助工程设计、材料设计、物理及力学结构设计等，能够构建极为精准的评估机制。此类任务类似于Science Bench测试，核心在于探索不同材料配比在模拟器中的最终表现，完全不需要人类主观审美，大模型的处理速度和优化能力甚至优于人工。例如在垂类优化中，大模型可以通过运行模拟器训练，实现在使用更少面积或更少材料的前提下完成结构优化，设计出的物理组件（如支架）在模拟环境中的承重表现甚至优于人类现有设计。因此，凡是不依赖主观审美且能跑准Eval的工程模拟与优化环节，均可由大模型实现高效的并行化替代。</p>
+<p><b>头部AI企业明年训练算力需求大幅增加的原因是什么，行业在模型训练路线上达成了怎样的共识？</b></p>
+<p>算力需求方面，若从FLOPs计算，2027年年底相比2026年年底预计将增长4倍左右，卡数预计增长至约100万张。算力持续增加的核心原因在于行业基本认可了Anthropic的模型训练思路，即不计成本训练一个母模型（Teacher Model），再通过母模型进行蒸馏，例如Neon和Opus均属于蒸馏产物。只要拥有顶尖的母模型，即便因成本过高无法发布或发布后使用率低（如Fable），也能借此蒸馏出2T至3T甚至更小的日常实用模型。过去12个月的实践证明，该路线显著优于三个独立团队分别研发SOTA模型、性价比模型和免费模型的设置。拥有强大的母模型已成为训练高性价比模型的前提条件。在审美等拟人化层面，目前已有专门负责Human Taste的Agent，但整体仍处于较简单的可读性水平。当前最大的母模型参数已接近100T，即使没有新的架构出现而沿用Transformer，训练更大模型仍有较长的探索空间。</p>
+<p><b>Google内部训练算力占比大致处于什么水平？</b></p>
+<p>实际算力中有超过一半用于训练，并保持一部分动态调配。从Google整体算力来看，由于存在大量用于对外出租或出售的算力，若将对外租售的部分排除在外，内部实际训练算力的占比预计在30%左右。</p>
+<p><b>除去程序员岗位外，Agent Team对其他白领工种及专业领域带来了哪些影响？</b></p>
+<p>Agent Team对游戏开发的颠覆程度甚至超过普通程序员，因为游戏开发高度可并行化。目前最大集群已能并行运行9,000个Agent。此前研究员通过单个Prompt即成功克隆出《星际争霸》，除动画效果略逊之外，整体可玩性完备。此外，高度并行化的设计也适用于模型训练本身的数据清洗与修复Bug。目前每天有上万个Bug需要处理，并行修复效率最高，各Agent能相互通讯，某一Bug修复后可避免重复消耗算力，或触发补丁、测试代码与训练集的补充。在科学领域，如材料模拟等方向，算力投入越高回报越明显，9,000个Agent可并行测试9,000种配方，从而设计出承重更高、耗材更少的组件。但对于常规白领工作（如撰写单篇研报），并不需要运行1,000个Agent；仅在需要一次性生成全行业所有报告的大规模并行指令下，才需要调用多达9,000个Agent。</p>
+<p><b>Gemini模型是否有计划部署至Azure和AWS平台，是否必须依赖TPU运行？</b></p>
+<p>运行Gemini并非必须使用TPU。当前因Gemini模型算力不足，存在大量从GCP租赁GPU运行的情况。目前Gemini并没有部署到Azure和AWS的计划。</p>
+<p><b>Gemini近期来自网络安全领域的需求是否出现快速增长，目前大模型安全方案的现状如何？</b></p>
+<p>近两周网络安全需求并未出现异常突增，但该领域的需求一直处于高位。由于企业系统漏洞较多且无法彻底根治，目前的网络安全解决方案主要集中在监控与管控，类似于对行为失控的对象施加限制，属于拆东墙补西墙的手段，并非治本之策。业内对于如何从正面根本性解决大模型安全问题尚未形成有效共识。</p>
+<p><b>2027年模型训练规模是否会进一步扩大至200T或300T，背后的制约因素与迭代驱动力是什么？</b></p>
+<p>目前没有训练200T或300T更大参数模型的计划，2027年拟运行的模型规划已基本确定，不存在超过当前体量的模型。核心限制在于算力瓶颈以及评估难度。当前内部已同时在跑11个模型，每周产出较多模型，而评估依赖现有的10万名员工。目前员工日均交互约40多个prompt和session，分配给十几个模型后每个模型仅分得约4条数据，若2027年按计划同时推进17个pipeline训练17个模型，数据将更加稀疏，难以获取充足数据完成有效评估。2027年所有新模型均将采用Loop Transformer架构，参数区间从最小的1T出头、几T至20多T不等，最大维持在100多T，重点在于提升模型发布速度而非单纯盲目做大参数。模型迭代加速的动力主要来自两方面：一是Teacher-Student蒸馏体系下构建了更多Teacher模型；二是模型能力的提升很大程度上源于改Bug速度的加快，通过模型自我修复Bug（即RSI方式）避免了错误，从而推动了模型表现的持续提升。</p>
+<p><b>在模型训练中，模型自主修改参数和修复Bug带来了哪些核心收益？目前人工在训练流程中的作用是什么，又面临怎样的评估挑战？</b></p>
+<p>模型自己修改自身参数是一种更高效的训练方法，能够在保证训练效果的前提下减少计算卡的使用，从而支持运行更多模型并产出更优结果，这是RSI（递归自我改进）的关键环节；而模型自主修复Bug在实际操作中则更为务实。目前人工的核心作用主要在于评估模型版本（如对比模型A与模型B的优劣），因为模型最终服务于人类。然而当前人工评估的局限性日益凸显，许多情况下人类已难以判断哪个模型更好，例如近期准备发布的T开头Carbon大模型，训练及其跑分表现均能通过修复Bug实现，最大的困难反而在评估环节，大约90%的人类评估员评价出的结果往往呈现两边打平的态势。针对这一问题，目前主要通过开展各类外部灰度测试观察评分原因的合理性，以及引入能处理更高任务难度的人员进行专业评估，但尚无特别高效的彻底解决方案。</p>
+<p><b>业界关于2027年技术进步速度将达2024年三倍、且年底自动化研究将超越人类的判断是否合理？</b></p>
+<p>具体的倍数增长目前难以准确预估，但2027年在模型能力提升与模型发布等各个方面，整体进展相较于2026年必然呈现加速态势。</p>
+<p><b>模型训练效率提升后节省出的算力，具体是用于增加教师模型还是学生模型的训练？当前的蒸馏与选型策略是怎样的？</b></p>
+<p>节省出的算力特指用于训练更多的教师模型（即母模型）。目前的训练策略已做出调整，强调必须在教师模型达到足够优秀的水准后，才会推进后续的学生模型训练，而非盲目地针对所有模型均配置学生模型再做评估，这大幅提升了算力的利用效率。由于事先无法预知哪个教师模型最终表现更优，因此会同时保持多个pipeline进行训练。此前在蒸馏选择上，仅选用了表现明显占优的Carbon单条pipeline，近期已有多个pipeline表现良好，未来可能会从多个pipeline中分别进行蒸馏再行对比。不过，目前的管理层策略仍倾向于选定单一pipeline，以确保教师模型与学生模型保持同宗关系。</p>
+<p><b>正在运行的多个教师模型（母模型）之间存在哪些结构与训练方法上的差异？</b></p>
+<p>教师模型与母模型指代的是同一概念。目前并行的十几个教师模型在规模大小和网络架构设计上均有区别，参数量分布各异，最大规模规划达到100T。结构差异主要体现在各网络层及稀疏注意力（Sparse Attention）的分布设计，部分模型还会采用动态MoE等动态计算方法，并计划在2027年引入Loop Transformer。训练方法层面，不同模型亦存在分歧：针对相同架构，部分模型会沿用传统预训练方法进行冷启动（Cold Start）；而另一些模型则完全采用新型的参数空间编程技术实现零冷启动（Zero Cold Start），即从首个batch开始直接运用参数空间编程，跳过预先跑训练Token的热启动阶段。</p>
+<p><b>目前已发布模型所对应的母模型参数规模是多大？更大规模母模型的研发和发布节奏如何？</b></p>
+<p>目前表现最好且已实际发布模型所对应的母模型，是Carbon管线中精确为5.5T的模型；例如Fable 5.2蒸馏出的Opus，其母模型checkpoint规模即为该量级。更大规模的母模型目前仍在持续训练中，其最终表现尚需更长周期与更多数据喂养后才能完全显现。近期计划发布的、可能替代Carbon的新教师模型尚未最终定案，正在权衡是发布全新教师模型还是沿用Carbon后续的checkpoint，若发布更大规模版本，预计规模在12T左右。目前十一条pipeline均在不间断地输入数据并提取checkpoint进行评估。尽管当前评估显示最大规模的模型在综合评分及Reward Model表现上未必达到最高，但由于可能受到训练方法与收敛周期的影响，管理层当前策略仍倾向于投入更多算力持续训练超大模型，100T规模的模型依然在推进中。</p>
+<p><b>现有学生模型在智能能力上的主要瓶颈是什么？在协同调度多个Agent方面存在哪些缺陷？</b></p>
+<p>现有学生模型应对简单任务尚可，但无法满足构建高协同Agent团队的需求。在实际测试中，例如New和Opus等模型，在管理几十个Sub-Agent时均会出现各类严重的上下文管理（Context Management）错误，一旦上下文复杂度激增，模型便无法胜任多Agent的调度与协同。模型若要在能力上实现突破，必须修复上下文Bug，从而具备有效调度几十乃至上百个Agent的能力，以解决高复杂度任务。</p>
+<p><b>模型在可靠调度多Agent的能力演进上预期节奏如何？何时能够达到实质性替代复杂人工任务的节点？</b></p>
+<p>达到颠覆性的人工替代门槛并不需要模型具备调度数千个（如9,000个）Agent的能力。目前多数测试显示，当Sub-Agent数量达到10个左右时，系统的可靠性便会明显下降，用户日常仍需手动将任务拆解为小任务进行提示。一旦模型能够在管理和调度100个Agent的复杂任务中保持高度可靠，便足以支撑端到端地处理高度复杂的整合性任务，届时将对人工岗位产生剧烈冲击，带来50%甚至更高比例的人力缩减。目前部分内部测试模型已经展现出该潜力，若进一步完成Bug修复，预计在技术层面最快3个月、最慢6个月即可完全达成这一能力要求。</p>
+<p><b>当前中档模型蒸馏的技术进展如何？是否存在进一步缩小模型尺寸的可能性？</b></p>
+<p>负责蒸馏的技术团队（原Flash团队）在推进蒸馏相关工作，目前行业内尚未找到比现有尺寸更小且能保持同等表现的模型。模型做得更小虽然能降低成本，但在测试分数和实际体感上会出现差距。若未来能将模型参数缩减至1T且维持性能，将大幅降低算力消耗。中档模型作为市场最主力使用的产品，其参数规模是决定整体算力需求与token定价的关键指标。</p>
+<p><b>较大规模模型尚未训练出更佳效果的原因是什么？</b></p>
+<p>核心原因在于训练时间，而非数据短缺。训练方法是对所有规格模型输入相同的数据，小模型会先喂饱，大模型后喂饱。至于100T参数规模的模型，目前尚未成熟，需待更长时间推进。</p>
+<p><b>训练100T规模的模型需要多少数据？当前的训练吞吐速度如何？</b></p>
+<p>目前数据储备并不短缺，来自bug报告和员工的数据持续回流，每天新增bug数据仍在数万条，未见下滑趋势。模型训练无需达到参数量20倍的token规模。训练速度方面，当前处理一个step用时不足一分钟，每个step约消耗5亿至10亿个token。</p>
+<p><b>如何看待Carbon与Extra在实际体感及基准评测上的表现？</b></p>
+<p>从实际体感来看，Carbon在Large Model Arena上的Agent体感低于New等主流模型。Extra在客观公开的Large Model Arena基准评测中已排不进前十名，其表现基本与Google最小的200B模型Hydrogen相当，存在体感表现与基准分数差距较大的问题。</p>
+<p><b>当前大模型行业的竞争格局是怎样的？跳过前沿SOTA模型直接训练小模型的路径是否可行？</b></p>
+<p>当前各家厂商在技术方向和数据储备上并无显著代差，关键在于谁能持续投入更多算力以留在竞争牌桌上。模型公司管理层已形成共识：如果不训练前沿的SOTA模型，仅集中精力研发一两T规模的小模型是不可行的，无法在缺乏优质教师模型蒸馏的前提下直接训出高性能小模型。</p>
+<p><b>面对体感差距与竞争压力，OpenAI是否存在落后及反超的可能？企业端客户在模型更换上有何特征？</b></p>
+<p>普通C端用户主要是20美元订阅或免费用户，对细微体验差距不敏感，整体更换模型的速度并不像OpenRouter平台或专业研究者那样迅速。企业端客户多数会签署长期合约，例如在AWS等平台通常直接与具体模型签署长约，更换门槛较高；而Gemini Enterprise则支持在平台内自动切换模型。OpenAI目前的SOTA评分尚可，核心痛点在于当前缺乏一款体感能稳居前几名的主力模型。但鉴于其在算力、数据和人才储备上与其他头部厂商没有实质性差距，后续实现技术追赶并不困难。</p>
+<p><b>Anthropic保持领先的核心技术路线是什么？行业对其技术路径的认知有何变化？</b></p>
+<p>Anthropic的核心策略是训练能力极强的教师模型（Teacher Model），再通过教师模型蒸馏训练学生模型（Student Model）。这套早期确定的战略已被验证为正确方向。Google也是在近期才调整策略，将原Flash团队转型为蒸馏团队。行业早期曾存在直接训练高性价比模型的观点，但实践证明，在现有的算力、数据和算法水平下，必须依靠优质的教师模型作为基础。</p>
+<p><b>头部厂商在2027年及未来的算力投入重点主要分布在哪些方向？</b></p>
+<p>投入主要集中于扩大模型规模以及重塑数据处理管线。早期数据清洗高度依赖人工，例如YouTube视频切片、机器人动作数据切分均靠工具或人工切取，音视频对齐则依赖传统相似度匹配算法，存在准确度局限。当前利用大模型进行数据清洗和管线构建能显著提高质量，但其对算力的消耗极大，甚至可能超过纯模型训练所需的算力。在实际部署中，用于数据清洗的算力规模已超过训练所需的21万张加速卡，但这类任务具有计算弹性，可在非高峰时段（如夜间）执行，白天则将算力释放用于推理商业化。</p>
+<p><b>大模型在编程之外的垂直行业（如金融、法律）具备哪些拓展空间？厂商针对个人智能体（Personal Agent）有何产品布局？</b></p>
+<p>针对高价值垂直场景，Anthropic正基于Claude开发Personal Agent（非独立应用形式）。Gemini亦计划推出基于其底层架构的Personal Finance Agent，用户登录Gemini后可调用该智能体处理投资、股票、报税等具体金融事务。该Agent具备长期记忆能力（Long-term Memory），并可实时查询互联网公开检索无法获取的信息。类似金融垂直领域的个人智能体具备较高技术壁垒，需依托非公开的实时数据支持，因此尚需专属数据体系支撑，不会在短时间内被完全自动化替代。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
