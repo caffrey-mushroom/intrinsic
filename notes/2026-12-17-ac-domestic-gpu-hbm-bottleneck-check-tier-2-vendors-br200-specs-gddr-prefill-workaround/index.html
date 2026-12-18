@@ -1,0 +1,184 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.17 | AC | Semis | Domestic GPU &amp; HBM Bottleneck Check: Tier-2 Vendors, BR200 Specs &amp; GDDR Prefill Workaround</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.17 | AC | Semis | Domestic GPU &amp; HBM Bottleneck Check: Tier-2 Vendors, BR200 Specs &amp; GDDR Prefill Workaround</h1>
+<p class="orig">原标题：国产芯片调研_HBM供需缺口及产能瓶颈,国产GPU产品迭代及竞争格局,新一代GPU送测进展及显存替代方案-聚焦沐曦_摩尔线程_天数智芯_燧原科技_寒武纪等</p>
+<p class="tags">#semis #china #gpu #hbm #gddr #metax #moore-threads #biren</p>
+<p class="meta">AceCamp · 2026-12-17 17:29 · article 70570531</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>国产 GPU 厂商普遍面临 HBM3E 供应偏紧与 CoWoS-S 先进封装争夺，一线与二线梯队（沐曦、摩尔线程、天数智芯、燧原）均存在不同程度缺口。</li>
+<li>横向比较中，平头哥 HBM 缺口较明显、昆仑芯与海光相对平稳，专家预计 2028 年及之后拿货难度还将因大厂抢占货源进一步加大。</li>
+<li>国内高端训练芯片对 HBM 高带宽存在刚性依赖且需求转向本土，2027 年 HBM 价格难降反有上涨可能，部分厂商正评估 3D DRAM、DDR 或 GDDR 替代方案。</li>
+<li>受限于消费级 LPDDR 带宽过低，备选主要考虑 GDDR（如摩尔线程既往方案），但直接替换 HBM 会显著损耗算力性能，业界更倾向类似昇腾 950 的 Prefill/Decode 解耦方案（Prefill 用 GDDR/DDR、Decode 保留 HBM）。</li>
+<li>在第二梯队国产 GPU 排序中，受访厂商评估自身 BR200（FP8 2P / FP4 4P / 216GB 显存）设计领先并获保供优先级；沐曦 C600 于 N+1 工艺跑通良率居次；摩尔线程体量大但 MTT S5000 为 80GB 非 HBM 旧架构且 S6000 未落地；燧原采用原创 DSA 架构但软件迁移门槛较高。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>1、HBM供需缺口及产能瓶颈, 2、国产GPU产品迭代及竞争格局, 3、新一代GPU送测进展及显存替代方案。</p>
+<h2>正文</h2>
+<p>以下为专家观点：</p>
+<p>公司目前各代际芯片对于HBM的采用及库存匹配情况如何？</p>
+<p>第一代架构产品主要采用HBM2E。HBM2E在2025年已停产，但由于前期存在部分囤货，且该代际出货量规模较小，因此2026年的现有库存基本能够匹配销售需求。第二代BR200系列主要搭载HBM3E，该系列芯片在流片前和流片过程中均有囤货，但整体供应依然偏紧，存在缺口。</p>
+<p>针对2027年尚存的HBM3E缺口及更长期的供应挑战，公司有何应对考量？</p>
+<p>针对2027年的颗粒缺口，相较于部分出货量达数十万颗、颗粒需求达数百万颗的厂商而言，规模相对较小，解决该部分差额的压力尚在可控范围内。但后续年份（如2028年及之后）的获取难度将显著提高。若出货规模不占优势，在大厂争夺货源的背景下拿货难度更大。对此，公司也在积极对接国产化渠道及其他替代技术路径，包括评估采用3D DRAM、DDR或LPDDR等技术方案进行替代补充。</p>
+<p>2027年HBM价格走势预期如何？</p>
+<p>HBM价格在2027年难以下降，反而存在上涨可能。国内设计厂商对国产训练芯片的算力要求日益提高，高端训练对HBM的高带宽具备刚性需求，无法通过转用DDR或通过P/D分离等推理方案来满足。从2025年起需求端逐步转向国内，进一步推高了对高端HBM的争夺。</p>
+<p>业内主要芯片厂商在HBM层面的缺口情况如何？</p>
+<p>第一梯队厂商普遍面临紧缺。公司由于在2025年初便提前启动设计、流片规划以及HBM等采购，动作较早。相比之下，平头哥缺口较为严重；昆仑芯和海光表现相对平稳。沐曦、天数智芯、燧原等二线厂商整体情况不会优于公司。</p>
+<p>公司储备HBM的具体时间节点及节奏是怎样的？</p>
+<p>公司在2024年年底至2025年年初正式订立了HBM相关采购条款，并自2025年开始陆续储备。随着MoE大模型的发展以及对上下行存储的多轮炒作，公司采取分批采购的方式，并非一次性采购。</p>
+<p>限制公司2027年芯片出货的潜在瓶颈有哪些，先进封装是否存在短缺风险？</p>
+<p>除了HBM以外，先进封装也是行业普遍面临的卡点，市场对于CoWoS类封装资源的争夺较为激烈。公司采用的是CoWoS-S封装路线，针对先进封装的供应情况，公司目前已保持密切关注。</p>
+<p>结合过往产品迭代周期、最新一代产品技术实力以及业内评价，如何评估公司、沐曦、天数智芯、摩尔线程、燧原这五家国产GPU厂商的技术研发实力与排序？</p>
+<p>在第二梯队中，各厂商的技术实力及定位呈现出梯度分化： 公司在芯片设计能力上处于领先地位。2022年8月发布的第一代产品BR100，在规格参数上略高于H100，采用顶格设计与双裸片架构，并引入了较多创新特性，但受限于当时生态尚未成熟及客户对新特性的接受度，实测表现存在优化空间。第二代产品BR200采用国内代工厂的顶格设计方案，并获得了较高的产能稳定性和保供优先级。BR200在FP16算力上与一代保持一致达到1P，FP8算力达到2P，FP4算力达到4P，对主流FP8和未来FP4的支持大幅强化；显存容量从一代的64GB提升至216GB，在第二梯队中算力密度与算力能效表现突出。 沐曦位列第二梯队次席。该厂商整体表现均衡，无明显短板，产品迭代节奏较快，在数年内从C500、C600迭代至C700及多个中间版本共计四至五次。沐曦是除华为、寒武纪、海光之外较早跑通国产产线的厂商，其代表性产品C600采用N+1工艺在2026年跑通并实现较好的良率，出货量与生态建设表现较好。其设计能力相对中规中矩，在单裸片设计上未建立明显门槛，在应对2026年下半年至2027年主流的双裸片互联、系统统一性与一致性竞争方面仍面临检验。 摩尔线程位列第三。其体量规模较大，市场宣传及出货保障能力较强，已成功切入互联网客户，在北方市场具备一定声量，但在南方和华中市场化落地声音相对较小，且业务呈现多元化布局。摩尔线程的核心短板在于产品迭代节奏较慢，当前主力产品MTT S5000属于两年前发布的架构，显存为80GB且非HBM配置（相比之下2025年行业主流显存为96GB，2026年普遍达到140GB左右），后续改版才引入HBM显存，而下一代S6000目前尚未落地。 天数智芯与燧原科技整体实力相近。天数智芯在国产产线上跑通较早，但初期产品主要为单裸片形态；燧原科技在国产化落地节奏上也处于同批次梯队。</p>
+<p>如何看待燧原科技的核心竞争力？</p>
+<p>腾讯目前对燧原科技的采购量相对有限。腾讯仅在视频、腾讯会议以及编码等特定业务场景中少量使用其芯片，在大模型训练等核心场景基本未采用，仅部分大模型管线可能存在极少量适配。在架构层面，燧原科技的设计原创性在业内相对突出，是国内少数采用DSA架构的厂商之一，未直接跟随英伟达或AMD的技术体系。该架构的优势在于特定模型经定向优化后能效比和性能表现较好；劣势则在于缺乏成熟的生态支撑，需要投入大量人力进行适配与调优，客户重新学习与迁移的软件门槛极高，软件易用性劣于华为、寒武纪及昆仑芯，可编程性亦较弱。</p>
+<p>在HBM供应链受限的背景下，采用GDDR或LPDDR进行替代的可行性如何？</p>
+<p>替代方案中优先考虑GDDR而非LPDDR。LPDDR属于消费级规格，带宽上限过低；而GDDR已有同行（如摩尔线程）在既往产品中使用。若将BR200的显存替换为GDDR，对计算性能将产生显著损耗。GDDR更适用于P/D分离架构中的Prefill（对显存带宽敏感度较低）节点，国内部分厂商亦在采用DDR类显存满足该环节需求；而Decode节点对显存带宽高度依赖，仍必须依赖高带宽方案。因此，类似昇腾950系列采取的Prefill与Decode解耦方案（950PR面向Prefill；950DT面向Decode）是公司正在评估的技术路径之一。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

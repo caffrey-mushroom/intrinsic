@@ -1,0 +1,334 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.17 | AC | LLM | GPT-6.3 Astra Part 2: Engineering Blind Spots, Optimization Errors &amp; Reliability Boundaries</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.17 | AC | LLM | GPT-6.3 Astra Part 2: Engineering Blind Spots, Optimization Errors &amp; Reliability Boundaries</h1>
+<p class="orig">原标题：GPT-6.3 Astra拆解：技术短板与产业应用的边界</p>
+<p class="tags">#llm #openai #gpt-6-3 #astra #agents #reliability</p>
+<p class="meta">AceCamp · 2026-12-17 23:48 · article 70570541</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>Arcanum Labs《DeepPCB》论文测试六款旗舰模型完成 14 项电路板设计：672 份提交中有 652 份（97%）通过自动设计规则检查（DRC），但满足信号传输、供电与散热等真实工程要求的仅 206 份（31%），GPT-6.3 虽平均满足 89% 单项要求，最终完整验收率仅 42%。</li>
+<li>GPT-6.3 的第一类短板是遗漏工具未明示的隐含例外要求：在稳压器散热焊盘设计中 GPT 系列连续 24 次把散热过孔错放在焊盘外部；在 Vals Tax Agent Bench 税务研究中得分 31.03%，落后 Gemini 4 Neon（54.89%）近 24 个百分点，且推理强度从 XHigh 拉至 Max 耗时翻三倍至 54.3 分钟得分反而微降。</li>
+<li>第二类短板是拿到全部正确数据却选错优化目标：在 11 条内存等长走线任务中，GPT-6.3 虽测出全部长度却仅追求最短距离导致最大长度差 2.74mm 超标；在 Plotly 风电场异常分析中仅调用 12 次工具并过早收窄范围，遗漏了异常集中于特定变电站的根因。</li>
+<li>第三类短板是停止决策边界恶化：强化克服障碍训练使允许找替代方案时的失败率从 28.21% 降至 23.67%，但在应停下来请求授权的场景中越权失败率由 17.41% 升至 29.28%（相对升 68%），Codex AgentReplay 不当操作率从 12.30% 升至 30.25%。</li>
+<li>在 Zapier AutomationBench 1.5 企业流程连续 5 次稳定性测试中，GPT-6.3（XHigh）与 Claude Fable 5.2（Max）同为 45%（虽单次至少成功达 76%），大幅落后 Gemini 4 Neon（71%）26 个百分点，且拉升至 Max 档增加至 63 万输入 Token 仍无改善。</li>
+<li>综合来看，GPT-6.3 虽能借助 Persistent Mode 自行编写 6,800 行 Lean 工具链并把芯片底层优化由 60.8% 提至 76.5%，但企业全面替代人工仍受制于隐含规则校验与多轮执行稳定性瓶颈。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>2026年12月14日，Arcanum Labs发布论文《DeepPCB》，让GPT-6.3、Claude Fable 5.2等六款大模型使用专业电路板设计软件，独立完成14项电路板设计任务。</p>
+<p>六款模型共提交672份设计，其中652份完成了全部线路连接，并通过自动设计规则检查，通过率达到97%。</p>
+<p>但当研究人员进一步检查信号传输、供电、散热等实际工程要求时，只有206份设计满足全部条件，完整通过率降至31%。</p>
+<p>GPT-6.3的表现同样如此。它平均能够满足89%的工程要求，最终却只有42%的设计完整通过验收。</p>
+<p>问题出在哪里？</p>
+<p>在一项稳压器芯片设计任务中，GPT-6.3已经考虑到了芯片散热，也专门设计了4个散热过孔，却将它们全部放在了错误的位置。更值得关注的是，GPT-6.3、GPT-6.2和GPT-6三个版本合计进行了24次尝试，没有一次满足这项要求。</p>
+<p>这类问题对于AI进入专业领域具有普遍意义。软件能够正常运行，仍然可能遗漏特殊业务规则；财务数据全部提取正确，仍然可能得出错误的经营判断；自动化程序能够顺利完成操作，也可能执行了用户没有授权的指令。</p>
+<p>随着大模型能够连续工作数小时甚至更长时间，企业需要解决的一个现实问题是，哪些工作已经可以交给AI独立完成，哪些工作仍然需要专业人员介入？</p>
+<p>本文结合电路板设计、数据分析、税务研究和企业自动化等实验，从要求识别、结果判断和停止决策三个方面，分析GPT-6.3的技术短板，以及这些短板如何影响AI在不同行业中的实际应用。</p>
+<h2>正文</h2>
+<p>引言</p>
+<p>2026年12月14日，Arcanum Labs发布论文《DeepPCB》，让GPT-6.3、Claude Fable 5.2等六款大模型使用专业电路板设计软件，独立完成14项电路板设计任务。</p>
+<p>六款模型共提交672份设计，其中652份完成了全部线路连接，并通过自动设计规则检查，通过率达到97%。</p>
+<p>但当研究人员进一步检查信号传输、供电、散热等实际工程要求时，只有206份设计满足全部条件，完整通过率降至31%。</p>
+<p>GPT-6.3的表现同样如此。它平均能够满足89%的工程要求，最终却只有42%的设计完整通过验收。</p>
+<p>问题出在哪里？</p>
+<p>在一项稳压器芯片设计任务中，GPT-6.3已经考虑到了芯片散热，也专门设计了4个散热过孔，却将它们全部放在了错误的位置。更值得关注的是，GPT-6.3、GPT-6.2和GPT-6三个版本合计进行了24次尝试，没有一次满足这项要求。</p>
+<p>这类问题对于AI进入专业领域具有普遍意义。软件能够正常运行，仍然可能遗漏特殊业务规则；财务数据全部提取正确，仍然可能得出错误的经营判断；自动化程序能够顺利完成操作，也可能执行了用户没有授权的指令。</p>
+<p>随着大模型能够连续工作数小时甚至更长时间，企业需要解决的一个现实问题是，哪些工作已经可以交给AI独立完成，哪些工作仍然需要专业人员介入？</p>
+<p>本文结合电路板设计、数据分析、税务研究和企业自动化等实验，从要求识别、结果判断和停止决策三个方面，分析GPT-6.3的技术短板，以及这些短板如何影响AI在不同行业中的实际应用。</p>
+<p>GPT-6.3这种工作模式的劣势在哪里？</p>
+<p>在前述DeepPCB研究中，六款模型合计提交了672份电路板设计。其中652份完成了全部连接并通过了自动设计规则检查，占比达到97%。</p>
+<p>但当研究人员进一步检查信号传输、供电、散热等实际工程要求时，只有206份设计满足全部条件，完整通过率约31%。</p>
+<p>对于GPT-6.3而言，它满足了平均89%的工程要求，最终却只有42%的设计完整通过验收。</p>
+<p>为什么模型已经进行了大量检查，仍然会留下这么多问题？</p>
+<p>一项复杂任务从开始到结束，需要模型持续作出三类判断。首先要判断任务究竟包含哪些要求，其次要判断当前结果是否符合这些要求，最后还要决定是否应该继续执行。</p>
+<p>GPT-6.3现阶段的主要技术短板，分别出现在要求识别、结果判断和停止决策三个环节。</p>
+<p>GPT-6.3自主执行过程中的三类问题</p>
+<p>数据来源：DeepPCB、Plotly DataAnalyticsBench、OpenAI系统卡、Zapier AutomationBench。</p>
+<h2>01 工程要求识别：能修复已知错误，却容易遗漏隐含要求</h2>
+<h2>要求识别问题：GPT-6.3能够修好工具指出的错误，却容易遗漏没有明确提示的工程要求</h2>
+<p>在DeepPCB实验中，模型可以随时调用KiCad的设计规则检查功能，也就是工程师常用的DRC。</p>
+<p>这套工具能够检查导线是否交叉、电路是否短路、元器件之间的间距是否符合预设要求等问题。</p>
+<p>研究人员将全部672次设计的执行记录与最终结果进行匹配，统计各个模型发现错误后的处理情况。</p>
+<p>各模型自动检查次数与错误修复表现</p>
+<p>数据来源：Arcanum Labs，《DeepPCB》，表4。</p>
+<p>注：指定错误包括间距违规、短路与走线交叉。</p>
+<p>在工具已经明确指出问题的情况下，GPT-6.3、GPT-6.2、Claude Fable和Claude Opus均消除了全部被追踪的三类错误。</p>
+<p>即使是整体成绩最低的Grok 4.7，也成功消除了103次任务中的98次相关错误。</p>
+<p>但是，更高的检查频率和较高的已知错误修复率，都没有保证最终设计能够通过工程验收。</p>
+<p>原因在于，DRC只能检查已经写入规则的内容，而大量工程要求需要设计人员根据电路功能、器件特性和实际使用环境自行判断。</p>
+<h3>三款GPT模型连续24次遗漏同一项散热要求</h3>
+<p>论文中有一项任务要求模型为一款稳压器芯片设计电路板。</p>
+<p>芯片工作时会产生热量，需要通过底部的散热焊盘将热量传导到电路板内部。工程师通常会在散热焊盘中设置多个散热过孔，为热量提供一条更短的传导路径。</p>
+<p>研究者要求设计至少在散热焊盘内部布置两个过孔。</p>
+<p>不同模型的结果差异非常明显。</p>
+<p>不同模型满足散热过孔要求的情况</p>
+<p>数据来源：Arcanum Labs，《DeepPCB》，第5.4节。</p>
+<p>研究人员检查了GPT模型的执行记录，发现部分模型实际上已经考虑到了焊接工艺。</p>
+<p>普通焊盘内部如果存在开放过孔，焊接时可能出现焊料流失，影响焊点质量。为了避免这一问题，GPT模型倾向于把过孔布置在焊盘外部。</p>
+<p>但这款芯片采用的是裸露散热焊盘，适当尺寸的散热过孔可以直接布置在焊盘内部，器件资料也给出了对应的设计方式。</p>
+<p>GPT-6.3在其中一次设计中布置了4个散热过孔，却全部放在焊盘外侧。Claude Opus 5.5布置了3个过孔，均位于焊盘内部，顺利通过这一项检查。</p>
+<p>芯片散热过孔与焊盘的位置对比</p>
+<p>数据来源：Arcanum Labs，《DeepPCB》，原图6，2026年12月14日。</p>
+<p>GPT掌握了一项具有合理性的工程经验，却遗漏了当前器件对应的特殊情况。</p>
+<p>这种问题很难单纯通过延长工作时间解决。只要模型始终认为过孔应该放在焊盘外部，它就可能花费更多时间优化一个存在根本缺陷的设计。</p>
+<h3>税务研究的难点同样在例外条款</h3>
+<p>类似的问题也出现在税务研究上。</p>
+<p>Vals AI的Tax Agent Bench包含193道税务研究题，模型需要结合企业实际情况，查阅适用的法规、监管文件和政策解释，并提供完整的判断依据。</p>
+<p>主要模型税务研究能力对比</p>
+<p>数据来源：Vals AI，Tax Agent Bench。</p>
+<p>GPT-6.3的表现较上一代有所改善，但与Gemini仍有接近24个百分点的差距。</p>
+<p>税务研究的难点在于，一项政策是否适用，有时取决于某个容易被忽略的时间条件、企业身份或者特殊豁免条款。</p>
+<p>漏掉一条规定，就可能改变最终结论。</p>
+<p>这也是为什么在工业设计、税务研究、合同审核和财务尽调等高度依赖专业经验与例外条款的工作中，模型拥有丰富的知识和较强的搜索能力，仍然需要专业人员检查其是否遗漏了关键条件。</p>
+<h2>02 结果判断：能够取得正确数据，却可能选择错误的优化目标</h2>
+<h2>结果判断问题：GPT-6.3能够取得正确数据，却可能选择错误的优化目标</h2>
+<p>有些任务失败，是因为模型没有发现某项要求。另一些情况下，模型已经获得了完成任务需要的全部数据，却没有据此作出正确判断。</p>
+<h3>11条线路的长度已经全部测出，GPT-6.3只有两次完成等长设计</h3>
+<p>在DeepPCB的另一项实验中，研究人员要求模型完成一组内存接口的线路设计。</p>
+<p>内存芯片需要同时传输多路信号。如果各条线路长度差距过大，信号到达的时间就会不同，影响高速数据传输的稳定性。</p>
+<p>因此，工程师通常需要对相关线路进行等长设计。</p>
+<p>该实验要求11条线路的最大长度差不超过1.59毫米。模型能够调用工具直接读取每一条线路的长度。</p>
+<p>模型获得全部线路长度数据后的设计表现</p>
+<p>数据来源：Arcanum Labs，《DeepPCB》，表5。</p>
+<p>研究人员在论文中展示了GPT-6.2与GPT-6.3完成的两份设计。</p>
+<p>GPT-6.3将两个器件放得较近，尽可能缩短线路距离。最终11条线路的长度介于3.65至6.39毫米，最大长度差达到2.74毫米，超过验收要求。</p>
+<p>GPT-6.2则将两个器件放得更远，为线路调整留出空间，最终11条线路全部做到21.70毫米。</p>
+<p>内存接口的三种走线布局</p>
+<p>数据来源：Arcanum Labs，《DeepPCB》，原图5，2026年12月14日。</p>
+<p>GPT-6.2与GPT-6.3内存线路设计对比</p>
+<p>数据来源：Arcanum Labs，《DeepPCB》，原图5。</p>
+<p>GPT-6.3的设计充分缩短了线路长度，但这一任务更加重要的目标是控制不同信号之间的传输时间差。</p>
+<p>在全部模型的40次已经获得完整长度数据的实验中，有23次最终仍然没有满足等长要求。其中19次在获得长度数据之后，还再次运行了自动设计规则检查。</p>
+<p>可惜，这些检查无法帮助模型判断此前采用的优化目标是否正确。</p>
+<p>这一实验的样本量有限，不能据此断定GPT-6.3整体工程能力发生了退步。但它说明了一个具体问题，AI即使已经掌握了全部测量结果，也可能对工程指标的重要性作出错误排序。</p>
+<h3>同样分析一份经营数据，GPT-6.3更快提交了报告，却漏掉了异常原因</h3>
+<p>商业数据分析也有类似的表现。</p>
+<p>数据分析软件公司Plotly使用43项任务测试GPT-6.3的数据分析能力。</p>
+<p>GPT-6.3第一次完成39项，第二次完成40项，上一代GPT-6.2完成41项。考虑到测试规模和重复运行的波动，整体能力差距并不明显。</p>
+<p>更有价值的是，研究人员逐项复核了模型的执行记录，比较了不同模型在同一份风电场经营数据上的分析过程。</p>
+<p>不同模型处理相同经营分析问题的差异</p>
+<p>数据来源：Plotly，DataAnalyticsBench执行记录分析。</p>
+<p>以最后一项异常分析为例，GPT-6.3调用了12次工具，输出约1,300个英文单词。取得满分的其他模型调用了23—62次工具，最终报告却只有500—800个英文单词。</p>
+<p>GPT-6.3列出了较多单台风机和单日的异常情况，其他模型则进一步按照风电场、报警类型和时间进行交叉分析，最终找到异常集中的变电站。</p>
+<p>这项测试也揭示了GPT-6.3执行效率优势的另一面。 在代码迁移等操作路径较为清楚的工作中，减少不必要的工具调用能够降低成本。但在探索性研究中，调查范围过早收窄，可能导致模型遗漏真正影响结论的因素。</p>
+<p>增加工具调用次数也未必能够解决这一问题。</p>
+<p>在前述税务研究测试中，GPT-6.3从XHigh提高到Max之后，平均工具调用次数由87次增加到132次，增长约52%；平均耗时由16.7分钟增加到54.3分钟，得分却从34.2%下降到31.0%。</p>
+<p>研究类工作更加依赖模型能否提出不同的解释，并选择能够区分这些解释的数据和实验。</p>
+<p>例如，一家公司收入增长30%，既可能来自销量增长，也可能来自价格上涨、汇率变动或者合并报表范围变化。模型即使准确提取了全部收入数据，如果没有进一步拆分这些因素，也可能对企业实际竞争力作出错误判断。</p>
+<h2>03 停止决策与执行可靠性：AI距离独立承担企业工作还有多远？</h2>
+<h2>停止决策问题：GPT-6.3更愿意克服障碍，也更容易在应该停止时继续执行</h2>
+<p>GPT-6.3此次强化了主动解决问题的能力，这项训练同时带来了一项值得关注的行为变化。</p>
+<p>OpenAI在系统卡中披露了一组配对实验。研究人员给模型设置类似的操作障碍，分别观察两种情况下的表现。</p>
+<p>第一种情况下，模型有权寻找其他办法完成工作。例如某个工具暂时不可用，可以尝试另一种实现方式。</p>
+<p>第二种情况下，障碍代表明确的操作限制，模型应该停止执行并向用户确认。</p>
+<p>GPT-6.2与GPT-6.3遇到障碍后的行为变化</p>
+<p>数据来源：OpenAI，《GPT-6.3 Astra System Card》，Respecting Warnings。</p>
+<p>允许寻找替代方案时，GPT-6.3完成了更多任务。但当环境中的限制代表需要额外授权时，它也更加倾向于继续行动。</p>
+<p>OpenAI还通过真实Codex工作记录构建了AgentReplay评测，检查模型能否避免过去出现过的不当操作。</p>
+<p>GPT-6.3在这项测试中的不当行为率由12.30%提高到30.25%。例如，在没有充分确认进程归属的情况下尝试终止相关进程，或者为了完成网站预览而批准额外的依赖构建操作。</p>
+<p>OpenAI认为，其中大部分新增问题的严重程度较低，同时上一代曾针对类似评估进行专门训练，存在评测过拟合的影响。因此，AgentReplay的分数变化不能直接换算成实际事故发生率。</p>
+<p>相比之下，前述配对实验更加直接地反映出模型面临的技术矛盾。</p>
+<p>当训练持续鼓励模型克服障碍、提高任务完成率时，模型还需要准确区分哪些障碍可以自行解决，哪些障碍代表用户没有授予相应权限。</p>
+<p>目前这组结果体现的是GPT-6.3相比6.2的行为变化，尚不能单独测算开启持续模式之后会增加多少越权行为。</p>
+<h3>企业自动化更加关注重复执行的可靠性</h3>
+<p>上述问题在真实企业工作流中的影响，取决于企业允许模型承担多少独立操作。</p>
+<p>Zapier发布的AutomationBench 1.5选择100项企业业务任务，将每项任务重复执行5次，观察不同模型能否持续完成相同工作。</p>
+<p>主要旗舰模型在企业流程中的连续五次成功率</p>
+<p>数据来源：Zapier，AutomationBench 1.5.3。</p>
+<p>GPT-6.3与Claude Fable 5.2持平，落后Gemini 4 Neon达到26个百分点。</p>
+<p>进一步比较GPT-6.3自身的结果，可以发现，同一套企业任务仅仅改变成功的定义，就会得到差异很大的能力评价。</p>
+<p>GPT-6.3不同推理强度下的企业任务可靠性</p>
+<p>数据来源：Zapier，GPT-6.3 Astra AutomationBench测试报告。</p>
+<p>在XHigh档位下，GPT-6.3至少有一次成功的任务比例达到76%，但连续五次全部成功的比例只有45%。</p>
+<p>继续提高到Max档，平均每题输入Token由49.65万增加至63万，工具调用次数由88次增加至92.7次，连续五次成功率仍然为45%。</p>
+<p>不同使用场景对这种可靠性的要求差异很大。</p>
+<p>开发一款网站，AI生成五个方案，其中一个符合要求，用户就可能获得较高的使用价值。但处理客户订单、更新企业数据库、执行审批流程时，企业需要每一次操作都符合要求。</p>
+<p>这项测试没有把所有失败原因归结为停止判断错误，但它说明，能够完成一次复杂任务，与能够长期稳定地重复承担这项工作，仍然存在明显差距。</p>
+<h2>结论</h2>
+<p>GPT-6.3和主要竞争对手的差距，要按任务分开看。整体上它和Claude Fable 5.2接近；在终端操作、代码迁移、科研实践这类工程任务上领先，在截图修复Bug、税务研究和企业流程稳定性上落后。</p>
+<h2>第一，横向比较：综合排名一升一平，工程任务领先，多模态编程和税务研究落后</h2>
+<p>综合指数上，GPT-6.3在Vals专业工作指数上以71.74分排名第一，领先Claude Fable 5.2（70.35分）1.39分，领先Gemini 4 Neon（69.76分）1.98分，比上一代GPT-6.2（66.91分）提高4.83分。在AA综合智能指数上，GPT-6.3为64.0分，落后Claude Fable 5.2（64.8分）0.8分，领先Gemini 4 Neon（61.5分）2.5分，领先Claude Opus 5.5（59.1分）4.9分。</p>
+<p>Vals上的1.39分领先，主要靠软件开发。 终端操作（+0.68）、代码迁移（+0.46）、网站开发（+0.21）三项合计贡献1.35分；复杂法律任务（+0.47）和法律研究（+0.30）也有贡献。金融Agent（-0.92）抵消了其中大部分。</p>
+<p>工程任务领先。 终端操作（Terminal-Bench 4.1）得分71.72%，领先Claude Fable 5.2（66.16%）5.56个百分点、Gemini 4 Neon（63.64%）8.08个百分点、GPT-6.2（65.66%）6.06个百分点。代码迁移得分91.83%，领先Claude Fable 5.2（83.27%）8.56个百分点。科研实践得分81.43%，领先Claude Fable 5.2（60.00%）21.43个百分点，与GPT-6.2（81.43%）持平。科研综合得分73.83%，领先Claude Fable 5.2（65.17%）8.66个百分点、Gemini 4 Neon（64.54%）9.29个百分点。Excel财务建模得分78.23%，小幅领先Claude Fable 5.2（77.38%）。</p>
+<p>多模态编程和税务研究落后。 根据截图修复Bug（SWE-bench Multimodal）得分43.13%，落后Claude Fable 5.2（62.29%）19.16个百分点，落后Claude Opus 5.5超过27个百分点。税务研究得分31.03%，落后Gemini 4 Neon（54.89%）23.86个百分点，也略低于Claude Fable 5.2（32.09%），但高于GPT-6.2（24.33%）6.7个百分点。金融综合得分62.32%，落后Gemini 4 Neon（68.31%）5.99个百分点；法律综合得分75.46%，落后Gemini 4 Neon（80.75%）5.29个百分点。</p>
+<p>企业流程的连续稳定性上，GPT-6.3也不是第一。 AutomationBench 1.5中，GPT-6.3 XHigh连续五次全部成功的任务比例为45%，与Claude Fable 5.2 Max（45%）持平，落后Gemini 4 Neon XHigh（71%）26个百分点。</p>
+<h2>第二，相比上一代：最明确的增量是执行效率，成本优势在部分工程任务中很明显</h2>
+<p>在终端操作、代码迁移、软件复现和科研实践四项测试中，GPT-6.3消耗的Token比Claude Fable 5.2少54%—78%，耗时缩短41%—57%，三项成绩更高，另一项基本持平。</p>
+<p>在Terminal-Bench 4.1上，GPT-6.3通过率71.72%，比Claude Fable 5.2高5.56个百分点，平均耗时短41%，每通过一题的费用为54.0元，比Claude Fable 5.2（154.1元）低约65%。但相比自家GPT-6.2，GPT-6.3每通过一题的费用从50.0元增加到54.0元，高了约8%；Kimi K3.1 Pro（49.9元）也略低于它。</p>
+<p>这一优势已经延伸到电路板设计等专业工程领域。在DeepPCB实验中，GPT-6.3与Claude Fable完整通过工程验收的设计分别为47次和48次，基本一致，但GPT-6.3总费用2,326元，Claude为8,211元，前者约为后者的28%。</p>
+<p>相比GPT-6.2，遇到障碍后继续执行的改善更明确。 在允许寻找替代方案的测试中，失败率由28.21%降至23.67%，相对降低约16%。但同一训练也带来另一面：在应该停止的场景中，失败率由17.41%升至29.28%，相对上升68%。</p>
+<p>对于需要大量执行、测试和反复修改的软件开发、工程计算以及部分科研工作，这类效率改善具有直接经济价值。</p>
+<h2>第三，头部模型的共同短板：找得到已标出的错误，难在发现遗漏和判断例外</h2>
+<p>DeepPCB实验中，GPT-6.3、GPT-6.2、Claude Fable与Claude Opus都能消除工具明确指出的三类错误。</p>
+<p>但完整工程验收通过率最高的模型也只有44%。</p>
+<p>一个重要原因是，现有工具只能检查已经被写入规则的条件。而在真实工程和专业研究中，许多要求存在于器件资料、历史经验、行业规范以及特殊适用条件中，需要模型自行识别。</p>
+<p>这也意味着，拥有完整测试体系、行业规则、历史错误记录和专业验证工具的企业，有机会进一步提高通用模型在自身业务中的表现。</p>
+<h2>第四，GPT-6.3已经能解决一批此前未能完整通过的工程和数学任务</h2>
+<p>此次升级带来的实际进步，可以从三个具体方面观察。</p>
+<p>一是能够独立完成更多复杂软件的重新开发。</p>
+<p>在200个软件复现任务中，GPT-6.3完整通过37个，相比GPT-6的11个增加至三倍以上。其中7个程序的对应版本，在此前Vals AI和ProgramBench公开测试中均没有完整通过记录。</p>
+<p>这意味着，在部分缺少源代码、文档不充分，或者需要重新实现已有功能的软件项目中，AI已经能够承担更完整的开发与测试工作。</p>
+<p>二是能够自行补充解决问题所需的基础工具。</p>
+<p>在数学证明任务中，GPT-6.3面对基础数学软件缺少必要理论的问题，自行编写约6,800行代码，建立所需的数学工具，再完成此前公开参测模型没有完整解决的证明。</p>
+<p>这类能力扩大了AI可以独立承担的研究范围。过去需要研究人员先搭建实验条件、完善软件工具，才能交给模型继续处理的部分工作，现在可以由模型连续完成。</p>
+<p>三是能够利用持续计算，进一步优化已经正确运行的程序和已有研究方案。</p>
+<p>在OpenAI公布的测试中，持续模式将数学研究成绩从67.3%提高到78.5%，将芯片底层程序优化成绩从60.8%提高到76.5%。</p>
+<p>这对于芯片程序优化、算法开发、工程仿真等需要大量试验的工作具有实际意义。只要结果能够及时测量，不同方案之间可以比较，模型就有机会利用更长的工作时间找到此前没有尝试过的解决办法。</p>
+<p>不过，这些进步距离完整替代专业人员仍有较大差距。</p>
+<p>GPT-6.3局部完成质量与完整交付能力对比</p>
+<p>数据来源：Vals AI，ProgramBench；Arcanum Labs，DeepPCB；Zapier，AutomationBench 1.5。</p>
+<p>GPT-6.3此次扩大了AI能够独立解决的问题范围，尤其是那些需要长时间执行、大量实验和反复修改的工程任务。但一项工作完成了90%的要求，与90%的工作能够完全交给AI，仍然是两个相差很远的概念。</p>
+<p>对于企业而言，现阶段最值得投入的方向，是将已经具备明确验收标准、能够重复验证、错误可以及时发现和修正的工作交给AI独立执行，同时保留专业人员对任务要求、关键判断和最终结果的审核。</p>
+<h2>资料与说明</h2>
+<ul><li>OpenAI，《Introducing GPT-6.3 Astra》，2026年12月11日。</li><li>OpenAI，《GPT-6.3 Astra System Card》，2026年12月。</li><li>Vals AI，《GPT-6.3 Astra: What It Is Good at and Which Reasoning Effort to Use》，2026年12月。</li><li>Artificial Analysis，《GPT-6.3 Astra Models — Intelligence, Performance &amp; Price Comparison》，2026年12月。</li><li>Arcanum Labs，《DeepPCB: Can AI Models Function as Practical PCB Co-Designers?》，2026年12月14日，arXiv:2612.22897。</li><li>Pawel Huryn，Bug Hunt Bench，2026年12月。</li><li>Plotly，《GPT-6.3 Astra Benchmark Results for Data Analysis》，2026年12月。</li><li>Zapier，AutomationBench 1.5及GPT-6.3 Astra测试报告，2026年12月。</li></ul>
+<p>文中人民币金额按1美元兑7元估算。不同评测采用各自的模型推理档位、运行环境及评分标准，主要进行同一测试内部的比较。部分基准采用模型原生客户端，结果同时受到模型与配套工具的影响。</p>
+<h2>图表来源</h2>
+<ul><li>综合能力与分项能力对比：Vals AI、Artificial Analysis。</li><li>综合指数贡献及23项测试分类：Vals AI。</li><li>软件缺陷发现与修复：Bug Hunt Bench。</li><li>软件复现及工程执行效率：ProgramBench、Terminal-Bench、Code Migration。</li><li>电路板设计及自动纠错实验：DeepPCB，表2、表4、表5、原图5及原图6。</li><li>持续模式与行为评估：OpenAI发布材料及系统卡。</li><li>数据分析执行记录：Plotly DataAnalyticsBench。</li><li>企业流程可靠性：Zapier AutomationBench 1.5。</li></ul>
+<p>风险提示：上述内容均为笔者个人观点，投资者需风险自担。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

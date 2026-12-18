@@ -1,0 +1,309 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.17 | AC | Memory | MiniMax MFlashKV Analysis: Offloading KV Cache to SSD Cuts GPU HBM Need 22-36%</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.17 | AC | Memory | MiniMax MFlashKV Analysis: Offloading KV Cache to SSD Cuts GPU HBM Need 22-36%</h1>
+<p class="orig">原标题：MiniMax把KV搬进SSD是一种存储需求的转换：理论降低22-36%的单卡HBM规格要求，并转化为SSD需求</p>
+<p class="tags">#memory #hbm #ssd #kv-cache #minimax #inference</p>
+<p class="meta">AceCamp · 2026-12-17 23:34 · article 70570538</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>MiniMax 于 2026 年 12 月 6 日发布 MFlashKV 论文并开源存储引擎，核心机制是在稀疏注意力框架下将 16 个 Token 的 KV 组织为 4 KiB 块，让模型提前选择后续所需历史片段并从 SSD 异步预取，使读盘时间与 GPU 计算重叠。</li>
+<li>由于 HBM 单位容量采购成本约为 SSD 的 176 倍，且在 10 万 Token 长对话中每层单次仅需读取约 2,048 个 Token（约 0.5MB），该架构可在同并发批次下保住全 HBM 方案 95.1%–97.5% 的输出吞吐（仅下降 2.5%–4.9%），中位每 Token 延迟保持 14.2 毫秒。</li>
+<li>单纯提前选择与压缩索引会导致早期模型多信息检索准确率明显下滑，但经继续训练约 4,200 亿 Token 后损失基本修复（数学与长流程代码测试反而小幅提升）；同时 HBM 仍须保留足够热点池（12K 热点下仅慢 1.7%，若压至 4K 则生成耗时恶化 3.8–5.6 倍）。</li>
+<li>在可卸载主 KV 占单卡 HBM 25%–40% 的测算区间下，MFlashKV 可降低单卡 HBM 容量预算约 22%–36%（主 KV 自身 HBM 占用降约 89%），并在 1,152 并发测试中比全 HBM 池多保留 41% 的历史 KV。</li>
+<li>横向对比中，MFlashKV 需在训练阶段配合改造，最利好自研模型且长会话/Coding Agent 占比高的大厂；独立多模型托管商则更倾向采用无需重训的微软 OasisKV 及英伟达 Dynamo 路由协同方案。</li>
+<li>对存储产业而言，该技术路线直接将原本由服务器 DRAM 承接的历史 KV 扩容需求绕过并转化为高并发小块随机读取的低延迟企业级 SSD 增量需求，但单卡显存下降是否拉低 HBM 总量仍取决于模型规模与并发量增长。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>2026 年 12 月 6 日，MiniMax 研究团队公开了一篇论文，叫 MFlashKV，做的事说起来很简单：把长文本推理里不断累积的 KV 缓存大部分挪到便宜的 SSD 上，GPU 只留常用的那一小部分。他们测出的代价是：同样大小的请求批次下，每秒总输出量比全部放在 HBM 里低 2.5%—4.9%。HBM 就是 GPU 旁边那块高速显存。随后，MiniMax 开源了相关存储引擎。</p>
+<p>这项工作的意义，是长对话服务有机会少用昂贵显存保存历史，让同一组 GPU 接下更多请求。SSD 的速度远低于 HBM，但通过减少读取量、提前准备数据，大部分读盘时间可以与 GPU 计算重叠。</p>
+<p>不过，把历史搬过去，还不等于服务成本一定下降。模型是否漏掉重要信息，读取能否赶上计算，省下的显存能否支持更多有效工作，都需要逐项检查。</p>
+<p>下面先解释 MiniMax 具体怎么做、付出了什么代价，再比较英伟达、微软、Google、OpenAI、Anthropic、Meta 的公开方案，最后分析：谁更容易因此降成本，存储系统又会发生什么变化。</p>
+<h2>正文</h2>
+<p>2026 年 12 月 6 日，MiniMax 研究团队公开了一篇论文，叫 MFlashKV，做的事说起来很简单：把长文本推理里不断累积的 KV 缓存大部分挪到便宜的 SSD 上，GPU 只留常用的那一小部分。他们测出的代价是：同样大小的请求批次下，每秒总输出量比全部放在 HBM 里低 2.5%—4.9%。HBM 就是 GPU 旁边那块高速显存。随后，MiniMax 开源了相关存储引擎。</p>
+<p>这项工作的意义，是长对话服务有机会少用昂贵显存保存历史，让同一组 GPU 接下更多请求。SSD 的速度远低于 HBM，但通过减少读取量、提前准备数据，大部分读盘时间可以与 GPU 计算重叠。</p>
+<p>不过，把历史搬过去，还不等于服务成本一定下降。模型是否漏掉重要信息，读取能否赶上计算，省下的显存能否支持更多有效工作，都需要逐项检查。</p>
+<p>下面先解释 MiniMax 具体怎么做、付出了什么代价，再比较英伟达、微软、Google、OpenAI、Anthropic、Meta 的公开方案，最后分析：谁更容易因此降成本，存储系统又会发生什么变化。</p>
+<h2>01 MiniMax 具体怎么做：历史 KV 放进 SSD，常用片段留在显存</h2>
+<p>理解这套方案，需要先分清两件事：历史数据需要完整保存，但模型生成每一个字时，并不一定要把全部历史重新读一遍。MiniMax 利用的正是这个差别。</p>
+<p>完整历史放在 SSD，每一步只把需要的片段送回显存，再通过提前选择，让读取与 GPU 计算同时进行。下面先说明 KV 为什么占显存，再看它怎样把读盘安排到计算过程中。</p>
+<h2>KV 保存此前的计算结果，长对话和多任务会不断增加容量负担</h2>
+<p>AI 读合同的时候，会把文字拆成一个个小单位，叫 token。一个 token 可以是一个字、词的一部分或一个符号。模型处理这些文字时得到的一部分数字结果会被保存下来，这就是 KV。问完付款日期再追问违约责任时，模型可以直接用此前存下的结果，省去重新处理整份合同。</p>
+<p>KV 通常放在 HBM 里。除了 KV，模型本身也要占这块显存。一个 AI 助手如果同时处理很多份长合同，或者一个编程助手已经读过大量代码和工具返回的内容，历史就可能把显存挤满。到了这一步，服务商就需要减少同时处理的请求、增加 GPU，或者把暂时不用的 KV 移出去。</p>
+<p>SSD 能便宜地存大量数据，但 GPU 每次要用 SSD 上的 KV，都得先把它读回来。读取启动得太晚，GPU 就会停下来等；能否及时取回数据，是这套方案成立的关键。</p>
+<h2>提前选定要用的历史片段，GPU 计算期间同步读取</h2>
+<p>回答付款日期时，模型可能主要用到付款条款；回答逾期责任时，则可能要看违约条款和附件。MiniMax 的模型每次计算只从历史里挑一部分用，这种做法叫稀疏注意力。完整历史仍然留着，因为之后可能问到别的内容。</p>
+<p>真正动的手脚是把挑选这个动作往前挪。模型先利用已经得到的计算结果，提前确定后面要使用哪些片段：需要的内容在显存里就直接用，缺的马上从 SSD 读，GPU 在读盘期间继续计算。</p>
+<p>KV 提前挑选、读取与使用流程</p>
+<p>数据来源：MiniMax《MFlashKV》，读取流程示意。</p>
+<p>只要数据赶在用到之前送到，这次读取就不会让 GPU 停下来。</p>
+<p>这里提前选出的片段，就是后续注意力计算实际使用的片段，而不是另外猜一份清单、猜错后再补读。这种选择机制需要模型在训练中学会配合，也是 MiniMax 与通用预取方案的重要区别。</p>
+<p>历史 KV 留在 SSD，读取与 GPU 计算并行</p>
+<p>数据来源：MiniMax《MFlashKV》，依据本文整理绘制</p>
+<h2>历史达到 10 万 token，每层单次仍只选择约 2,000 个</h2>
+<p>在论文的设计里，一个读取块包含 16 个 token 的 KV，占 4 KiB，也就是 4,096 字节。模型在使用这种挑选方式的一层里，会从历史中选 128 个块，覆盖 2,048 个 token，合计约半兆字节。已经留在显存里的块直接用，SSD 只读缺的部分。模型还会固定保留一些必然要用的内容，比如最近的一段文字。</p>
+<p>合同和对话累积到 10 万个 token 时，单次选择覆盖的历史仍然只有约 2,000 个 token。历史变长，并不意味着每一步都要从 SSD 读回同样比例的历史；稀疏选择把单次使用的数据量控制在较小范围。经常用到的片段继续留在显存里，也省得每次都从 SSD 取。</p>
+<p>两部分作用由此接上：稀疏注意力减少读取量，提前选择为读取留出时间。</p>
+<h2>HBM 单位容量成本约为 SSD 的 176 倍，但系统收益还要看新增开支</h2>
+<p>不同存储介质的单位容量成本</p>
+<p>数据来源：MiniMax《MFlashKV》所引公开报价。为单位容量采购成本估算，不含服务器、网络与运维分摊。</p>
+<p>按论文估算，HBM 每 GB 容量成本约是 SSD 的 176 倍。同样的模型、同样的数据精度和历史长度，换地方保存主要改变的是数据放在哪。系统仍然要留出显存装常用片段，也会多存一些查找信息和缓存副本，但大头确实搬走了。</p>
+<h2>02 这么做付出什么代价：质量损失可以训练修复，显存仍有保留底线</h2>
+<p>第一章解释了 SSD 为什么有机会接下历史 KV，但能搬过去，还不等于值得搬。选择提前可能影响回答质量，索引压缩可能让模型更难找到资料，显存留得太少又会增加重复读取。论文的结果是：继续训练可以基本修复质量损失，提前读取可以隐藏大部分等待，但常用 KV 仍须保留足够显存。因此，先看质量变化，再看训练能补回多少，最后检查吞吐和延迟。</p>
+<h2>提前选择和压缩索引，首先影响需要找齐信息的长文本任务</h2>
+<p>MiniMax 拿训练早期的同一个模型直接做了几种改动，对比长文本检索、问答和代码修复的成绩。长文本测试用约 3.2 万 token 的上下文。表里的“索引”可以理解为帮模型找历史片段的简要记录，把索引缩小能省显存，但也可能让模型更难辨认该找哪一段。</p>
+<p>提前选择与缩小索引对模型质量的影响</p>
+<p>数据来源：MiniMax《MFlashKV》，训练早期模型直接改动实验。代码修复为 SWE-bench Verified，各项使用对应基准指标。</p>
+<p>模型越早挑选，能依据的计算结果就越少。比如合同正文写着月底付款，附件却规定某类订单可以延期。如果模型提前挑的时候漏掉附件，后面的计算就会错过这个例外。附件的 KV 还在 SSD 里，只是这一步没被选中。</p>
+<p>最明显的影响出现在需要精确找资料的任务上。只把挑选提前，找齐多条信息的成绩就掉了 11.6 个百分点；索引也缩小之后，这项成绩掉到 32.8%。</p>
+<p>同一组实验中，长文本检索明显下降，代码修复成绩变化较小。</p>
+<h2>再训练约 4,200 亿 token，缩小索引造成的损失基本修复</h2>
+<p>MiniMax 的办法是让模型先适应提早选择，再缩小索引。训练时，系统用主模型对历史内容的关注程度，教负责挑选的模块判断什么值得提前取回。</p>
+<p>继续训练前后的模型质量对比</p>
+<p>数据来源：MiniMax《MFlashKV》表 4—6。K 表示约千 token；本组使用训练更靠后的模型，与上一表为独立实验。</p>
+<p>缩小索引带来的损失，在继续训练约 4,200 亿 token 的过程中基本补了回来。但修复依赖继续训练。这套方案要求模型在训练阶段学会配合，不能只靠推理系统更换存储位置。</p>
+<p>MiniMax 还用同样的微调方法训练了不同版本，再比较改造前后的模型：数学测试从 87.39% 升到 88.52%，图文理解从 73.86% 降到 73.37%，长流程代码测试从 40.22% 升到 43.48%。三项里数学和长流程代码提高，图文理解下降了 0.49 个百分点。</p>
+<h2>同批次吞吐下降 2.5%—4.9%，大部分读盘等待被隐藏</h2>
+<p>HBM 与 SSD 的标称速度对比</p>
+<p>数据来源：NVIDIA HGX 参考架构硬件规格；Micron 9650 NVMe SSD 产品规格。均为厂商标称值，不等于小块随机读取实测表现。</p>
+<p>以公开产品规格为例，H100 SXM 的显存带宽约为单块美光 9650 SSD 最高顺序读取速度的 120 倍，换成 B200 差距约为 286 倍。这里对比的是硬件标称速度，只用来说明量级。MiniMax 的测试用多块盘并行，也涉及大量分散的小块读取。</p>
+<p>在同样大小的请求批次里，SSD 方案保住了全 HBM 方案 95.1%—97.5% 的每秒总输出量。GPU 仍在从显存使用已经准备好的数据，它只向 SSD 要缺的片段，多块盘可以一起读，读的时候 GPU 还在做别的计算。</p>
+<p>在论文配置下，常用片段缓存、多盘并行和提前读取共同作用，把 SSD 带来的吞吐损失控制在几个百分点。这不意味着读取速度不再重要，而是大部分读取没有直接阻塞 GPU。</p>
+<p>延迟上看，在另一组 768 个会话同时运行的回放测试里，把每个请求的平均输出用时排在一起，两种方案的中位数都是每 token 14.2 毫秒。SSD 方案约 99% 的请求，平均每 token 用时在 20.6 毫秒以内；全 HBM 方案对应的数字是 20.2 毫秒。SSD 方案仍有 1.7% 的解码时间因读取而停顿。</p>
+<p>两种方案的中位数相同，SSD 方案较慢一端略有增加：大部分读取及时完成，少量未完成的读取仍会带来等待。</p>
+<h2>常用 KV 显存降到 4K，生成耗时升至原来的 3.8—5.6 倍</h2>
+<p>MiniMax 还专门缩小了留给常用 KV 的显存空间，看 GPU 生成一步要花多久。表里的容量，表示系统平均给每个请求、每个使用外部缓存的模型层留出的空间，实际由系统统一分配。</p>
+<p>不同常用 KV 显存配置的生成耗时</p>
+<p>数据来源：MiniMax《MFlashKV》第 8.3 节及图 13—14。测试使用 4 个存储节点上的 32 块低延迟 NVMe SSD。</p>
+<p>显存给得越少，已经读回来的片段就越容易被腾出去，下次用到又得从 SSD 读一遍。这条曲线的拐点很清楚：在该测试配置下，留 12K 时耗时增加很小，降到 4K 时则大幅恶化。</p>
+<p>SSD 承接完整历史，HBM 仍要容纳足够大的常用数据集合。显存省过了头，重复读盘会抵消容量收益。</p>
+<p>因此，服务商需要在每个请求的显存占用、同时处理的请求数和生成延迟之间选择合适配置。最终比较的应当是：满足同样质量和延迟要求时，一组 GPU 能完成多少工作。</p>
+<h2>03 各家怎样处理 KV：提前读取、缓存调度、压缩与复用</h2>
+<p>前两章讨论的是 MiniMax 如何让 SSD 参与生成过程。放到行业里，还需要分清其他方案解决的是什么问题：有的减少重复计算，有的减少传输，有的降低每个请求占用的显存。这些方法可以同时使用；MiniMax 最直接的比较对象，是同样在生成过程中从显存外取回 KV 的方案。先把公开做法放在一起，再分析它们各自的优势和限制。</p>
+<p>各家 KV 方案的优势与限制</p>
+<p>数据来源：各公司公开文档与研究论文。比较对象为公开机制，部分方案可以组合使用，不代表各家公司完整的内部架构。</p>
+<h2>MiniMax 深度改造模型，OasisKV 更强调适配已有模型</h2>
+<p>假设模型已经开始回答合同的逾期条款，接下来可能要用到附件里的罚款细则。MiniMax 让模型提前选定后续使用的合同片段，马上从 SSD 取回对应的 KV，GPU 在这段时间继续计算。</p>
+<p>微软研究院参与的 OasisKV 也提前取，但依据的是推测解码产生的草稿信息。比如草稿已经涉及附件，系统就利用这个线索，判断接下来可能需要哪些历史片段，并提前从显存外取回。</p>
+<p>MiniMax 把选择机制纳入模型训练，OasisKV 则利用已有推理信号降低部署改造要求。前者可以围绕特定模型深度优化，后者部署时不需要专门设计和训练预取模块。OasisKV 论文也明确把部署通用性作为设计目标。</p>
+<p>两者的取舍由此清楚了：能修改模型、愿意投入训练的厂商，可以追求更深的优化；需要服务多种现有模型的厂商，则更看重适配成本。</p>
+<h2>Dynamo 优化请求去向，也能配合显存外缓存</h2>
+<p>假设上传一份合同，问“什么时候付款”。服务器 A 读完合同后，把这次计算得到的中间结果留在自己的显存里。接着问“逾期有什么后果”，系统收到的输入里仍然有同一份合同。Dynamo 会结合缓存位置和服务器负载，尽量把追问交给适合继续处理的服务器。</p>
+<p>如果合同 KV 已经在 A 的显存里，就可以减少传输和重算；如果 KV 留在服务器内存或 SSD 里，数据仍要搬回显存。这时一些配套缓存软件可以先取回最先需要的部分，GPU 开始计算后，其余部分继续传。</p>
+<p>Dynamo 决定请求交给谁、怎样利用已有缓存；MiniMax 决定生成过程中何时取回哪些历史片段。它们处理的环节不同，具备结合使用的空间。</p>
+<p>Dynamo 的配套方案也支持把 KV 卸载到显存之外，因此不能概括为“英伟达不搬数据”。</p>
+<p>Dynamo 调度请求，MiniMax 提前读取历史片段</p>
+<p>数据来源：MiniMax《MFlashKV》；NVIDIA Dynamo《Router Design》，依据本文整理绘制</p>
+<h2>Google 同时研究分层存储与压缩，分别调整存放位置和数据体积</h2>
+<p>假设一份合同今天被反复追问。Google Cloud 公开的方案可以把这份合同的 KV 存进共享存储，也可以增加服务器内存层。本机已有的数据可以就近读取，本机没有的再从共享存储取回。共享存储还可以服务多台服务器。</p>
+<p>Google 另外发表了 TurboQuant 研究，把 KV 里的数字压小，减少它们占用的内存。这条路不改变数据传输的距离，而是减少需要保存和搬运的数据。</p>
+<p>分层存储决定数据放在哪里，压缩决定数据有多大。SSD 方案仍然可以继续使用压缩，压缩后的 KV 也仍然需要解决存放和读取问题。</p>
+<h2>提示缓存减少重复计算，生成过程中的存储管理仍需另外解决</h2>
+<p>如果隔一会儿回来追问同一份合同，OpenAI 的做法是尽量保留上次读合同得到的 KV。其公开说明提到，扩展提示缓存会在内存满时使用 GPU 所在机器的本地存储，增加可保留的缓存容量。下次使用时，取回旧结果需要时间，但可能比从合同第一页重新计算更快。</p>
+<p>Anthropic 公开说明，Claude 的提示缓存把相关计算结果保存在内存里。用户再次提交相同的开头，比如继续问同一份合同，可以复用此前的结果。Meta 也公开了相同输入前缀的复用功能。</p>
+<p>提示缓存主要解决“哪些计算不用再做”，MFlashKV 进一步解决“完整历史放在哪里、生成时怎样及时取回”。同一份合同再次提交时，可以先复用已有 KV；模型继续回答时，再从完整历史里挑选所需片段。</p>
+<h2>04 谁更容易降成本，存储系统会怎样变化？</h2>
+<p>各家方案的区别，最终要落实到两笔账：模型服务商能否用同样的硬件完成更多工作，存储系统能否用更低成本及时提供数据。MiniMax 这条路线最有利于掌握模型训练、又经营大量长会话服务的厂商；对存储产业，则意味着 SSD 开始承接原本需要 HBM 和服务器内存保存的历史 KV。下面分别看服务商、技术路线和硬件需求会发生什么变化。</p>
+<h2>对模型服务商：自研模型、长会话量大的厂商，更有条件降低成本</h2>
+<p>既能改模型、又能改线上系统的厂商，更容易采用 MiniMax 这类深度优化。</p>
+<p>原因很具体：提前选择需要模型训练配合，选择多少片段、显存保留多少、SSD 何时读取，又需要根据线上负载调整。模型训练和服务系统由同一家公司掌握，这些调整可以一起完成。</p>
+<p>其中，编程 Agent、多轮工具调用等业务更值得关注。这些服务会持续累积代码、文档和工具返回内容，会话等待期间还需要保留历史。服务商承担的存储负担，会随着会话数量和历史长度一起增加。</p>
+<p>论文在限定生成延迟的条件下，比较了各方案能够达到的最高输出吞吐：</p>
+<p>相同延迟要求下的最高输出吞吐</p>
+<p>数据来源：MiniMax《MFlashKV》表 3。延迟要求为每个输出 token 的中位耗时不超过 25 毫秒，结果限于论文测试配置。</p>
+<p>这意味着，在该测试条件下，同一套 GPU 计算资源可以支撑更高的服务产出。如果新增 SSD、网络和运维开支低于这些新增产出的价值，单位输出成本就有下降空间。</p>
+<p>受益更明确的是长会话占比高、容量已经限制并发、且有能力改造模型的服务商。主要经营短问答、现有显存仍有余量的厂商，采用同样改造的收益会小得多。</p>
+<p>独立推理服务商面对的条件不同。它们需要服务多种外部模型，通常无法要求模型重新训练。这时，OasisKV 这类部署时无需专门训练预取模块的方案，以及 Dynamo 配套的缓存管理，更容易进入部署选择。</p>
+<p>由此可以推断，竞争会沿两个方向展开：自研模型厂商追求单个模型更低的服务成本，多模型平台则需要控制适配成本和部署周期。</p>
+<h2>对技术趋势：长上下文模型会更重视读取量、提前选择和分块布局</h2>
+<p>MFlashKV 提供的方向，是在设计模型时，就考虑历史数据怎样从便宜介质及时取回。</p>
+<p>具体体现在三个方面：</p>
+<p>长上下文模型的读取优化方向</p>
+<p>数据来源：MiniMax《MFlashKV》，依据本文整理。</p>
+<p>MiniMax 把 16 个 token 的 KV 组织成一个 4 KiB 块，正是让模型选择单位与存储读取单位相互配合。模型选出一个块，系统就能按对应单位读取。</p>
+<p>据此判断，长上下文模型未来比较的不只是谁能接受更多 token，还会比较保留这些历史需要多少显存、生成时需要搬多少数据。在质量相近时，更便于分块读取、提前取数的架构，有机会获得服务成本优势。</p>
+<p>相应地，评测也需要增加系统指标：同样质量和延迟下，每个请求占多少 HBM、多少 DRAM，一组 GPU 能支撑多少并发。否则，上下文窗口相同的两个模型，实际服务成本可能相差很大。</p>
+<h2>对存储配置：SSD 新增历史 KV 用途，DRAM 扩容需求受到更直接影响</h2>
+<p>最直接的配置变化，是一部分完整历史不再需要全部保存在服务器内存中，而可以交给 SSD。</p>
+<p>原先的办法是 HBM 放不下就搬到 DRAM。但随着长会话增加，DRAM 本身也可能装不下。MFlashKV 用 HBM 保存常用部分，用 SSD 保存其余历史，减少了为完整历史配置 DRAM 的需求。</p>
+<p>论文所用的编程 Agent 轨迹中，单个会话 KV 容量中位数为 5.48 GB；作者据此估算，大量并存会话会使完整历史容量超过其测试服务单元配置的服务器内存。</p>
+<p>对三类介质的影响应当分开看：</p>
+<p>三类存储介质的配置变化</p>
+<p>数据来源：依据 MiniMax《MFlashKV》及本文产业分析整理。</p>
+<p>对 DRAM 的影响更直接：HBM 仍需要保存模型、索引和常用 KV，DRAM 原本承接的大量历史容量则有机会被绕过。服务器仍然需要内存，但不必把全部长会话历史都放在内存里。</p>
+<p>SSD 厂商可以争取的新市场，是需要在线保留、生成过程中按需读取的 KV；DRAM 厂商则需要关注，AI 服务器内存配置是否还会随上下文长度同比增加。</p>
+<p>HBM 总需求还会受到模型规模、服务量和并发增长影响。因此，每个请求的显存占用下降，并不能直接推导出 HBM 总采购量下降。</p>
+<h2>对 SSD 产品：更有利于低延迟企业级 SSD，提高控制器和连接设计的重要性</h2>
+<p>历史 KV 进入生成过程后，SSD 的产品要求也会改变。</p>
+<p>客户除了关心容量和顺序读取速度，还会更关注小块数据能否在高并发下按时读完。一次迟到的读取就可能让 GPU 等待。因此，平均速度相近的两套 SSD 系统，仍可能因为偶发长等待的频率不同，带来不同的服务表现。</p>
+<p>推理存储对产品能力的要求</p>
+<p>数据来源：MiniMax《MFlashKV》第 9 节及本文产业分析。</p>
+<p>论文专门讨论了 SSD 的连接位置及 PCIe 通道分配，说明存储系统的连接方式会限制实际读取能力。普通服务器增加几块盘，并不自动具备相同的服务表现。</p>
+<p>据此判断，机会会先集中在适合推理负载的企业级 SSD，以及控制器、固件和互连方案上。大容量只是其中一项条件，稳定读取和系统适配同样影响采购选择。</p>
+<p>因此，判断供应商能否受益，需要继续跟踪产品是否进入客户系统、通过实际负载验证，并形成采购。技术上的新增用途，要经过这些环节才会兑现为收入。</p>
+<h2>05 KV 卸载的技术潜力可以降低 22%—36% 的单卡 HBM 需求，并将这部分需求转化为 SSD 需求</h2>
+<h2>主 KV 的 HBM 占用可降约 89%，12K 热点配额下解码最多慢 1.7%</h2>
+<p>有了提前选块和预取，解码 GPU 只需留住近期会用到的热点 KV。按 MiniMax 的定批量实验，每个解码分片处理 64 个请求，平均输入约 11.4 万 token。如果把 66 个可卸载层的主 KV 全放进 HBM，按论文格式估算约需 115 GiB。用实验中的 12K 热点配额，约需 12.4 GiB，少约 102 GiB，降幅约 89%。在实际测试中，MiniMax 把 SSD 方案的热点池从 64K 缩到 12K，显存配额减少 81%，每步解码最多慢 1.7%，SSD 读取量增至 6 倍。</p>
+<h2>主 KV 占比为 25%—40% 时，单卡 HBM 容量预算可下降约 22%—36%</h2>
+<p>折算到单卡，如果这部分可卸载的主 KV 原来占 HBM 总容量的 25%—40%，其余用量和预留空间相同，单卡容量预算就有约 22%—36% 的下降空间。这是按不同 KV 占比做的测算。能否换成更小显存的卡，需要用同一负载验证模型权重、显存带宽和尾延迟是否仍能满足要求。</p>
+<h2>同一并发档位下，SSD 比原 HBM 池多保留约 41% 的历史 KV</h2>
+<p>SSD 除了承接从显存移出的历史，也能保住原来装不下、下一轮得重算的那部分。在另一组 1,152 个并发会话的回放里，每个解码分片约有 770 万 token 的历史，全 HBM 池只能容纳 545 万 token。SSD 方案多保留约 225 万 token，约合每个分片 35 GiB 的主 KV。按原 HBM 池能保留的容量算，多留约 41%。按全部历史算，原本装不下的部分约占 29%。这组数字衡量的是同一并发档位的容量差额。</p>
+<p>这笔账同时影响 SSD 的容量和性能。系统要给更多历史 KV 留地方，还要及时读回下一步需要的片段。已有 SSD 余量可以先承接这批负载，容量或读取性能达到上限后才需要增配。</p>
+<h2>结论</h2>
+<p>对模型服务商，MiniMax 这条路线给自研模型、长会话业务占比高的厂商提供了降成本手段；多模型服务平台则更需要适配方便的预取和缓存方案。</p>
+<p>对技术趋势，长上下文模型会更重视读取量、提前选择和分块布局，模型设计开始直接影响存储成本。</p>
+<p>对存储产业，SSD 获得在线推理历史 KV 的新增用途，DRAM 为完整历史扩容的需求受到挑战；更值得关注的产品，是能够稳定完成高并发小块读取的企业级 SSD 及其配套系统。</p>
+<p>MFlashKV 已经展示了特定配置下的性能和容量收益。接下来决定其产业影响的，是更多模型能否适配、不同业务能否复现，以及新增存储开支能否持续换来更低的单位服务成本。</p>
+<h2>资料与说明</h2>
+<ol><li>MiniMax，《MFlashKV》，2026 年 12 月 6 日；相关开源说明，2026 年 12 月 7 日。</li><li>Can Xiao 等，《OasisKV》，arXiv v2，2026 年 10 月 25 日。</li><li>NVIDIA，Dynamo 缓存路由、KV 卸载文档及 HGX 硬件规格。</li><li>Micron，9650 NVMe SSD 产品规格。</li><li>Google Cloud，多节点 KV 卸载方案，2026 年 7 月 1 日。</li><li>Google Research，TurboQuant，2026 年 3 月 24 日。</li><li>OpenAI，《Prompt Caching 201》；Anthropic、Meta 提示缓存文档。</li></ol>
+<p>文中实验数据来自对应论文，不同模型、硬件和负载下的结果不可直接横向排名。竞争格局和产业影响部分为依据公开机制及测试结果作出的分析。</p>
+<h2>图表来源</h2>
+<p>KV 流程、容量成本、质量、显存配置及吞吐对比：MiniMax《MFlashKV》；硬件带宽：NVIDIA、Micron 产品规格；技术路线对比：各公司公开文档及研究。产业影响表格依据上述资料整理。</p>
+<p>风险提示：上述内容均为笔者个人观点，投资者需风险自担。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
