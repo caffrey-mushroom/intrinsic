@@ -1,0 +1,647 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.18 | 9K | Security | Merit PQC Migration IV: F5 ADC Upgrade Cycle, AI-Powered WAF &amp; AI Gateway Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.18 | 9K | Security | Merit PQC Migration IV: F5 ADC Upgrade Cycle, AI-Powered WAF &amp; AI Gateway Architecture</h1>
+<p class="orig">原标题：Merit PQC迁移调研Ⅳ(2026-12-18 18:00:00)</p>
+<p class="tags">#security #pqc #f5 #waf #ai-gateway #cybersecurity</p>
+<p class="meta">Meritco 久谦 · 2026-12-18</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>全球 ADC 市场规模约 60 亿美元（硬件占 60% 约 36 亿美元），F5 硬件市占率已接近 60%（约 58%+，远高于市场常估的 40%）；随着 Citrix、VMware Avi 等受私有化/并购削弱，F5 在海外已接近垄断，而国内受 2027 年金融 100% 信创节点制约，与国产厂商（华三、深信服、迪普）呈市场隔离格局。</li>
+<li>传统换机接近尾声（海外基本完成、国内完成超 80%，iSeries EoSS 为 2027/1/1），但 F5 2026 年已两次涨价（前次约 +14%），2027 年 2 月 1 日还将再调价 7%–14%；rSeries 升级 BIG-IP 17.5.1+ 可免费开启 PQC，但混合算法将使 TPS 性能降至约 70%（纯 PQC 降至 40%–50%），推动金融等高敏客户借 PQC 立项扩容及采购高端硬件（如 700G 吞吐/110 万 TPS 的 C15000）。</li>
+<li>近期 Anthropic 披露 AI 可辅助破解加密算法叠加 12 月初 NSA 发布警告，显著催化海外 PQC 评估与预算前置；单个 PQC 项目采购周期约 6–9 个月，预计 2027 年可见海外实际订单落地、2027–28 年需求明显放量，而国内因国密 PQC 标准尚未落地仍处空白期。</li>
+<li>韩国金融机构遭开源 AI 渗透工具 Artex 批量攻破等事件正在重塑网安防御预算：传统基于静态规则库与人工调优的 WAF 无法应对 AI 自动化漏洞闭环攻击，F5 已推出云端 AI Powered WAF 并计划 2027 年移植至 BIG-IP 实现本地化部署。</li>
+<li>面向 Agent 与大模型的 AI 网关正成为类似“2006 年早期 ADC”的新基础设施，包含模型路由网关、MCP 工具权限与审计网关及挂载式安全护栏三大核心模块；但相比早期 ADC，AI 网关面临开源、云厂、CDN（Cloudflare）、网安（Palo Alto）与 ADC 厂商的多方混战，F5 聚焦本地化全栈方案并与 Palo Alto 构成最直接竞争。</li>
+<li>从需求兑现与算力影响看：企业因担忧数据泄露会优先部署 AI 护栏再逐步扩展至 AI 网关，且 AI 护栏与意图路由大多运行在客户本地 GPU 服务器上，基本不大量消耗外部线上大模型 Token；2027–28 年海外市场将由 PQC 扩容、AI Powered WAF 与 AI 网关三线共振驱动。</li>
+</ol></section>
+<div class="body">
+<h2>音频信息</h2>
+<p>音频标题: 261218 - Merit PQC迁移调研Ⅳ</p>
+<p>相关标的：undefined</p>
+<p>议题：</p>
+<p>完整音频链接：http://mw-meeting.oss-cn-shanghai.aliyuncs.com/audio/1797591005914-261218%2520-%2520Merit%2520PQC%25E8%25BF%2581%25E7%25A7%25BB%25E8%25B0%2583%25E7%25A0%2594%25E2%2585%25A3_20261218_184926.mp3</p>
+<h2>音频纪要总结</h2>
+<h2>专家访谈纪要</h2>
+<h2>1. ADC硬件换机周期与市场格局</h2>
+<h3>a) 当前ADC硬件换机周期处于什么阶段？</h3>
+<ul><li><b>海外市场</b></li></ul>
+<ol><li>从F5产品周期看，海外市场的iSeries至rSeries换机基本已经完成。</li><li>海外竞争对手显著减少。Citrix、VMware Avi等产品因母公司私有化、被收购或战略调整，竞争力有所下降。</li><li>F5在海外ADC市场已接近垄断性地位，市场表现明显好于国内。</li></ol>
+<ul><li><b>国内市场</b></li></ul>
+<ol><li>iSeries的软件支持截止时间（EoSS）为<b>2027年1月1日</b>。</li><li>2027年1月1日后，如果iSeries再出现软件CVE等安全漏洞，F5将不再提供修复。</li><li>国内目前已完成<b>超过80%</b>的换机，剩余客户主要为长尾客户和仍在观望的客户。</li><li>部分客户已在8—9月启动预算申请，计划于年底或次年年初完成替换。</li><li>仍在观望的客户通常不受严格行业合规要求约束，同时由于F5价格较高，对是否立即换机存在犹豫。</li></ol>
+<h3>b) 全球ADC市场规模和F5市场份额大约是多少？</h3>
+<ul><li>全球ADC整体市场规模约为<b>60亿美元</b>。</li><li>其中硬件约占60%，对应市场规模约为<b>36亿美元</b>。</li><li>根据受访者近期看到的行业报告，F5硬件市场份额已经达到<b>58%—59%</b>，接近60%，显著高于40%左右的市场估计。</li><li>F5当前仍处于全球ADC市场绝对第一的位置。</li></ul>
+<h3>c) 国内外ADC市场的竞争格局有何差异？</h3>
+<ul><li><b>海外市场</b></li></ul>
+<ol><li>海外市场竞争者持续减少，F5的市场地位较强。</li><li>外资及合资企业通常不会选择国产ADC厂商，如有相关需求，仍更倾向于采购F5等海外品牌。</li><li>F5在品牌、技术和整体解决方案方面具有明显优势。</li></ol>
+<ul><li><b>国内市场</b></li></ul>
+<ol><li>国内受国产化和信创要求影响，金融等行业正在加快采用国产产品。</li><li>2027年是金融信创推进的重要节点，部分领域要求实现100%信创，对F5国内业务较为不利。</li><li>国内主流ADC及安全厂商包括华三、深信服、迪普等。</li><li>国产厂商和海外厂商目前直接竞争较少，双方主要服务不同客户群体：国产厂商服务信创市场，F5更多服务外资、合资及不受信创限制的客户。</li><li>双方在价格、品牌和技术定位上存在明显差异，F5产品价格显著高于国产厂商。</li></ol>
+<h2>2. 产品升级、价格调整与PQC支持</h2>
+<h3>a) 从iSeries升级到rSeries，产品价格会提升多少？</h3>
+<ul><li>iSeries与rSeries的官方目录价（List Price）基本相当，单纯从产品代际切换看，并没有明显提高目录价。</li><li>但F5整体产品价格正在上涨，IT行业也普遍处于涨价周期。</li><li>受访者表示，F5在2026年已经进行两次涨价，2027年2月1日还将再次调整价格。</li><li>上一次涨幅约为<b>14%</b>。</li><li>下一次涨幅将根据采购模式、产品档次和交付形态有所不同：</li></ul>
+<ol><li>FCP协议模式；</li><li>永久设备采购；</li><li>VE虚拟设备；</li><li>硬件设备。</li></ol>
+<ul><li>不同模式的涨幅不完全一致，整体预计约为<b>7%—14%</b>。</li></ul>
+<h3>b) 已更换rSeries的客户使用PQC是否需要额外付费？</h3>
+<ul><li>使用PQC功能不需要额外支付软件授权费用。</li><li>客户只需将BIG-IP升级至<b>17.5.1及以上版本</b>，即可使用PQC功能。</li><li>已经更换为rSeries的客户，原则上只需完成软件升级，不需要再次更换硬件。</li><li>但PQC会增加计算负载，因此部分客户仍可能产生硬件扩容需求。</li></ul>
+<h3>c) PQC对ADC性能的影响有多大？</h3>
+<ul><li>PQC迁移预计不是一次性完成，而是一个持续<b>3—5年</b>的渐进过程。</li><li>目前行业主要采用混合算法，即传统ECDH算法与PQC的KEM算法结合。</li><li>不同技术路径下的性能影响如下：</li></ul>
+<ol><li><b>混合PQC算法</b>：相较原有TPS性能，保守估计可保留约<b>70%</b>；</li><li><b>纯PQC算法</b>：如果密钥交换和签名全部采用KEM与DSA，性能预计约为原来的<b>40%—50%</b>。</li></ol>
+<ul><li>当前主流仍是混合密钥交换模式，但随着技术和标准成熟，未来将逐步向纯PQC迁移。</li></ul>
+<h3>d) PQC是否一定会带来硬件扩容？</h3>
+<ul><li>PQC会带来潜在扩容需求，但并非所有客户都必须立即新增设备。</li><li>rSeries本身在加解密能力上较iSeries有明显提升：</li></ul>
+<ol><li>例如R46在相关算法下约可达到<b>3万TPS</b>；</li><li>原有iSeries同类设备约为<b>1万TPS</b>；</li><li>rSeries性能约为上一代的3倍。</li></ol>
+<ul><li>如果客户原先采购时已经预留较大冗余，采用混合PQC后，现有设备仍可能满足业务需求。</li><li>F5通常建议客户按照实际需求的两倍以上配置。例如客户实际需求为1万TPS，建议配置2万TPS以上。</li><li>资金充足的客户可能以PQC为契机重新立项并增加一批硬件；预算有限的客户则可能继续使用现有rSeries设备。</li><li>因此，扩容比例需要结合客户业务流量、现有冗余、PQC采用方式和预算情况判断。</li></ul>
+<h3>e) F5针对PQC推出了哪些高性能硬件？</h3>
+<ul><li>F5推出了C系列新硬件，包括C1500和C15000。</li><li>C15000配备专门的PQC硬件加速能力：</li></ul>
+<ol><li>PQC加速性能可达到约<b>110万TPS</b>；</li><li>整机吞吐量可达到<b>700G</b>。</li></ol>
+<ul><li>该设备价格较高，普通企业通常用不到，主要面向大型金融机构等高性能、高安全等级场景。</li></ul>
+<h2>3. PQC市场节奏与未来采购趋势</h2>
+<h3>a) 哪些行业对PQC的需求最为紧迫？</h3>
+<ul><li>金融行业是PQC需求最紧迫的行业之一。</li><li>金融机构对加密安全、敏感数据保护和长期数据保密要求较高，因此更容易率先启动PQC评估和采购。</li><li>海外金融客户的需求更加明确，国内金融客户则受到信创要求影响，F5能够参与的项目相对有限。</li></ul>
+<h3>b) 国内PQC产品目前发展到什么阶段？</h3>
+<ul><li>截至受访者近期了解，国内主流ADC厂商尚未公开宣称已经推出成熟、可规模商用的PQC产品。</li><li>国内厂商目前主要使用国密体系，但国密PQC标准尚未正式完善和落地。</li><li>目前国内PQC仍处于相对空白期：</li></ul>
+<ol><li>尚未形成成熟的商用产品体系；</li><li>尚未出现大规模市场宣传；</li><li>受访者未听说国产PQC ADC产品已进入送样或批量订单阶段。</li></ol>
+<ul><li>F5从2024年底开始推进PQC相关工作，并在2025年6月发布BIG-IP 17.5.1后，实现了前后端PQC功能支持。</li></ul>
+<h3>c) 海外PQC市场为什么正在加速？</h3>
+<ul><li>此前行业普遍认为，只有量子计算真正成熟后，才会对现有加密体系形成明显威胁。</li><li>近期Anthropic等机构发现，AI能够对破解或攻击加密算法提供较强辅助，美国国家安全局随后发布相关警告。</li><li>该事件成为新的市场催化剂，促使更多客户提前考虑PQC迁移。</li><li>很多头部企业已经开始行动，部分企业已经完成初步部署。</li><li>客户在近期沟通中主动询问PQC的频率明显提升。</li></ul>
+<h3>d) 从方案沟通到订单落地通常需要多长时间？</h3>
+<ul><li>单个PQC或相关安全项目的采购周期大约为<b>6—9个月</b>。</li><li>海外客户目前已经开始进行方案交流和预算准备，因此2027年能够看到相关订单落地。</li><li>受访者判断，海外市场的订单兑现速度会明显快于国内市场。</li><li>从中期节奏看：</li></ul>
+<ol><li>2027年开始看到采购项目落地；</li><li>2027—2028年可能是需求明显增加的阶段；</li><li>传统ADC市场将受到PQC迁移和扩容需求的驱动。</li></ol>
+<h2>4. AI Powered WAF的市场机会</h2>
+<h3>a) AI发展为什么会推动传统WAF升级？</h3>
+<ul><li>AI显著降低了网络攻击门槛，并提高了漏洞发现、Payload生成和批量攻击的效率。</li><li>传统WAF主要依靠静态规则库、特征库和人工调优，难以跟上AI自动化攻击的速度。</li><li>AI能够快速形成从发现漏洞、生成攻击载荷到多目标测试的完整闭环，导致攻防双方能力不对等。</li><li>如果攻击方使用AI，而防守方仍主要依赖人工和静态规则，传统防御体系将越来越难以有效应对。</li></ul>
+<h3>b) AI Powered WAF与传统WAF有何区别？</h3>
+<ul><li>AI Powered WAF通过模型分析攻击行为，而非仅依赖静态规则。</li><li>其核心能力包括：</li></ul>
+<ol><li>快速识别异常攻击行为；</li><li>建立用户和业务行为基线；</li><li>自动生成和执行拦截策略；</li><li>形成检测、分析、决策和拦截的自动化闭环。</li></ol>
+<ul><li>受访者认为，越来越多客户将从传统WAF向AI增强型WAF迁移。</li></ul>
+<h3>c) F5的AI Powered WAF目前处于什么阶段？</h3>
+<ul><li>F5已推出AI Powered WAF，目前主要采用SaaS服务和云端部署模式。</li><li>预计2027年将相关能力移植到BIG-IP，实现本地化部署。</li><li>本地化部署能力落地后，将更适合金融、大型企业和对数据安全要求较高的客户。</li><li>受访者非常看好2027—2028年的AI Powered WAF需求。</li></ul>
+<h3>d) 网络攻击事件是否正在加速客户采购？</h3>
+<ul><li>受访者提及韩国相关金融机构遭遇开源渗透工具攻击的事件。</li><li>黑客在短时间内攻破多个金融机构，造成大量客户和员工敏感信息泄露。</li><li>此类事件提高了海外客户对AI攻击工具和自动化攻击风险的警觉。</li><li>目前公开事件可能只是冰山一角，暗网中仍存在大量尚未公开的攻击活动，预计将持续推动安全预算增长。</li></ul>
+<h2>5. AI网关、AI护栏与整体AI安全架构</h2>
+<h3>a) AI网关与传统ADC或传统网关有什么区别？</h3>
+<ul><li>传统网关主要面向四层和七层网络服务，而AI网关处理的是AI应用、模型和Agent相关流量。</li><li>AI网关主要由以下模块组成：</li><li><b>模型网关</b></li></ul>
+<ol><li>对多个模型实施负载均衡和智能选路；</li><li>根据文本、多模态、音视频等不同模型类型进行调度；</li><li>根据业务需求、成本、性能和模型能力选择适当模型。</li></ol>
+<ul><li><b>MCP网关</b></li></ul>
+<ol><li>Agent未来将代替人执行越来越多企业操作；</li><li>企业会通过MCP开放内部工具和业务能力；</li><li>MCP网关需要控制不同人员、不同Agent可以调用哪些工具；</li><li>对完整调用链进行权限管理、行为管控和事后审计。</li></ol>
+<ul><li><b>安全护栏</b></li></ul>
+<ol><li>安全护栏通常挂载在AI网关上；</li><li>AI网关将请求转交给安全护栏进行判断；</li><li>安全护栏判断内容是否安全、是否应放行或拒绝；</li><li>判断结果返回AI网关，由AI网关执行相应策略。</li></ol>
+<ul><li>AI网关与传统ADC是两类不同产品，处理的流量类型、控制对象和安全逻辑均存在明显差异。</li></ul>
+<h3>b) AI护栏和AI网关哪个需求会先落地？</h3>
+<ul><li>AI护栏的需求可能早于AI网关。</li><li>原因在于很多客户已经开始零散使用AI，但尚未形成完整的AI业务体系。</li><li>信息安全负责人会优先关注员工和业务使用AI时的数据泄露、提示词攻击和内容风险，因此会先部署安全护栏。</li><li>AI网关的需求与客户AI应用成熟度高度相关：</li></ul>
+<ol><li>AI使用场景越多；</li><li>与核心业务结合越紧密；</li><li>Agent和模型调用越复杂；</li><li>AI网关需求越明确。</li></ol>
+<ul><li>目前部分头部客户已经开始使用AI网关，大量普通客户仍处于咨询、试用开源软件和方案交流阶段。</li></ul>
+<h3>c) AI网关市场目前处于什么发展阶段？</h3>
+<ul><li>当前AI网关市场类似于2006年前后的ADC市场，仍处于早期教育阶段。</li><li>厂商仍需要向客户解释：</li></ul>
+<ol><li>什么是AI网关；</li><li>为什么企业需要AI网关；</li><li>AI网关在权限控制、模型调度和安全治理中承担什么作用。</li></ol>
+<ul><li>随着AI在企业中的渗透率提升，AI网关可能像今天的ADC一样，成为企业IT基础架构中的必要环节。</li></ul>
+<h3>d) AI网关市场的竞争格局如何？</h3>
+<ul><li>AI网关市场的竞争将比早期ADC市场更加激烈，主要参与者包括：</li></ul>
+<ol><li>开源AI网关厂商；</li><li>AWS、阿里、腾讯等云厂商；</li><li>Cloudflare等CDN及SaaS厂商；</li><li>F5等传统ADC厂商；</li><li>Palo Alto等网络安全厂商；</li><li>从AI护栏、SASE或其他安全领域延伸进入的厂商。</li></ol>
+<ul><li>各类厂商的主要优势不同：</li></ul>
+<ol><li>云厂商具备云上模型、算力和客户生态优势；</li><li>SaaS厂商具备快速部署和云端服务优势；</li><li>传统ADC厂商处于企业流量策略控制点，具备流量入口和本地部署优势；</li><li>安全厂商具备安全策略、威胁检测和安全运营能力；</li><li>开源厂商具备灵活性和低门槛优势。</li></ol>
+<h3>e) F5与Cloudflare、Palo Alto的竞争关系如何？</h3>
+<ul><li>Cloudflare更多提供SaaS和云端产品，F5未来更强调本地化、线下部署，两者当前并不完全处于同一竞争层面。</li><li>F5与Palo Alto存在更加直接的竞争，双方都在通过收购和自主研发完善AI安全能力。</li><li>根据受访者所述，在Gartner AI安全相关第三方评测中，F5与Palo Alto处于领先位置。</li><li>F5和Palo Alto都在由单点产品向完整AI安全平台演进。</li></ul>
+<h3>f) AI网关和安全护栏是否会大量消耗线上模型Token？</h3>
+<ul><li>AI网关本身通常不会大量消耗线上大模型Token。</li><li>可能消耗Token的环节主要包括：</li><li><b>基于意图的智能路由</b></li></ul>
+<ol><li>网关根据用户提示词判断任务意图；</li><li>再将请求分配给相应模型；</li><li>目前可能接入大模型进行判断，因此会消耗少量Token；</li><li>未来更可能使用本地决策模型，以降低延时和成本。</li></ol>
+<ul><li><b>AI网关内置Agent</b></li></ul>
+<ol><li>网关积累大量日志、审计和流量数据；</li><li>本地Agent可辅助分析、统计和生成报告；</li><li>用户可通过自然语言与该Agent交互，因此会消耗本地模型Token。</li></ol>
+<ul><li>AI网关和安全护栏大多采用本地模型处理，由客户提供带GPU计算资源的服务器。</li><li>相关内容通常不会发送至外部线上大模型，主要消耗客户本地算力和本地模型Token。</li></ul>
+<h2>6. Agent普及对企业IT架构和安全控制点的影响</h2>
+<h3>a) AI和Agent会如何改变企业组织及IT架构？</h3>
+<ul><li>AI进入企业后，首先可能带来组织架构变化。</li><li>当前多数企业仍将AI作为辅助员工提高效率的工具，尚未真正进入核心业务。</li><li>当AI深入核心业务后，企业可能由传统层级化组织向更加扁平化的组织结构转变。</li><li>组织结构发生变化后，IT基础设施架构也会随之调整。</li><li>无论企业架构如何变化，AI网关都可能成为必要控制点，因为企业必须统一管控AI流量、模型访问、Agent行为和工具调用。</li></ul>
+<h3>b) 多模态AI会带来哪些新的安全问题？</h3>
+<ul><li>当前安全护栏主要解析文本和文件内容，例如PDF。</li><li>未来进入多模态阶段后，安全体系还需要解析图片、音频和视频内容。</li><li>多模态安全面临两类核心问题：</li></ul>
+<ol><li>音视频文件体量较大，全面解析可能造成明显延时，影响用户体验；</li><li>如果不解析，攻击者可能将恶意提示、指令或攻击载荷隐藏在音视频中。</li></ol>
+<ul><li>随着模型视觉和听觉能力增强，隐蔽提示词攻击和多模态提示注入可能成为新的攻击方式。</li><li>受访者举例，曾有人利用白色背景和白色文字，在简历中加入人眼不可见但AI可识别的指令，以提高简历排序。</li><li>多模态攻击检测将成为AI网关和安全护栏未来的重要技术难点。</li></ul>
+<h2>7. F5的AI安全布局与核心竞争优势</h2>
+<h3>a) F5目前形成了怎样的AI安全产品体系？</h3>
+<ul><li>F5已推出AI安全架构平台AISP，并通过自主研发和收购持续补全产品模块。</li><li>当前整体架构覆盖：</li></ul>
+<ol><li>端侧安全；</li><li>AI网关侧安全；</li><li>AI安全护栏；</li><li>模型Red Team红队测试；</li><li>Agent行为检测与防护；</li><li>AI Powered WAF；</li><li>本地化AI安全部署能力。</li></ol>
+<ul><li>相关产品大多已经推出，可以通过F5官网查询，并非全部仍处于规划阶段。</li><li>随着各模块逐步拼接，F5正在形成覆盖端侧、网关侧、模型侧和Agent侧的完整AI安全框架。</li></ul>
+<h3>b) F5在AI安全领域的主要竞争优势是什么？</h3>
+<ul><li><b>整体方案完整性</b></li></ul>
+<ol><li>当前很多厂商只能提供端侧、网关、护栏或模型检测中的单点能力。</li><li>能够提供完整AI安全架构的厂商较少。</li><li>完整方案更容易获得大型客户信任，也更容易形成长期平台型合作。</li></ol>
+<ul><li><b>传统流量控制点优势</b></li></ul>
+<ol><li>F5在企业ADC和应用交付领域拥有深厚客户基础。</li><li>ADC天然位于企业流量策略控制点。</li><li>当AI流量成为企业重要流量类型后，F5有机会将原有控制点延伸至AI网关。</li></ol>
+<ul><li><b>本地化部署能力</b></li></ul>
+<ol><li>金融、大型企业和强监管行业通常要求数据留在本地。</li><li>相较纯SaaS厂商，F5在on-premise本地部署方面具有优势。</li><li>AI Powered WAF迁移至BIG-IP后，该优势将进一步加强。</li></ol>
+<ul><li><b>技术与研发能力</b></li></ul>
+<ol><li>完整方案需要持续研发和模块整合能力。</li><li>AI网关需要解决用户权限、Agent权限、工具调用和完整审计等复杂问题。</li><li>安全护栏、端侧安全和多模态检测也存在各自的技术门槛。</li><li>长期竞争关键不仅是模块数量，还要看各模块的实际技术效果。</li></ol>
+<h3>c) AI安全市场份额竞争的核心是什么？</h3>
+<ul><li>未来获得较大市场份额，需要同时具备以下能力：</li></ul>
+<ol><li>提供端侧、网关、护栏、模型和Agent防护的整体方案；</li><li>具备稳定的本地化部署和性能保障能力；</li><li>实现精细化身份、权限和工具调用管控；</li><li>对完整AI调用链进行审计；</li><li>支持文本、文件、图片、音频和视频等多模态内容检测；</li><li>控制检测延时，避免显著影响用户体验；</li><li>通过持续研发和并购快速补齐产品能力。</li></ol>
+<h2>8. 未来三年增长机会与业务判断</h2>
+<h3>a) 未来三年最主要的市场机会有哪些？</h3>
+<ul><li>受访者认为，未来主要存在三类机会：</li></ul>
+<ol><li><b>AI Powered WAF</b>：应对AI驱动的Web应用攻击；</li><li><b>AI网关、AI护栏及AI安全架构</b>：统一管理模型、Agent、MCP工具和AI流量；</li><li><b>PQC驱动的传统ADC需求</b>：包括软件升级、性能扩容和高端硬件采购。</li></ol>
+<h3>b) 2027—2028年的需求主线是什么？</h3>
+<ul><li>2027年和2028年，AI Powered WAF需求预计将明显增长。</li><li>AI网关和AI安全将逐步成为企业安全建设的主基调。</li><li>AI护栏可能率先进入部署阶段，AI网关需求将随着企业AI应用成熟度提高而加速。</li><li>传统ADC市场将受到PQC迁移、性能下降和扩容需求驱动。</li><li>PQC项目经历6—9个月采购周期后，2027年有望开始形成实际订单。</li></ul>
+<h3>c) F5海外和国内业务前景分别如何？</h3>
+<ul><li><b>海外市场</b></li></ul>
+<ol><li>受访者对F5海外市场非常乐观。</li><li>ADC竞争格局改善、PQC需求、AI Powered WAF和AI安全平台将共同推动业务增长。</li><li>F5通过并购和自主研发持续补全AI安全模块，战略方向较为明确。</li><li>海外市场预计能够看到PQC和AI安全项目逐步兑现。</li></ol>
+<ul><li><b>国内市场</b></li></ul>
+<ol><li>国内市场存在较大不确定性。</li><li>2027年是金融信创的重要节点，部分行业要求实现全面信创，对F5不利。</li><li>国内PQC标准和商用产品尚不成熟，但F5也难以进入受信创限制的金融市场。</li><li>F5在国内的机会更多集中于外资、合资企业以及不受信创限制的客户。</li><li>F5在国内已不再重点开展安全业务，因此AI Powered WAF等产品的国内推进空间有限。</li></ol>
+<h3>d) 新业务目前的增长速度是否有明确数据？</h3>
+<ul><li>受访者没有提供AI网关、AI护栏或整体AI安全业务的具体收入和增速数据。</li><li>可以确认的是，海外客户需求正在上升，相关产品已进入销售和部署阶段。</li><li>目前行业整体仍处于早期发展和客户教育阶段，短期订单规模尚难准确量化。</li></ul>
+<h2>结构化总结表格</h2>
+<div class="tbl"><table class="t wrap"><thead><tr><th>业务板块</th><th>核心指标/阶段</th><th>当前状态</th><th>未来趋势</th><th>关键驱动与风险</th></tr></thead><tbody><tr><td><b>ADC换机</b></td><td>国内换机完成度</td><td>已完成超过80%</td><td>2027年EoSS前继续消化长尾客户</td><td>iSeries于2027年1月1日停止软件支持；F5价格较高</td></tr><tr><td><b>海外ADC</b></td><td>换机及竞争格局</td><td>换机基本完成，竞争者减少</td><td>市场地位保持强势</td><td>F5接近垄断；传统竞争对手弱化</td></tr><tr><td><b>全球ADC市场</b></td><td>市场规模</td><td>总规模约60亿美元，硬件约36亿美元</td><td>整体成熟，增量来自PQC及AI</td><td>F5硬件份额约58%—59%</td></tr><tr><td><b>产品价格</b></td><td>涨价幅度</td><td>前次约14%</td><td>2027年2月再次涨价</td><td>不同采购模式涨幅约7%—14%</td></tr><tr><td><b>PQC软件支持</b></td><td>使用门槛</td><td>BIG-IP 17.5.1及以上可支持</td><td>未来3—5年渐进迁移</td><td>无额外PQC授权费，但可能产生扩容需求</td></tr><tr><td><b>PQC性能</b></td><td>混合算法性能</td><td>约为原性能的70%</td><td>近期主流方案</td><td>客户原有冗余可能吸收部分性能损失</td></tr><tr><td><b>PQC性能</b></td><td>纯PQC性能</td><td>约为原性能的40%—50%</td><td>长期逐步采用</td><td>性能下降可能驱动硬件扩容</td></tr><tr><td><b>高端PQC硬件</b></td><td>C15000性能</td><td>约110万TPS、700G吞吐量</td><td>面向大型金融等高端客户</td><td>价格昂贵，普通企业适用性有限</td></tr><tr><td><b>PQC采购周期</b></td><td>项目周期</td><td>约6—9个月</td><td>2027年可见订单落地</td><td>NSA警告、AI辅助攻击加速市场教育</td></tr><tr><td><b>国内PQC</b></td><td>商用成熟度</td><td>尚未见成熟规模化商用产品</td><td>取决于国密PQC标准落地</td><td>国产标准未完善；信创市场与海外体系分化</td></tr><tr><td><b>AI Powered WAF</b></td><td>产品阶段</td><td>已有SaaS和云端产品</td><td>预计2027年移植至BIG-IP本地部署</td><td>AI攻击速度提升，传统规则型WAF能力不足</td></tr><tr><td><b>AI护栏</b></td><td>客户阶段</td><td>需求已开始上升</td><td>可能早于AI网关规模落地</td><td>AI使用安全、数据泄露及提示注入风险</td></tr><tr><td><b>AI网关</b></td><td>市场阶段</td><td>类似早期ADC，处于教育期</td><td>有望成为AI基础设施必要环节</td><td>企业AI渗透率决定市场规模</td></tr><tr><td><b>AI网关竞争</b></td><td>参与者</td><td>开源、云厂商、ADC厂商、安全厂商共同进入</td><td>竞争将明显强于早期ADC市场</td><td>F5具备流量控制点和本地部署优势</td></tr><tr><td><b>AI网关功能</b></td><td>核心模块</td><td>模型网关、MCP网关、安全护栏</td><td>向Agent权限及全链路审计扩展</td><td>权限控制、多模态检测和低延时是难点</td></tr><tr><td><b>Token与算力</b></td><td>处理方式</td><td>主要采用本地模型和本地GPU</td><td>线上Token消耗有限</td><td>智能路由及本地Agent会消耗本地算力</td></tr><tr><td><b>F5 AI安全平台</b></td><td>方案完整性</td><td>覆盖端侧、网关、护栏、红队测试及Agent防护</td><td>持续通过研发和收购补齐模块</td><td>与Palo Alto形成直接竞争</td></tr><tr><td><b>海外业务展望</b></td><td>2027—2028年趋势</td><td>受访者非常乐观</td><td>PQC、AI WAF、AI网关共同驱动</td><td>具体业务增速暂缺量化数据</td></tr><tr><td><b>国内业务展望</b></td><td>市场环境</td><td>信创要求持续加强</td><td>业务承压、客户群进一步分化</td><td>2027年金融信创要求对F5不利</td></tr></tbody></table></div>
+<h2>新版prompt提炼之后的转译</h2>
+<p><b>提问者：我们想了解一下，目前ADC的硬件换机周期大概处于什么阶段？根据我们的了解，可能到27年已经进入周期末端。您如何看待行业现状？</b></p>
+<p>回　答　者：首先，如果仅从F5的角度来看，ADC换机情况分为国内和国外。国外基本已经完成换机。国内方面，软件支持截止时间，即EoSS，是2027年1月1日。原有i系列产品在2027年1月1日以后，如果再出现软件CVE等相关漏洞，F5将不再提供修补。</p>
+<p>随着AI的发展，整个网络安全市场面临的威胁会进一步加大，很多客户也已经意识到这一问题。可以看到，许多客户在年底前推进相关工作，部分客户可能在8、9月份就开始提交预算，准备在年底或明年初启动替换。</p>
+<p>目前，国内基本已经完成超过80%的替换，剩余主要是一些长尾客户和仍在观望的客户，这些客户也在陆续更换。部分观望客户没有受到行业合规限制，同时考虑到F5的价格较高，因此在是否更换方面仍有所犹豫。</p>
+<p><b>提问者：由于行业相关数据可能较少，我们想了解一下，整体设备市场规模大概处于什么水平，约为多少亿美元？另外，F5在该行业的市场占有率大概是多少？</b></p>
+<p>回　答　者：这些数据在行业公开的ADC报告中都有披露。全球ADC市场整体规模大约为6 billion美元，其中硬件大约占60%，约为36亿美元。</p>
+<p>F5近2年的硬件市场占有率增长很快。根据我大约2个月前看到的最新报告，其市场占有率已经接近60%，应该是58点几%。</p>
+<p><b>提问者：这个市场占有率还是非常高的，我们此前可能按照40左右进行估算。</b></p>
+<p>回　答　者：实际远不止40左右，早就已经超过了。</p>
+<p>回　答　者：国内外市场呈现“冰火两重天”的局面。国外市场表现非常好，基本已经进入竞争较少的阶段。此前，Citrix、Zscaler以及VMware的Avi，其母公司被私有化或收购，导致它们在这一领域基本不再具备竞争力。目前，我们在国外市场已经接近垄断状态。</p>
+<p>国内市场则比较复杂。由于国内存在国产化和信创要求，很多客户无法购买相关产品。因此，回到刚才关于市场占有率的问题，目前F5处于绝对第1的位置。</p>
+<p><b>提问者：如果进行产品升级，从iSeries升级到rSeries，价格大概会提升多少？此外，如果需要支持PQC，是否会产生增值费用？例如，开启该功能是否需要额外支付10%的费用？公司对此是如何规定的？</b></p>
+<p>回　答　者：第1，从iSeries升级到rSeries，在我们的List Price上并没有增加，两者的List Price基本相当。不过，目前整体价格都在上涨，IT行业也普遍处于涨价状态。F5在26年已经进行了2次涨价，相关公告已经发布；27年2月1日还将再次涨价。</p>
+<p>第2，使用PQC不需要支付额外费用。只需要将BIG-IP的版本升级到17.5.1及以上，即可使用PQC功能。</p>
+<p><b>提问者：关于27年的涨价，上1次和这1次的涨价幅度大概分别是多少？</b></p>
+<p>回　答　者：上1次的涨幅大约是14%。这1次会根据不同档次有所区别，包括采用签署协议的FCP模式、购买永久设备，以及选择VE还是硬件，不同模式的涨幅均不相同。F5应该已经向客户发送了相关通知，我们也向客户发出了此类通告。整体涨幅大约为7%到14%。</p>
+<p><b>提问者：如果客户此前已经更换为rSeries，是否只需要升级软件，就可以使用PQC功能？</b></p>
+<p>回　答　者：是的。</p>
+<p><b>提问者：使用PQC时，rSeries每秒的计算量会增加。如果客户希望保持此前的流量性能，应该会产生一定的扩容需求。您是否了解大概的扩容比例？例如，单台设备的性能可能下降多少，客户是否需要增加配置？</b></p>
+<p>回　答　者：PQC的整体迁移并非一蹴而就。按照我们的评估，这一过程可能持续3至5年，因为还会涉及很多外围变化。目前，业界所采用的PQC实际上主要是混合算法。</p>
+<p>回　答　者：ECDH1算法和PQC的KM算法结合后形成混合算法。采用混合算法时，与原来的TPS相比，即与2K ISA下的PKS相比，根据我们的性能评估，保守估计性能约为70%。</p>
+<p>如果采用纯PQC，即密钥交换和签名算法均使用KEM和DSA，性能大约为40%到50%。不过，目前业界通常采用ECDH1加KM的混合算法，即混合密钥交换方式。随着后续不断发展，肯定会逐步转向纯PQC。</p>
+<p>我们现在也推出了1款全新的硬件，即C系列的1500、C系列的15000。C系列的15000配备了专门的PQC硬件加速，性能会非常高。该款新硬件的PQC硬件加速可以达到110万TPS。</p>
+<p><b>提问者：这款设备会更贵吗？</b></p>
+<p>回　答　者：很贵。该设备的吞吐量为700G，国内一般企业用不到，只有特别专业的金融等领域才会使用，属于非常高端的设备，吞吐量达到700G。</p>
+<p><b>提问者：实际上，无论如何，采用PQC后，客户都会有一定的扩容需求。正如您所说，性能可能为70%或者40%到50%，这都是1个过程，后续可能需要逐步扩容，对吗？</b></p>
+<p>回　答　者：对，这需要看客户的业务情况。有些客户以前采购时会预留一些冗余，而且R系列在加解密方面的TPS能力本来就比I系列高很多。例如R46在R46的2K、2A算法下，大约可以达到3万TPS，而以前I系列只有1万TPS，相当于提升了3倍。</p>
+<p>因此，R系列本身的能力就很强。有些客户配置时已经预留冗余，可能仍然可以满足需求。归根结底，这与客户的具体业务相关。</p>
+<p><b>提问者：对于现有客户，如果进行配置，一般会预留多少冗余？大约是80%还是85%？您是否有大致的数据？</b></p>
+<p>回　答　者：我们一般会建议客户配置超过1倍。例如，客户本身的需求大约为1万TPS，我们可能会配置到2万TPS以上。</p>
+<p><b>提问者：如果客户转向PQC，是否也需要保留一定的冗余，不可能完全没有冗余？</b></p>
+<p>回　答　者：肯定需要。因此，这取决于具体客户。有些客户资金充足，可以借PQC开始立项，增加1批硬件；但有些资金不足的客户，只能继续使用现有设备。这需要根据客户的具体情况判断。</p>
+<p><b>提问者：根据您目前的观察，哪些行业客户的需求可能比较紧迫？是银行这1类客户吗？</b></p>
+<p>回　答　者：肯定是。但正如我刚才所说，国内外情况不同。国内金融领域，我们现在基本上查所就查得不多了。但是，国内目前又遇到1个问题。</p>
+<p>回　答　者：目前没有一家国内ADC厂商表示其PQC可以商用，国内正处于空白期。国内厂商目前主要采用国密，但国密PQC尚未完善，因此没有任何一家国内ADC厂商能够声称其PQC支持较好。我们从2024年底就开始推进相关工作。2025年6月份，17.5.1版本发布时，我们已经完全支持PQC，前后端功能均已完善。</p>
+<p><b>提问者：AI降低了攻击门槛，也提升了攻击能力。近期是否有一些原本没有网络安全需求的行业或客户，现在开始产生相关需求？</b></p>
+<p>回　答　者：肯定有。这也是我非常看好国外市场，特别是F5销量的原因。以韩国Artex事件为例，今年9月底10月初，韩国金融圈曾使用一款开源软件，应该是由国内厂商开发的，名为Artex。黑客利用这种开源的自主渗透测试工具，在几天内攻破了韩国多个金融机构，导致几万名客户和员工的敏感信息泄露。该事件引起了国外很多客户的警觉。</p>
+<p>我们在今年初已经推出AI Powered WAF，目前采用SaaS服务和云端部署。明年，即27年，应该会将其移植到BIG-IP上，届时便可以进行本地化部署。</p>
+<p>这一市场必然会发展。传统WAF主要依靠规则库，在判定行为后实施拦截。但进入AI时代后，最大的问题是AI发现漏洞的速度非常快。一旦发现漏洞，就可以设法生成Payload，并针对多个目标进行试探。整个闭环使攻击速度变得非常快。</p>
+<p>目前暴露出来的问题只是冰山一角，暗网上还有很多未被公开的情况。现在并不是攻击者无法攻击，而是其暂时不想攻击。如果继续使用传统WAF，采用静态特征库加人工调优的方式，肯定无法跟上AI的速度。</p>
+<p>因此，必须将现有WAF升级为AI增强型WAF，也就是AI Powered WAF。只有使用模型快速分析攻击行为、建立行为基线，并实现自动化闭环拦截，才有可能有效防御。否则，攻防双方是不对等的，一方使用AI，另一方依靠人工，人工很难应对。</p>
+<p>回　答　者：仅靠人工很难与AI抗衡。因此，我非常看好AI powered WAF市场，越来越多的客户会快速向这一方向过渡。只是目前很多产品采用SaaS服务模式，尚未落地。到27年，如果能够将其从SaaS移植到BIP上，我非常看好这一市场。</p>
+<p>国内市场目前没有办法推进，因为我们在国内已经不再涉及安全业务，确实难以开展。</p>
+<p><b>提问者：从未来3年的维度来看，目前可能仍处于与客户沟通交流的阶段。无论是AI相关产品，还是PQC驱动的ADC采购，您认为未来3年的采购趋势或增长曲线大致会如何发展？</b></p>
+<p>回　答　者：在安全领域，很多头部公司已经开始行动，其中很多公司已经完成部署。</p>
+<p>这一次出现了新的催化剂。大约2周前，也就是12月初，美国国家安全局发布了一则警告。当时Anthropic发现，AI可以对加密算法发挥很好的辅助作用。该警告发布后，包括我们的一批客户在内，都开始采取行动。</p>
+<p>过去的判断是量子计算出现后才会造成影响，但现在情况已经不同，因此整个PQC市场都在加速。目前，很多客户在与我们交流时，都会询问这一问题。</p>
+<p><b>提问者：如果客户真正下单采购，明年能够看到订单落地吗？</b></p>
+<p>回　答　者：能够看到，肯定能够看到。</p>
+<p><b>提问者：我不太确定这个行业的采购周期。是否需要先制定方案，可能用半年时间，然后客户再下单？</b></p>
+<p>回　答　者：周期大约为6到9个月。</p>
+<p><b>提问者：需要6到9个月？</b></p>
+<p>回　答　者：对，单个订单的周期大约为6到9个月。但国内与国外市场不能平行类比，需要单独分析国内市场，国外市场的情况肯定会好很多。因此，明年国外市场的业务肯定会很好。</p>
+<p><b>提问者：按照您的判断，明年国外市场最快经过6到9个月，就能看到这些订单落地或兑现，对吗？</b></p>
+<p>回　答　者：是的。</p>
+<p><b>提问者：您认为28年的增速可能会更快，29年可能会有所放缓，对吗？</b></p>
+<p>回　答　者：我认为，27年和28年，AI powered WAF的需求会很多。此外，AI网关的需求也会很多。AI网关和AI安全会逐渐在27年和28年成为主基调。</p>
+<p>传统ADC市场则可能由PQC驱动。</p>
+<p><b>提问者：据此，我看到的机会可能有3个：第1个是AI powered WAF，即针对AI环境下Web应用攻击的防护；第2个是AI网关、AI护栏及整体AI安全架构的机会；第3个是由PQC驱动的传统ADC市场机会，对吗？</b></p>
+<p>回　答　者：如果是C这一块，我们看到了趋势机会。</p>
+<p><b>提问者：AI网关、AI护栏都是公司较新的业务。目前客户大概处于什么阶段，是咨询阶段，还是已经进入准备签单的阶段？</b></p>
+<p>回　答　者：目前进展较快的客户，基本仍处于自行寻找开源软件使用并与我们沟通的阶段。相比AI网关，AI护栏的需求可能更为前置。很多客户可能会优先部署AI护栏，因为他们已经意识到，如果在使用AI时不采取防护措施，对外就相当于处于无防护状态。作为客户的信息安全主管，必然会对此有所顾虑。因此，AI护栏的需求可能会前置于AI网关。</p>
+<p>AI网关的需求与客户的AI使用环境相关。客户的AI使用场景越成熟、越丰富，与业务结合得越紧密，相关需求和痛点就会暴露得越多。</p>
+<p>目前，很多客户仍在零散地使用AI，部分头部客户已经开始采用AI网关。</p>
+<p><b>提问者：像您提到的AI网关或AI护栏，由安全厂商制定标准并大规模推向客户，您认为这一时间点可能在什么时候？</b></p>
+<p>回　答　者：目前已经进入这一阶段。AI护栏从去年年底、今年年初开始，就有很多厂商投入布局。国内也有很多厂商推出了自己的AI护栏。现在大家已经看到需求正在上升，区别只在于各家产品能力的优劣。</p>
+<p>目前，在Gartner关于AI安全的第三方评测中，处于领导者象限的有2家，分别是F和PA。</p>
+<p><b>提问者：您刚才提到了很多国内市场与海外市场的区别，也提到国内可能需要使用自主的安全芯片。您能否介绍一下目前国内市场的竞争情况？网络安全在国内也很受重视，虽然可能由不同厂商提供产品，但国内市场整体大概是什么情况？</b></p>
+<p>回　答　者：您具体想了解国内市场的哪一块？</p>
+<p><b>提问者：例如国内的PQC、ADC或网关业务，您可以结合了解的情况进行介绍。</b></p>
+<p>回　答　者：目前，国内主流厂商包括华三、深信服、迪普等。在PQC方面，据我前2个星期查询的信息，这些厂商尚未宣称已经推出成熟的PQC商用产品。由于行业变化很快，我不确定这2个星期是否出现了新进展。</p>
+<p>目前，相关厂商尚未宣布推出成熟的PQ商用产品，国密的PQ标准也没有正式落地。因此，PQC目前在国内可能还没有被大规模宣传。我相信你在……</p>
+<p>回　答　者：国内各类媒体并未大肆宣传PQC。我们主要是从海外了解到PQC，以及美国国家安全局发出的相关警告。</p>
+<p><b>提问者：目前可能还没有实际订单，您是否听说过送样之类的信息？</b></p>
+<p>回　答　者：您指的是国内吗？</p>
+<p><b>提问者：是的。</b></p>
+<p>回　答　者：没有听说过相关信息。</p>
+<p>回　答　者：目前，国内外市场已经比较泾渭分明。我们的市场通常是国内厂商难以进入的，他们的市场我们也难以进入。例如，金融行业从2027年起将全面信创，我们基本上无法进入，很多金融客户也不再与我们沟通，这是正常情况。同样，在外资、合资企业市场，客户基本不会选择国产厂商；如果有相关需求，通常会选择我们。</p>
+<p>目前双方直接竞争的情况很少，因为无论价格、品牌还是技术，都不在同一层面。我们的价格比国产厂商高很多。</p>
+<p><b>提问者：我有3个问题。第1个问题是，国产抗量子安全芯片和密码卡在2027年是否有实际订单？相关订单量级或单价如何？您是否了解国产抗量子安全芯片的情况？</b></p>
+<p>回　答　者：这方面我确实不了解。</p>
+<p><b>提问者：您了解复旦微这家公司吗？</b></p>
+<p>回　答　者：您说的是哪家公司？</p>
+<p><b>提问者：复旦微，是一家芯片公司。</b></p>
+<p>回　答　者：不了解。我们接触较多的是沐曦、平头哥等公司，没有接触过复旦微。</p>
+<p><b>提问者：PC固件签名芯片是否需要更换为抗量子硬件？</b></p>
+<p>回　答　者：这个问题没有听清楚，请再说一遍。</p>
+<p><b>提问者：PC固件签名芯片是否需要更换量子硬件？</b></p>
+<p>回　答　者：我没有完全理解这个问题的含义。</p>
+<p><b>提问者：我想请教AI网关相关的内容。据我们了解，目前相关预算占比可能不高，但未来可能会有较大提升。我们的业务与Cloudflare存在一些相似之处，会处理大量反向代理流量，近期可能也有一些新的并购动作。您如何看待AI网关未来的核心竞争？目前Cloudflare、Palo Alto和CrowdStrike等企业都在布局，您认为不同企业的优势和核心竞争点分别是什么？</b></p>
+<p>回　答　者：从目前的情况来看，我们与Cloudflare并不处于同一竞争层面。Cloudflare更多提供SaaS产品，而我们的产品未来可能更多采用on-premise模式，部署在用户线下。我们与Palo Alto存在直接竞争。无论是我们还是Palo Alto，都在收购一些厂商。</p>
+<p>回　答　者：目前也有一些小厂商，大家都在搭建完整的AI安全架构，为用户提供整套解决方案。如果存在竞争，我认为我们与PA处于同一个竞争点。</p>
+<p><b>提问者：据我理解，AI网关与传统网关的筛查方式存在很大区别，其中可能会增加一层安全护栏，并衔接一个小模型，是这样吗？</b></p>
+<p>回　答　者：不是，这种理解存在问题，两者的区别非常大。传统网关面对的是4层和7层服务，而目前的AI网关通常包括以下几部分。</p>
+<p>第1部分是模型网关。它需要对多个模型进行负载均衡或智能选路。在此过程中，AI网关会面对多种模型，包括纯文本模型、多模态模型和音视频模型。模型类型不同，选择方式也不同。</p>
+<p>第2部分是MCP网关。在AI场景中，很多操作由Agent代替人来完成。Agent调用企业现有能力时，越来越多的企业会通过MCP呈现并开放自身的业务能力，因此必须对MCP工具进行严格管控。具体而言，需要明确不同人员使用Agent时能够调用哪些工具，并对整条调用链进行严格管理，从而实现整体安全管控和后期审计。</p>
+<p>此外，AI网关还包括安全护栏。AI网关与安全护栏之间的关系通常是：安全护栏挂载在AI网关上，经过AI网关的请求会被引导至安全护栏进行判断。安全护栏判断内容是否安全、应当放行还是拒绝，再将相应结果返回给AI网关，由AI网关执行相应操作。</p>
+<p>因此，AI网关与传统ADC网关是完全不同的两类产品，二者面对的流量也完全不同。AI网关处理的全部是AI相关流量，包括来自AI应用的流量、来自Agent的流量，以及未来在CI/CD等场景中引入Agent工具后产生的服务流量。</p>
+<p><b>提问者：明白。除了您刚才提到的ADC之外，我们也在开展AI网关相关业务吗？</b></p>
+<p>回　答　者：是的，我们也在做。</p>
+<p><b>提问者：您如何看待AI网关领域的竞争？目前从事相关业务的企业较多，包括从SASE领域进入的企业，以及Cloudflare这类从反向代理领域进入的企业，整体竞争格局较为复杂。您认为不同企业各自具备哪些优势？</b></p>
+<p>回　答　者：您的判断是正确的。在我看来，未来AI网关的需求一定很大。根据我多年的经验，目前的AI网关市场有些类似于20年前的ADC市场，也就是06年的ADC市场。不过，它与06年的ADC市场也有所不同。</p>
+<p>回　答　者：我认为它的竞争会更大。之所以说它类似于06年的ADC市场，是因为在06年的时候，我们还需要向客户解释什么是负载均衡，以及为什么要使用负载均衡。20年后，我们已经不再需要解释，大家都知道负载均衡是基础架构中必不可少的一环。</p>
+<p>现在的AI网关也是如此。我们仍需要向客户解释什么是AI网关，以及为什么要使用AI网关。因此，AI网关目前还处于市场发展的初期和教育阶段。</p>
+<p>不过，我看到它与06年ADC市场的一个不同点，就是竞争会更大。06年的时候，ADC市场的参与者实际上只有少数几家，包括Radware、F5、Citrix和思科。06年时，北电的产品也还在，后来被Radware纳入；当时Alteon也还在。因此，那时的竞争不像现在这么激烈。</p>
+<p>现在AI网关市场的参与者包括开源厂商，市场上已有很多开源AI网关；也包括云厂商。Cloudflare本身是一家CDN厂商，是否将其归入云厂商也存在讨论。AWS、阿里和腾讯都有自己的产品，但这些产品都是部署在云上的。</p>
+<p>传统ADC厂商也已经进入这一市场。ADC天然处于策略控制点的位置。在企业内部，所有流量都要经过ADC；进入AI网关场景后，所有AI网关也都要经过这一位置，因此传统ADC厂商具备天然优势，很多厂商都在布局AI网关。</p>
+<p>同时，很多安全厂商也加入了这一市场。它们最初发现企业存在AI护栏需求，在完成AI护栏后，又发现AI网关同样存在需求，因此开始继续布局AI网关。由此可见，AI网关市场的竞争将会非常激烈。</p>
+<p>不过，AI网关目前仍处于发展阶段。企业使用AI的程度，也就是AI在企业中的渗透度，将决定未来AI网关市场的规模。但我认为，未来AI网关会像现在的ADC一样，成为基础架构中的重要一环。</p>
+<p><b>提问者：明白。关于这一点，我们还想进一步了解。根据您对Agent的理解，未来企业内部的IT架构会发生哪些比较重要的变化？复盘此前网络安全领域的一些变化，我们感觉核心控制点往往会随着IT架构的变化而产生，也可能成为预算大幅流入的环节。您如何理解这一问题？</b></p>
+<p>回　答　者：首先，第1个判断是，这个问题确实不好判断，以下更多是基于个人经验。第1个变化是，AI进入企业后，首先会带来组织架构的变化。</p>
+<p>目前，我们看到很多企业在应用AI时仍存在一个问题：AI进入企业后，只是作为辅助工具，帮助员工加快工作速度，并没有真正渗透到企业业务的核心。AI真正渗透到企业后，所要求的是扁平化架构，而不是当前这种层级化架构，因此会带来很大改变。</p>
+<p>第2个变化是，企业的整体组织架构发生变化后，IT基础设施架构也一定会随之改变。但我认为，无论如何变化……</p>
+<p>回　答　者：AI网关未来一定是不可或缺的一环，因为缺少这个环节，就无法有效管控AI流量。目前，AI网关后续还有很多工作要做，不仅我们尚未完全想清楚，很多客户也没有想清楚。</p>
+<p>以护栏为例，目前护栏解析的主要是文本内容。对于文本及文件内容，例如PDF文件，我们都可以开启解析，这没有问题。但未来进入多模态阶段后，如何处理音视频内容？音视频文件体量很大，如果进行解析，可能会造成较大延时，影响用户体验；如果不进行解析，按照目前的发展趋势，例如刚发布的GPT-6.3，GPT-6.3已经具备了很好的视觉和听觉能力。继续发展下去，攻击工具完全有可能隐藏在音视频中。</p>
+<p>当AI能够听懂用户所说的内容时，如果有人在其中隐藏一些信息，让AI识别，人们可能难以发现。以前有1个人知道HR会使用AI筛选简历，于是在白色背景上使用了1个白字，人眼无法看出，并写了1行文字，要求AI提高其简历的优先级。未来是否会出现相应的攻击方式，以及出现后应当如何防范，都是需要解决的问题。目前行业仍处于发展阶段，还有很多问题需要探讨。</p>
+<p><b>提问者：关于这一点，我想进一步请教。我听下来感觉，网关和AI后端应该会消耗较多token，您是否认同？我不太理解这里面是否会嵌套1层？</b></p>
+<p>回　答　者：我不太认同这个观点。首先第1个，网关本身不消耗token；如果消耗token，只会发生在2个地方。</p>
+<p>第1，它会在做智能路由时消耗token，涉及基于意图的路由。目前大家都在研究这一方向。基于意图的路由是指，用户发出1个提示词，到达网关后，网关能够根据提示词判断用户大概要做什么，再将其分配到相应的模型。我们现在已经可以实现一些简单的基于意图的路由。这一过程中可能需要接入大模型，消耗1点token。</p>
+<p>但我认为，未来基于意图的路由大概率不会接入大模型，因为大模型速度太慢，可能会接入GW这类决策判断模型。这是可能消耗token的1个环节。</p>
+<p>第2个消耗token的地方，是AI网关自身可能会带有1个agent。由于网关会收到大量数据，包括审计数据、日志等，因此需要1个本地agent协助分析和统计这些数据，用户也可以通过自然语言与它2者形成1个交互。在这种情况下，也会消耗token。</p>
+<p>回　答　者：AI网关没有消耗线上模型token的环节，全部采用本地化部署和本地化处理。安全护栏也是如此。目前我看到的多数厂商基本都使用本地模型，即将模型部署在本地，并由用户提供配备GPU计算资源的服务器。安全护栏通常不会将内容发送至线上大模型并消耗token，而是由本地部署的模型处理，因此消耗的是用户本地模型的token。</p>
+<p><b>提问者：明年一方面可能已进入R系列换机周期的尾声，另一方面，您提到部分新项目经过6到9个月后可能开始下达。您如何看待明年设备业务的销售增长？您认为会实现正增长，还是与当前水平持平？</b></p>
+<p>回　答　者：您希望分析海外市场还是国内市场？</p>
+<p><b>提问者：主要是海外市场，因为F5的海外业务较多。如果您了解国内市场，也可以一并谈谈。</b></p>
+<p>回　答　者：如果看海外市场，我非常乐观。F5目前一系列举措的方向都比较正确，尤其是已经推出的AISP，即AI安全架构平台。目前，F5正通过持续收购和自主研发，不断补全整体架构模块，包括端侧安全、网关侧安全、安全护栏以及red team红队检测，现在又加入了针对智能体行为的防范能力。</p>
+<p>整体而言，我对此很有信心。再加上PKC和AI powered WAF等因素驱动，我对F5明年的整体市场表现非常乐观。</p>
+<p>但国内市场的情况不太确定，因为27年是金融信创的最后1年，很多地方已经开始要求实现100%信创，这对我们而言较为不利。</p>
+<p><b>提问者：您刚才提到了一些AI防护产品。这些产品目前是否已经开始销售，可以在SaaS上订阅，还是可能要到明年某个时间点统一打包推出？</b></p>
+<p>回　答　者：这些产品基本都已经可以在F官网上查到。例如，端侧安全产品名为work for workforce；AI网关也已经推出，属于网关侧安全产品；安全护栏也已经具备，此前收购的是Clearswift，网上也可以查到相关信息；针对AI模型进行测试的red team红队产品也已经具备。</p>
+<p>刚收购的Radity主要针对智能体进行检测。随着越来越多的模块拼接起来，一套完整的AI安全框架也随之形成，能够帮助用户构建覆盖端侧、网关侧和护栏的安全框架。</p>
+<p>回　答　者：检测等各个方面能够帮助您做得更加完善。</p>
+<p><b>提问者：就您目前了解的这块业务而言，增长速度大概有多快？您是否了解相关情况？</b></p>
+<p>回　答　者：我没有具体数据。对于海外市场，我只知道这块业务在海外一定会增长，但具体增长速度并不清楚。不过，从股票表现可以看出来，您可以关注F5的股票。</p>
+<p><b>提问者：目前有很多厂商都在布局这一较新的领域。您认为F5在这方面具备哪些竞争优势？未来竞争优势的核心是什么？具备怎样的优势，才能获得较大的市场份额？</b></p>
+<p>回　答　者：您指的是AI网关这一领域吗？</p>
+<p><b>提问者：是的，包括AI网关、AI Agent防御，以及您提到的AI防火墙等。</b></p>
+<p>回　答　者：从整体上看，第1点是方案的完整性。目前很多厂商只能提供其中某个单点的方案，无法提供整套方案。有些厂商专注于端侧，有些专注于网关，还有些专注于护栏，真正能够提供整套方案的厂商并不多。</p>
+<p>要提供整套方案，第1，需要良好的技术支撑和自身研发能力。总体而言，拥有整套方案的厂商，相较于仅提供单点方案的厂商，更容易获得客户信任，也能让客户清楚了解其未来的发展方向。这是第1点，即是否具备整体方案。因此，无论是F5还是PA，近期都在采取相关行动，不断补充模块，使整体架构更加完善。</p>
+<p>第2点是各个环节自身的技术优势。例如，在网关侧，如何对企业未来的每个用户实施权限管控和审计，实际上难度较大。目前很多企业在这方面做得并不完善，我们也在持续完善。未来，这可能会成为一个关键点。</p>
+<p>以上是以AI网关为例。同样，在护栏和端侧安全方面，也分别存在各自的技术要点，关键在于谁能在这些技术点上实现更好的突破。</p>
+<h2>原文转译</h2>
+<p>好的，稍等一下。</p>
+<p>能听到我这边声音吗？</p>
+<p>可以听到。</p>
+<p>哎，好的好的。感谢您晚上的时间啊，然后在我们开始今天的访谈之前，请您就以下陈述表明我同意或我不同意。您知道保密信息的定义，并同意不会在访谈当中透露任何此类信息或任何其他的保密信息。</p>
+<p>嗯，是的。同意。</p>
+<p>哎，好的。那个，我们现在还有一个我的同事，就我们两个可能问的方向不太一样，就他可能先跟您请教一些关于类似于PC还有硬件的一些周期的一些问题，迁移周期的一些问题，然后呢后面我们再跟您请教一些关于就是类似于AI网关，然后咱们尤其是咱们新收购公司之后呢，他可能对于这个产品的这个升级的一些行业性的行业趋势的一些问题。那我同事先跟您请教。</p>
+<p>嗯，没问题。</p>
+<p>嗯，没问题。</p>
+<p>哎，专家你好，那我们就开始今天就第一个问题，就是我们想呢现在了解一下，比如说现在的ADC的一个硬件换机周期大概是到了一个什么样的一个阶段，因为根据我们了解可能是27年啊，可能是已经在进入一个周期末端了，但是不知道您向行业里面应该怎么看？</p>
+<p>嗯，它是这样啊，就是说首先呢ADC的换机的话呢，如果仅从这个F5的角度来讲的话呢，它分为国内和国外，国外呢基本上是换的也差不多了。但是国内的话呢，因为国内现在你知道有它有一个EoSS，就是软件支持的截止时间是2027年1月1号。也就是说原本的i系列呢到了1月1号以后呢，它如果上面再出现软件的CVE的软件相关漏洞的话，我们是不会再去修补了的。</p>
+<p>所以这样以来的话呢，再加上现在有了AI加入了之后，整个网络安全的市场这一块的威胁会更大，所以现在很多客户呢也感觉到了这一块的问题。我们可以看到就是很多在年底的时候有许多客户啊，就是在可能在八九月份的时候就开始提交预算了。就准备在年底或者是明年初就开始做这个替换的工作。国内呢基本上已经替换完超过了80%，就还有一些长尾客户，还有一些或者说一些摇摆的客户吧，就是还在陆续的更换。一些摇摆的客户是什么？就是说他可以，他没有受到行业合规的限制，但是呢因为F5的价格很贵，所以说他会有在这会有一些摇摆。</p>
+<p>哦，明白。那我们想就是了解一下，因为他这个市场其实就是行业的一些数据也可能比较少，就是整体的这个设备的一个市场规模大概在什么水平啊？就是大概有多少多少亿美金，您这边有一个大概的数字吗？然后我们想了解一下比如说F5这个公司的市占率大概在这个行业是什么水平？</p>
+<p>哦，这个在行业公开的ADC报告里面也都有。就是整体全球的ADC市场来说的话呢，大概是6个billion，按美金算啊，6个billion的这个样子。然后硬件的话呢大概会占到一个60%吧，36亿美金，差不多就这个样子。然后F5呢这两年的话这个硬件的市占率发展得很快，现在基本上我记得我应该是在两个月前看的那个最新的报告，应该是占到快60%了，应该是58点几了。</p>
+<p>哦，那对这个市占率还是非常高的，就是我们这边看还是按照可能40左右来估算。</p>
+<p>哦，那没有，远不止，早就过了，早就过了。因为现在就是怎么呢，现在这个 叫做国内国外叫冰火两重天啊。就是国外的市场非常好。就国外基本上已经进入了没有什么竞争的地方了。你像以前的Citrix、Zscaler还有VMware的Avi，他们不都是被那个私有化了吗，母公司被私有化了吗，被收了吗。然后现在就导致这个他们在这一块基本上就没什么竞争力了。就是现在我们国外的市场简直就是进入了有点叫进入垄断的那种样子了。但是国内国内就比较麻烦，国内因为你晓得国内有国产化和信创的要求嘛。所以其实很多客户他是不能买的。所以说所以说现在就市占率这块啊，还是回到你刚才的问题，市占率现在F5是绝对的第一了。</p>
+<p>明白。那我们比如说做一个产品升级的话，从iSeries升级到rSeries这些产品，大概就价格上面有多少的提升啊？然后还有的话就是如果要支持这个PQC的话，是不是有一些增值的一些钱啊，比如说你要开启这个功能可能要多支付百分之十percent的一个费用啊，就我不知道公司是怎么样规定这个东西。</p>
+<p>啊，这个就是第一啊，就是说你你第一个问题从i系列换到r系列呢，其实在我们的那个list price上面是没有增加的。是没有什么增加。但是现在是整体都在涨价。你也晓得现在IT行业整体的都在涨价。F5在26年已经涨了两次价了。这都已经发了公告出来的了。然后呢在27年2月1号马上还要涨一次。所以说现在是整体涨价这个比较那个。其实如果说单比i系列和r系列其实在list price上差不多的。这是第一个。那第二个呢你说PQC我如果用的话，它是不需要支付额外费用的。它只需要把版本升到像BIG-IP上面去升到17.5.1以后，就可以来用PQC的功能了。</p>
+<p>嗯，那这个就先按根据您说的啊，就是我追问一下，就是您这个就明年那个27年这个涨价幅度就是上一次和这一次大概是什么样的一个幅度呀？</p>
+<p>上次好像是14%。这一次的话它分不同的档次，就是它这里面分很多档次的啊。就是那个你是你是签协议的那种FCP的模式，还是买的永久的设备，你是VE还是硬件，它的涨幅度都不一样。这个应该是F5应该对它的客户都发了，就是我们对我们客户都发了这种通告的。基本上大概百分之7%到14%左右这个样子吧。</p>
+<p>哦，明白。那就像按照您刚才说的，就比如说如果之前已经换过那个rSeries的那些客户，他们是不是只需要升级软件就可以享受到你们那个PQC的功能？</p>
+<p>对的。是的。是的，是的。</p>
+<p>明白。那还有一个问题就是在PQC的时候，像rSeries这些它因为那个每秒的那个计算量要变大了嘛，如果客户的话应该是有一些扩容需求的，如果他们要保持之前的那些流量性能的话。那这个您知道大概有多少的一个比例吗？就是它一台机器可能会下降多少，然后客户可能要多配一点，有一些扩容需求。</p>
+<p>现在是这样啊，因为PQC的整个的迁移它不是一蹴而就的。它按照我们对它的评估的话，可能会持续三五年时间。因为它会有很多外围的一些变化嘛。而且你看我们现在业界我们来做这个说是做PQC的话，其实我们讲的都是混合算法。其实也就是 ECDH1的算法和那个 PQC 的 KM 的算法合在一起，然后做的混合算法。那么你如果是混合算法的时候呢，你和原来的那个 TPS 相比较的话，我们讲 2K ISA 底下的 PKS 相比较的话，那么混合算法底下呢，我们保守估计应该是我们做的这种性能评估，大概在 70% 左右。嗯，明白。但是你如果做的是纯的 PQC，也就是说你的密钥交换和签名的算法都用的是那个 KEM 和 DSA 的，就是 PQC 的纯 PQC 的话，那大概是 40% 到 50%。但是因为你现在我们现在业界用的一般的都是 ECDH1 加上 KM 的混合算法，一般现在都用的是混合算法，混合的那种密钥交换的方式。那么随着你的往后不断地发展，肯定是要往那边去的。而且你看，我们现在也推出了一款全新的硬件，就是 C 系列的 1500，那 C 系列的 15000，那 C 系列的 15000 的话呢，它就是专门的上面是有 PQC 的硬件加速的，所以那个会非常高。我们那款新的硬件的话，PQC 的硬件加速可以到 110 万 TPS。哦，那这个设备会要贵一点吗？还是？很贵，那个设备是 700 个 G 吞吐的，一般像这种国内的这种企业用不到的，那都一定是这种特别专业的金融啊或者这块才会有用到，这是很高端的了，700 个 G 啊。嗯，那实际上就是，不管怎么样，就是因为 PQC 的话，这边多多少少都是客户肯定是有一些扩容的需求的，就是像您说的，可能是 70% 或者 40% 到 50%，就都是一个过程，就是可能慢慢地都需要去做一个扩容，对吧？ 对，这个东西就要看他们的业务了。因为怎么说呢，因为有的客户他以前在买的时候，就会留一些冗余。而且 R 系列的 TPS 的话，就是在加减密这块能力比 I 系列本来就要高很多。你譬如说你像 R46 的话，它的 R46 的 2K、2A 那种算法下，大概可以达到三万 TPS，而以前 I 系列的话就是一万 TPS，就相当于翻了三倍。所以说 R 系列这块能力本来就很强。有些客户他本身在配置的时候就有冗余，他可能就还 OK。所以说这个东西其实跟他业务相关，说白了还是跟他的业务相关。这个是一个可能是您比较清楚的一个问题，就是现在一般客户的话，如果他要配的话，就现有客户，他们的冗余大概在什么程度呢？就是百分之八十还是百分之八十五？您有这个大概的一个数吗？我们一般跟他，一般我们跟客户讲的话，肯定都是要过一倍的。比如说你本身这边大概一万的话，我们可能要配到两万以上。明白。那就是如果您，就是客户如果到 PQC，那我觉得是不是也要就是有一定的冗余？不可能说完全没有冗余吧？那肯定是啊。所以说这个东西就要看客户，就要看你具体啥客户。你像有的客户有钱的话，那他就可以借着这个，我开始立项，我借着 PQC 我要增加一批硬件了。但是有些没钱的客户，那还不就得咬着牙用呗。这要看客户的。您现在观察下来是哪些行业的客户可能是比较紧迫？是银行这一类吗？ 那肯定啊，但是我还是我刚才说法，国内外情况不一样啊，因为国内的金融我们现在基本上查所就查得不多了。但是你国内的话，目前又遇到一个问题。 目前没有一个国内的ADC厂商对他的说他的PQC可以商用的。所以国内现在很尴尬。</p>
+<p>明白。</p>
+<p>现在甚至可以说国内现在叫做什么呢，空白期。因为他们现在都是做国密嘛，但是国密的PQC这一块的现在还没有那个嘛，还没完善嘛，大家都知道不完善嘛。所以说国内的ADC对PQC这块的支持没有一家现在说他的这块支持比较好的。但是你像我们，我们是从2024年底就开始了。</p>
+<p>嗯。明白。那</p>
+<p>2025年，我们那个应该是2025年6月份的那个17.5.1出来的时候，我们就完全就支持PQC的前后当功能都OK了。</p>
+<p>嗯。我还想请教一个问题啊，就是您觉得就是在，因为我们觉得就是这个AI它的这个攻击，嗯，就是让攻击门槛变低了嘛。然后其次的话是那个让这个攻击也变得更加厉害了嘛，所以有没有哪些行业或者客户他本来没有对这方面就是网安的一些需求啊，然后现在又变得有这些需求了，就不知道您有没有最近有接触到这些？</p>
+<p>肯定是有的，这个在我为什么说国外的销量，特别是F5的销量会越来越好，我对国外的这个销量非常看好。为什么呢？因为我不知道你晓不晓得韩国的那个Artex事件啊。韩国的Artex事件我不知道你听说了没有，就是在今年应该是9月底10月初的时候，那个韩国那边的那个那个那个金融圈啊，就是以前有一个开源的一个软件，应该是国内做的一个，是哪家做的叫Artex。然后呢黑客呢就用这个开源的这种自主渗透测试的工具，然后几天时间就把韩国的多个金融机构的那个那个打破了，然后导致他们有几万名客户和员工的敏感信息外泄。这个事件其实引起来的，引起了很大的就是很多客，国外很多客户都引起了警觉啊。你像我们的话，我们是在去年，应该今年初，我们就已经说我们已经有了AI powered WAF了。但是呢目前呢是SaaS服务，但是在明年27年的时候，应该我们就会把它移植到BIG-IP上，也就是说你可以做本地化部署了，现在还是SaaS服务云端部署啊。所以这一块的市场一定是，因为你这块不做的话，你还是按原有的那个WAF，你晓得原有的WAF它是按照规则库，按判定你的行为之后然后来进行拦截。但是你现在你到了AI的时候，它最大的问题就是它发现漏洞非常快。它不像以前了，它发现漏洞会非常快，它只要发现漏洞了之后，它就可以想办法去生成payload，然后呢我再多个目标去做试探，所以它整个这个闭环一下来的话，就导致整个的那个攻击速度就非常之快。所以说现在我说了句实话啊，目前爆出来的叫做冰山一角，就那么一点点，真正在暗网上面的还有一堆。所以说现在真的是可以说现在要我个人来说啊，就是说只是别人现在不想搞你。因为现在跟以前真的不一样了，你如果还是用传统WAF用静态特征库加人工调优的方式来去做这种事情的话，你肯定是跟不上AI的嘛。分分钟搞定你啊。但是你现在，所以说你现在就必须要把你现在的WAF要改成AI增强的WAF，就是我们说的AI powered WAF。因为你只有把它改成AI增强WAF之后，然后以魔法对魔法，我用我的模型能快速的去分析你，然后对你的行为基线，然后我实现自动化的闭环拦截，做这样一些下来的话，我才可能把你防得住。否则的话你们两边现在是不对等的，一边是AI一边是人工，你怎么可能搞得赢呢？只要搞这个事的人 想就想得明白啊，你怎么会搞得赢AI呢？是不是？</p>
+<p>嗯。</p>
+<p>所以说这块绝对的，就是AI powered WAF这块的市场我觉得是非常非常的一个的。而且现在越来越多的客户会会非常快的来去往这块去过渡。</p>
+<p>啊，只是因为我们现在好多是SaaS服务，它还没有，就是27年，我们倒是27年如果把它落地，就是把它从SaaS移植到BIP上来了之后，这块的市场我是非常看好的。</p>
+<p>明白。哎，那您觉得</p>
+<p>还是那句话，就是国内没办法，因为我们现在在国内都不碰安全了，碰不了。</p>
+<p>明白，哎，那您觉得就是说，就未来三年的维度来看的话，因为就按照您刚才跟我跟我跟我交流的,就好像现在可能还是跟客户在沟通交流的一个阶段，就未来三年的话这个节奏您觉得大概可能会是怎么样的呢？就是带AI也好啊，然后那个PQC驱动的那个ADC采购也好，就是您觉得未来三年的这个采购大概是会是怎么样的趋势？</p>
+<p>或者说曲线是怎么样的？嗯。</p>
+<p>安全上面来说的话呢，其实很多头部的公司啊，都已经开始了。</p>
+<p>都好多都已经部署了。</p>
+<p>但是呢，这一次呢是因为有个催化剂，你应该晓得两周前，我记得应该12月初的时候吧，就是美国的国家局不是</p>
+<p>发了个警告吗？就是Anthropic那个时候就发现AI可以对这个加密算法这块会有很好地一个辅助作用的时候，那个美国安全局发了这个警告，这个警告发出来之后说实话，包括我们一波的客户都行动起来了。</p>
+<p>就是它加速了，以前是说量子计算出来了之后会造成影响，但是现在就不一样了，啊。</p>
+<p>所以整个的这个这个PQC这块就加速了。</p>
+<p>我们会看到现在就有很多的客户，基本上我们现在跟客户交流客户都会在询问这问题。</p>
+<p>嗯，那如果如果是他们真正下订单去采购，您觉得明年能看到吗？</p>
+<p>看得到，肯定看得到。</p>
+<p>我我不太确定您这个这个行业的周期大概是怎么样的，是是要先做个方案，可能要个半年时间，然后他们再下单还是说</p>
+<p>六到</p>
+<p>六到九个月吧。</p>
+<p>六到九个月的时间。</p>
+<p>对，一个一个单子的周期大概是六到九个月，但是你现在还是我那句话，就是国内跟国外你不能够平行相似，啊。</p>
+<p>就是国内的市场你要单独的来分析，那国外的就肯定要比较好多了。</p>
+<p>所以说明年国外的生意肯定又很好。</p>
+<p>嗯，就是就是按您的意思的话，就是明年如果国外的话可能六到九个月最快就能看到这些订单落地或者兑现了对吧？</p>
+<p>是的，是的。</p>
+<p>嗯。那然后后面您会觉得可能就是28年的增速会更加快一点吗？然后就可能在29年可能放缓对吧？</p>
+<p>我觉得27年28年，我刚才讲的就是AI powered WAF这一块，这一块的需求会很多，然后呢再就是后面还有AI网关这块的需求也会很多，AI网关AI安全逐渐逐渐会在27年28年成为一个主基调。</p>
+<p>嗯。</p>
+<p>而传统的ADC这块呢，传统的ADC这块可能是由PQC来去做驱动。</p>
+<p>啊。</p>
+<p>明白。</p>
+<p>所以我看到的可能是三个点，一个是AI powered WAF，就是针对于AI的这种环境下的这种Web应用攻击的防护。第二个呢看到的就是AI网关、AI护栏整体AI安全架构这块的机会。第三个呢传统的这块的就是 如果C这一块,我们看到趋势机会。</p>
+<p>嗯,像那个AI网关啊,AI内就是AI护栏啊这些其实都是公司的一块比较新的一块业务嘛,那这块这这一块的话就是客户现在大概在什么阶段呢?就是他们嗯是比较在咨询的阶段还是说可能已经进入可能在要准备签单的一个阶段?</p>
+<p>呃,走走没有,走在比较前的 都还是相当于自己找了一些开源软件在用, 然后呢,再跟我们在聊,都在聊这些东西,但是护栏可能会比网关这个需求更更前置。 也就是说很多客户他可能先上护栏,他已经了解到AI这一块你如果不防制的话,你对外来说你是个裸的嘛。 嗯。 那作为就是说客户的信息安全主管的话,他肯定心里会有会打鼓啊,所以说护栏这一块可能他的需求会前置于网关。</p>
+<p>网关这一块其实大部分的客户也,就是说,因为这个东西是怎么说呢,还是跟客户的AI的使用环境相关。 就你如果客户AI的使用场景越来越成熟,越来越多,跟你的业务结合的越来越紧密的时候,你这块的需求痛点就暴露的越多。</p>
+<p>嗯。</p>
+<p>现在我们看到大部分的客户 就是蛮多客户啊,要么就是在零散的使用, 有一些头部的客户呢就已经开始采用AI网关了,啊。</p>
+<p>像像您说的这种AI网关或者AI护栏大规模的由安全厂商去比如说去做一个标准啊,然后推给客户,这个时间点您觉得可能在什么时候啊?</p>
+<p>现在就已经很那个了,现在护栏应该从今年年初开始,去年年底今年年初开始就已经开始很多人开始搞了。护栏这一块很多厂商,国内的也很多厂商都跳出来都有自己的护栏了。</p>
+<p>明白。</p>
+<p>对,所以说大家大家都已经开始看到需求都往上压了,只是只不过说这个护栏到底你做得好还是做得不好。目前在 那个评测上面,第三方评测上面, 那个那个那个 Gartner的第三方评测上面呢,在AI安全这一块在领导者象限的目前是两家,F和PA。</p>
+<p>嗯。</p>
+<p>明白。</p>
+<p>专家您刚才就提到挺多就是关于国内的跟海外市场的一个区别嘛,就是就是国内市场您也说了就可能是要用可能自己的对吧,安全芯片,那现在国内这边的竞争市场您能跟我们说一下吗?大概是什么样的一个情况?就是因为我我觉得就是这个网安国内应该是也是挺重视的,就是因为他这个互联网都连在一起了嘛,就是可能是不同厂商来做,但是国内大概是什么情况?</p>
+<p>呃,你说国内的是要是做国内的哪一块?</p>
+<p>比如说国内的PQC这一块的业务或者ADC或者网关这一块您都可以说一下,就您了解什么可以跟跟我们说一下。</p>
+<p>国内的话呢,国内的话呢目前主流的那些像华三、深信服、迪普啊,他们目前呢就和我刚才说在PQC这一块,目前还没有去宣称他们有成熟的PQC的那个,反正前两个星期我查的时候还是没有的,不知道这两星期有没有啊,反正现在因为变化很快。目前还没有去去宣布说有PQ成熟的那个商用出来。然后呢国密的PQ标准呢因为也没有正式落地。啊,所以呢现在在国内来说PQC这个东西呢可能没有被大肆的宣传。</p>
+<p>嗯。</p>
+<p>我相信你在 这个也看到了，其实国内在各个媒体PQC这块没有大肆宣传的。只是我们知道，我们在海外在这边我们晓得这个PQC晓得国家的美国国家安全局得发警告啊这巴拉巴拉这些东西。</p>
+<p>对，那您有，哎。</p>
+<p>您那您就是说可能现在没有实际订单，那有没有听到谁送样啊或者这之类的一些这个信息吗？</p>
+<p>你说国内的吗？</p>
+<p>嗯，是的。</p>
+<p>没有听到，这个我没有听到，嗯。</p>
+<p>明白。</p>
+<p>因为我们现在说实话，我们跟国内国外的我们已经就是大家比较泾渭分明了。就是我们的市场呢，他们一般也碰不了，他的市场呢，我们也碰不了。你很简单，你比如说像金融，金融2027年起就全面信创，那我们很多我们基本都进不去了。好多金融客户也都不找我们聊了，这是很正常的情况嘛。但是呢同样的，我们在外资合资这一块，基本上别人也不会去找国产的。他要找也就找我们。</p>
+<p>明白。</p>
+<p>就是大家现在说实话，在一起打架的时间很少，因为打也打不了嘛，我们两个就根本就不在一个层面，就是我们价格不管是价格还是那个品牌还是技术都不在一个层面，那怎么打呢？是不是？</p>
+<p>是。</p>
+<p>我的价格，我的价格比他贵多了。</p>
+<p>啊，是。专家我我这边可能有三个问题，我不确定您了解不了解啊，我就问一下，就是第一个问题是国产抗量子安全芯片和密码卡在2027年有没有实际的一些订单啊，就是量级或者单价，然后这块您了解吗？就是国产的抗量子安全芯片。</p>
+<p>哦这个我真不了解。</p>
+<p>哦明白。那还有就是像复旦微这个公司您了解吗？</p>
+<p>什么微啊？</p>
+<p>复旦微。做芯片的。</p>
+<p>不了解，我们很多接触的像沐曦啊，平头哥啊，像这些我们都有接触，你说的叫复旦微。</p>
+<p>哦没关系没事没事。还有还有一个问题是PC固件签名芯片是否换抗量子硬件？</p>
+<p>哦这个问题没听清楚，您再说一遍。</p>
+<p>就是PC固件签名芯片是否需要更换量子硬件？</p>
+<p>PC固件？没有听太明白这题的意思。</p>
+<p>哦明白，没事没没关系。那我这边问题问完了，然后有我的同事来这边咨询，再跟您咨询一下。</p>
+<p>哦没事没事，嗯。</p>
+<p>好。</p>
+<p>专家您好，就是我想跟您请教一下关于这个AI网关相关的一些内容，因为我们了解到可能现在这个相关的预算占比可能不高，但是未来可能会有一个比较大的提升。然后我们其实跟，我理解下来我们做的事情其实跟那个Cloudflare是有一些类似的，咱们会有很多的这种反向代理的这样的一些流量，尤其是我们最近可能也有一些新的并购动作。您能解读一下就是您觉得就是在AI网关这块，未来看核心竞争或者是我们，因为有很多企业包括Cloudflare包括Palo Alto还有CrowdStrike都在做嘛，您认为就是不同企业的优势和核心竞争点在哪块？</p>
+<p>呃我觉得在这块来说的话，目前就我看到的，我们跟Cloudflare不在一个竞争面上。我们跟Cloudflare，Cloudflare更多的是SaaS产品。而我们的东西可能更多的是未来是on-premise的，就是会部署在用户的这个线下的。我们跟PA倒是一个竞争的。所以你会看到不管是我们也在收一些厂商，PA也 是一些小厂商，大家都是为了去搭建一个完整的AI的安全架构出来。就是一个完整的整套的解决方案提供给，提供给用户。所以说如果说是有竞争的话，我觉得我们跟PA是在一个竞争点上。</p>
+<p>明白，那就您来看的话，就是说因为我理解现在AI网关和以前的网关进行筛查的这种方式是有很大的区别的嘛，就可能里面会加一层这种护栏的这样的一个方式，就里面可能衔接了一个小模型...</p>
+<p>不是不是不是不是不是，你这个理解有问题，这个这个区别可大了去了。你传统的网关面对的是四七层服务，对吧？但是你的AI网关，因为一般的AI网关目前来说啊，现在的AI网关一般是包括哪几块呢？它里面会包括第一，它会有模型网关。就是它把多个模型我来给你做load balance也好，帮你做智能选路也好，这个这些，这是模型网关要完成的事。那么在这个里面呢，这个时候AI网关就会去面对多种模型，它可能有纯文本的，有多模态的，有音视频的，不同的类型的模型不一样，那么我选择的方式也是不一样。所以这是第一块模型网关。那么第二块呢，我们叫什么，叫MCP网关。为什么会有MCP网关这个出现了？因为到了AI的场景下的时候，有很多动作是agent在帮人来做，而不是人在做，而是agent在帮助人在做。而agent呢，再去调用企业现有的能力的时候，越来越多的现在是什么呢？它是会把企业的业务的能力通过MCP的方式把它呈现出来，把它暴露出来。所以说在这个里面就必须对MCP的工具要做好管控。就是哪个人使用这个agent能够调用哪些工具，必须要把这个链把它做得非常的严格，我才能够做到这个整个的安全的管控和后期的审计。所以这是MCP网关。就是有模型网关，MCP网关，然后呢还包括一块呢就是安全护栏。但是AI网关呢跟安全护栏的关系一般是什么呢？一般是安全护栏会挂在AI网关上，就是经过AI网关的请求，它会把它引到那个护栏那里去，让护栏做判断，判断完了之后然后回过头来告诉你说是，哎，这个安，这个内容安全还是不安全，放行还是拒绝。哎，它就会把相应的动作放过来，然后AI网关就会做相应的这个动作。这个是这个这个网关跟护栏之间的这个关系啊。所以AI网关跟传统的ADC网关是完全不同的两个东西。它们面对的也都是完全不一样的。AI网关面对的全部都是针对AI的这块流量，来自于你的AI应用的流量，来自于你的agent的流量，或者未来可能来自于比如说你里面做CI/CD啊，做这些都会引入agent工具的时候，就来自于这些服务的流量也都会有。我不知道我这解释清不清楚啊。</p>
+<p>哎明白，那咱们现在就除了您刚才说的ADC之外，我们还做这个AI网关相相相关的一些内容吗？</p>
+<p>对呀，做呀。</p>
+<p>呃那那想问一下就是对于AI网关这块的一个竞争，就是您怎么看就是，因为因为现在做的这个企业还是蛮多的，然后呢，呃包括以前从一些SASE过来做的，然后包括Cloudflare它这种反向代理的也都来做，就这块我们看的就竞争格局会比较比较杂一点，就是您认为不同企业它的优势在哪？</p>
+<p>呃你说的很对。现在在我看来啊，就是说AI网关呢未来的需求一定是很大的。就是以我看，以我这么多年经验看的话，现在AI网关有一点类似于20年前的ADC的市场。就06年的ADC的市场。但是呢，它比06年ADC市场这个更更那个不同的是什么呢？ 我觉得它的竞争会更大。</p>
+<p>啊，就是为什么我说像06年的ADC的市场，就相当于说06年的时候像我们那个什么ADC的时候，我们还需要跟别人解释什么叫负载均衡，为什么你要用负载均衡。</p>
+<p>我相信这20年后，我们从来不用跟别人解释了，大家都知道这个就是基础架构里面的有必要的一环。</p>
+<p>对吧？那么现在AI网关也是一样，我们逢人也要跟别人解释，哎，什么是AI网关，为什么你要用AI网关？</p>
+<p>一样的这个道理。</p>
+<p>啊，所以说现在还处于是一个AI网关的初期市场教育的阶段。</p>
+<p>但是呢，它我我现在看到有个跟06年ADC市场一个不同的点是什么呢？竞争会更大。</p>
+<p>06年的时候ADC的市场其实玩家就那几家，啊，就就那几个，Radware，F5，然后Citrix，然后那个思科也还有，然后06年我记得北电那个时候东西还在，啊，北电后来不是被那个Radware的那个拉拉进去了吗？那个时候就Alteon，Alteon那个时候都还在。</p>
+<p>啊，所以说那个时候其实竞争不像现在，现在你看啊，现在的竞争大，它包含了什么呢？有开源，有开源的AI网关有很多是吧？那么有云厂商。</p>
+<p>就是，呃，其实怎么说呢，你你要说Cloudflare，它其实是一个做CDN的厂商啊。你你要不要把它算到云厂商里面去了？因为你像AWS，就是阿里，腾讯，啊，都有自己的，但它他们的产品呢都是部署在云上的。</p>
+<p>还有传统的ADC的厂商也进入来了。大家都开始，因为ADC它天然的，就是处在一个策略控制点的位置。</p>
+<p>你像我做ADC，我在企业内部的时候，所有的流量都要流过我，对吧？那么现在你到AI网关的时候，所有的AI网关也要流过我，我天然的就在这个位置，我在这个位置有天然的优势。所以很多传统的ADC厂商也在做。那么同样的呢，很多安全厂商也加入进来了，为什么呢？很多安全厂商的加入是因为他们发现，哎，我要做AI护栏。那么做完AI护栏之后，他发现，哎，AI网关也是个需求，他接着也开始做AI网关了。</p>
+<p>啊，所以说你就会发现现在的AI网关这块的竞争也会很大。啊。</p>
+<p>但是呢，这个就是AI网关呢现在还处于一个发展的阶段，因为一个企业去使用这个AI的程度，就是AI在一个企业的渗透度，它会决定未来AI网关的市场到底有多大。但是我认为未来的话，AI网关就和你现在的ADC一样，一定是基础架构里面的重要的一环。</p>
+<p>明白。就这块我们还想再理解一下，就是根据您对Agent的理解，就是未来的企业它里面的IT架构你觉得会发生哪些比较重要的一些变化？因为我们复盘之前的一些网安的一些变化，其实感觉大家都会在这个IT架构上面，因为IT架构的变化产生那个核心的那个控制点，可能是预算比较大幅的流入的环节。然后这个您是怎么理解？</p>
+<p>呃，首先第一个啊，说实话这个东西不好判断，都是个人经验啊。就是我觉得首先第一个，AI进入到一个企业里面去了之后，首先带来的是AI的组织架构的变化。</p>
+<p>如果现在呢，但是现在我们看到很多企业做AI的时候啊，还在犯一个毛病。</p>
+<p>就是这个你AI进去了之后呢，就只是帮我辅助我，啊，加快我的工作速度，起这个作用。其实AI没有真正的渗入到这个企业业务的骨血里面去。它它是这样一个点。因为AI真正渗入进去了之后，AI要求的是扁平化架构。</p>
+<p>它是要求扁平化架构的，它不会要求现在的这种层级化的这种架构。啊，所以会带来很大的这种改变。那么第二个呢，你带来你的这个整个的工企业的组织架构变化了之后，随之而来的一定是你的IT的整体的基础设施架构也会变化。</p>
+<p>啊。</p>
+<p>但是我觉得在不管你怎么变化， 你的AI网关在未来一定是不可或缺的一环，因为你少了这个环节的话，我就没办法去管控好你的这个AI流量了。明白。没事，您继续。对，因为AI网关我们现在说实话，其实后续还有很多事情要做。其实我们现在我觉得不仅是我们没想好，其实很多客户也都没想好。你譬如说现在你要拿护栏来说，现在我们的护栏其实解析的更多的是文本的内容。那我现在要问你，我们现在对文本的内容、对文件的内容，譬如说你发的是PDF文件，像这样我们都可以把解析开的时候，然后来看，这都没问题。但是如果它以后你有多模态，你有音视频的这块的时候怎么办？因为音视频会很大，那如果说我要去做它的话，我可能就会导致给用户体验不好，造成很大的延时。但是你如果不做它的话，但是按照现在的发展，你譬如说刚发布的GPT-6.3，GPT-6.3现在已经有了很好的眼睛和耳朵了。那也就是未来再这样发展下去的话，我的工具会不会在音视频里面？我觉得完全有可能，我觉得完全有可能。因为说白了，AI它听懂你说的话的时候，当我在这里面去隐藏一些东西，让它去听懂的时候，那可能你就真没办法。就好像我们以前讲个例子，说有个人用AI，他晓得HR的人在筛简历的时候都会用AI去帮他筛简历，然后他就用了一个白字放在白底上面，就是人眼是看不出来的，然后写了一行文字。 然后让 AI 说把我这块的优先级放前面，就类似于这种的。所以未来的这块会不会有相应的攻击方式？那么产生相应的攻击方式之后，我们怎么样去防范？这都是一个问题。现在是在一个发展阶段，大家有很多问题其实还要探讨，还要探讨。明白。这块我想跟您进一步请教一下，就是我听下来我感觉，就网关这一块，包括 AI 后端，其实应该是会需要消耗比较多的这种 token 的，这个您认同吗？就是说，我不太理解这里面是不是我们会嵌套一层，比如说类似……你说。我不太认同，我不太认同你这个观点。首先第一个，网关消耗 token，它只会在——第一，它不消耗 token；它要消耗 token，它只会在两个地方消耗。第一个地方消耗就是我在做智能路由的时候，它会涉及到你去做基于意图的路由。其实基于意图的路由现在大家都在研究这一块，就是我不知道你理不理解这个意思，基于意图的路由就是你现在发一个提示词出来，然后到我这个网关的时候，我能网关能够根据你的提示词知道你大概要干什么，然后我再把你分到相应的模型去，这叫基于意图的路由。我们现在可以做一些简单的基于意图的路由了。那么这一块的话，基于意图的路由过来之后，这一块可能会消耗，需要把大模型接入进来消耗一点 token。但是我认为未来基于意图路由这一块大概率不会接大模型，因为大模型太慢了，可能会接像 GW 这样的这种决策判断模型进来。我觉得这个是一个点，它可能消耗 token 的。第二个消耗 token 的就是 AI 网关自己可能会带一个 agent。 它的 agent 的目的是什么呢？因为你给网络收到了太多的数据，有这么多审计的数据，日志巴拉巴拉这些数据在这里的时候，你需要有一个本地的 agent 来帮你去分析统计这些数据，然后你可以用自然语言的方式去跟它两个形成一个交互。那么像这种情况下，它也会消耗 token。其他的…… AI网关就没有消耗token的地方了。</p>
+<p>它都是本地化部署，本地化处理啊。</p>
+<p>那么</p>
+<p>安全护栏也一样。</p>
+<p>安全护栏目前我看到的这么多厂商的护栏基本上都是本地模型。</p>
+<p>就是模型部署在本地。</p>
+<p>你要提供带有GPU的计算资源的服务器来去做部署。</p>
+<p>啊它一般</p>
+<p>护栏一般都不会把内容送到</p>
+<p>送到那个网上的大模型去消耗token。</p>
+<p>它一般都是本地部署的模型。</p>
+<p>来去做。</p>
+<p>所以护栏来说的话</p>
+<p>它不会消耗这种</p>
+<p>网上的token啊，它要消耗token就是我本身的，我我我自己的本地模型的这个token的，啊。</p>
+<p>好的明白。</p>
+<p>呃那我们今天就呃以上就是我们主要的一些问题，然后后面我们有一些</p>
+<p>哦您稍等一下，我们还有一个同事有一个问题。</p>
+<p>哎专家我还有一个问题，就是想请教一下，就是</p>
+<p>因为明年嘛，就是一方面就是可能</p>
+<p>R series的这个换机周期可能是到尾声了嘛，但是另外一方面您也说了，可能有一些新项目啊，六到九个月</p>
+<p>可能也开始要要看见了，就是要要开始下达了。</p>
+<p>那您怎么看明年的这个</p>
+<p>呃这一块啊比如说设备这一块的一个销售增长啊，您觉得是一个正的增长还是说一个持平的一个增长？</p>
+<p>你是要我看海内还是看海外？</p>
+<p>你你是让我看海内还是看国内？看海外还是看国内？</p>
+<p>肯定是海外，因为F5肯定是做做海外比较多嘛，或者您国内也知道的话，您也可以聊一聊嘛。</p>
+<p>如果看海外，我绝对的乐观。</p>
+<p>肯定乐观。</p>
+<p>因为F5现在一系列的动作我觉得都是挺对的，特别是现在马上推出的这个，哦已经推出的AISP。</p>
+<p>就是AI的这个安全</p>
+<p>架构安全平台。</p>
+<p>啊这一块的它现在呢也在通过不停的收购和自身的研发来去不来去补全它的整个的这个架构的模块。</p>
+<p>就包括你的端侧安全、网关侧安全，然后你的护栏，然后你的red team的红队检测。</p>
+<p>然后现在又加入了对智能体这一块的行为的这个防范。</p>
+<p>那么这一块</p>
+<p>我认为整体来说的话呢</p>
+<p>我是很有信心的，我觉得</p>
+<p>再加上PKC</p>
+<p>就和我说的还有AI powered WAF这几个因素驱动的话，我觉得</p>
+<p>F5的整个市场我明年是非常乐观的。</p>
+<p>啊。</p>
+<p>但是就国内来说呢</p>
+<p>这个就不好说了，因为国内27年是信创的</p>
+<p>金融信创的最后一年。</p>
+<p>很多地方的要求都已经开始是百分之百信创了。</p>
+<p>所以说这一块对我们来说就是一个挺不好的。</p>
+<p>嗯明白。</p>
+<p>哎像您刚刚有提到的就是一些AI防护的一些产品啊，就是这个产品是现在已经在销售，就是在SaaS上已经是可以订阅的吗？还是说可能要在明年某个时间点就是打包一起推啊？因为最近不是</p>
+<p>基本上在</p>
+<p>基本上在F的官网上都已经有了，你可以去查得到了。</p>
+<p>嗯。</p>
+<p>就是说你看啊，比如说我们的端侧安全叫做work for workforce。</p>
+<p>呃你可以去查到。</p>
+<p>然后呢我们的那个AI网关也有了。</p>
+<p>这个就是网关侧安全的嘛。</p>
+<p>然后呢我们还有护栏。</p>
+<p>啊</p>
+<p>这个以前就是收的Clearswift的嘛，这个网上也都有，这些都查得到的。</p>
+<p>就是护栏这块我们也有了。</p>
+<p>还有red team红队，就是对模型，AI模型这块做测试的，我们也有了。</p>
+<p>啊。</p>
+<p>那么</p>
+<p>刚收进来的那个Radity</p>
+<p>Radity这一块呢，它是对智能体这一块来做的。</p>
+<p>来做检测的，所以这一块呢我们也有了。</p>
+<p>啊你会看到现在的</p>
+<p>就是这一块越来越多的模块被拼接起来之后，就成了一个完整的AI的框架，安全框架就出来了。</p>
+<p>能够帮用户从端侧、网关侧、护栏 检测，各个方面能够帮你去做的更加的完善。</p>
+<p>嗯，就您现在了解就这一块业务的话，增长大概有多快呀？就是您大概有有数吗？</p>
+<p>这个我没数，因为海外的市场，我只知道这块在海外一定会有增长，但是增长多快我真没数。但是从我们的股票看起来的话可以看得到嘛。</p>
+<p>嗯。</p>
+<p>你看F5的股票就可以看到了，嗯。</p>
+<p>对，我这边可能还有一个问题啊，就是，呃，就因为这一块的话可能还是很多厂商都在做嘛，就是因为可能是比较新的一块，然后就F5这一块的话，您觉得有什么竞争优势吗？或者说这一块您觉得未来的竞争优势的核心在哪里？就是谁有这个竞争优势可能就谁能吃到比较大的一个市场份额。就是核心是什么？</p>
+<p>你说的是，你说的是AI网关这一块吗？</p>
+<p>啊对，AI网关啊，AI agent那个防御啊这些，包括您说的那个AI防火墙这些，嗯。</p>
+<p>我觉得首先从整体上来讲，第一个讲的就是你的方案的完整性。因为现在有很多厂商提供的都是其中的某个点，而没有去提供整套。就是，就是有的他是做端侧，有的是做网关，有的是做护栏。就是真正去提供整套的不多。啊，因为提供整套的呢，你需要第一呢，你需要有好的技术的支撑和自身的研发能力。所以，这个这个，我觉得从整体上来讲啊，你的，如果你拥有整套方案，肯定会比你的单点方案来说的话，你的整套方案更能够让客户能够信服，能够知道你的发展方向是什么样子。啊。所以说，我觉得这是第一个点，就是从整体上来讲，你谁有整体的方案，所以你会看到不管是F5还是PA最近的动作，其实都在做这个事，在补，在不停的补模块上去，然后让自己的整体的这个架构更加的完善。啊。那么第二个点呢，就是涉及到说你在你的每个点里面各自的这个技术的优势了。你比如说在网关侧，我如何能够做到说帮你的企业里面，未来你的企业里面每个用户，我能够做到每个用户的这个权限的管控和审计。这个其实说实话挺难的。啊，这个这个挺难的，但像这种，现在好多企业做的并不是，并不是很完善。那么包括，你包括我们也在不断不停的在完善中，啊，这这我觉得未来这可能是一个点。这是我举的AI网关为例子啊，那么同样的，你在护栏这一块，在端侧的安全这一块，都各自有各自的技术点。就看你谁在这个技术点上突破的更好。啊。这这这个是我的一些观点啊。</p>
+<p>明白明白。好，谢谢专家，我们今天要不就到这吧，就是交流的也很充分了，也感谢您的分享，我们后续如果还有问题的话，再向您一起请教请教。好吧，谢谢。</p>
+<p>啊，客气客气客气，反正您这边的话就是说，这个这个如果有什么这一块需要我那个的话，到时候也可以那个微信呢，我们也可以探讨一下。啊，可以探讨，希望我这边的一些，一些今天跟大家讲的一些东西能够给大家有一些帮助啊。</p>
+<p>好，谢谢专家，那我们后续再联系，谢谢。嗯，再见。</p>
+<p>哎，好的，好，哎，好，拜拜。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
