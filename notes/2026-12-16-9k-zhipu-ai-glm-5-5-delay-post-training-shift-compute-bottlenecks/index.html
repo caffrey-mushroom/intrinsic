@@ -1,0 +1,259 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.16 | 9K | China AI | Zhipu AI: GLM 5.5 Delay, Post-Training Shift &amp; Compute Bottlenecks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.16 | 9K | China AI | Zhipu AI: GLM 5.5 Delay, Post-Training Shift &amp; Compute Bottlenecks</h1>
+<p class="orig">原标题：智谱离职专家|显卡不足限制国产模型扩参并推动竞争转向后训练，GLM 5.5可能延至12月底或者1月初发布，预计到2027年底国产头部模型仍落后美国前沿模型半年到1年</p>
+<p class="tags">#zhipu #glm-5-5 #china-ai #post-training #rl</p>
+<p class="meta">Meritco 久谦 · 2026-12-16</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>智谱离职专家透露，因部分合作租赁算力受美国禁令无法使用，加之法律、科研等行业数据标注准确率不达标，采用全新架构（参数规模约 2.7T-3.5T）的 GLM 5.5 直到 11 月底才大量投入 Post-training，原定 11 月底的发布时间已推迟至 12 月底或 2027 年 1 月初，目标表现接近 Opus 5.5。</li>
+<li>受显卡资源约束，海外前沿模型参数可扩至 10T 而国内目前极限仅约 2T-3T，迫使国产模型将竞争重心从 Pre-training 扩参全面转向在现有规模上深耕 Post-training 与垂直场景；基于当前算力条件，预计至 2027 年底国产头部模型仍落后美国前沿半年至 1 年，短期甚至可能出现阶段性扩大。</li>
+<li>数据来源结构已发生显著变化：智谱 GLM 5.1 以前约 80% 数据源于外部蒸馏，去年 6 月后机器蒸馏受阻、今年 11 月起超过 60% 数据由供应商提供（含人工观察 CoT 思维链、工具调用与延迟的“人工蒸馏”），同时模型自生成模拟数据经人工校验后占比预计将超 10%。</li>
+<li>当前国内模型厂商的算力投入与数据投入基本达到 1:1；由于需要权威标准模板，SFT 数据采购单价比 RL 数据更贵，而客户端真实长任务 Agent 编排数据最为稀缺昂贵，单份成功长任务样本成本可达 100 美元。</li>
+<li>后训练本身亦面临显著算力门槛：SFT 若训练 100 万条高质量数据约需 100 台机器跑 1 周（实际通常需超 1,000 万条且算力呈指数级上升），而 3T 模型开展 RL 起步即需千卡集群跑 1 个月（追求更优效果需万卡集群），目前国内拥有万卡资源的主体估计仅 4 家，且自动化数据标注同样消耗大量算力。</li>
+<li>国内格局横向对比上，专家认为 DeepSeek 在 SFT 方面领先行业，MiniMax 在 RL 基础设施较强但 M4 模型略显单薄，通义千问下一代预计在 4T 左右；智谱 GLM 5.5 将主推中国司法判决辅助等法律垂直场景并重点优化对应奖励模型。</li>
+<li>行业落地受制于任务自验证能力：编码、数值计算及工具调用少于 20 次的简单办公任务已基本实现自验证，但金融领域自验证覆盖率仅百分之几，医疗受伦理与法规限制无法全自动执行；若自动化标注准确率突破 90%，将有助于压降高企的数据预算。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>显卡不足推动国产模型转向后训练，算力与数据投入基本达到1:1，成功长任务Agent数据可能需100美元。GLM 5.5受算力及标注质量影响延期，预计到2027年底国产头部模型仍落后美国前沿模型半年到1年。</p>
+<h2>要点</h2>
+<ol><li>专家判断，海外模型可做到10T，国内目前似乎极限为2到3T，主要受显卡资源限制，因此更应在现有参数规模上发力后训练；基于当前算力条件，国产头部模型落后美国前沿模型半年到1年，预计到2027年底仍维持这一差距，但短期内可能扩大</li><li>GLM</li></ol>
+<p>5.5采用全新架构，直到11月底才大量投入后训练，受部分租赁算力无法使用及法律、科研数据标注质量问题影响，原定11月底发布可能推迟至12月底或者1月初；法律是主推场景，将优化奖励模型以支持司法判断，但相关数据整理和行业训练尚未完成</p>
+<p>3.专家估计，智谱5.1之前80%的数据来自外部蒸馏，去年6月份起获取难度上升，今年11月份以后大部分数据由供应商提供；蒸馏并未停止，供应商通过人工观察思维链、工具调用及延迟获取数据，后续模型生成或模拟数据占比预计超过10%，并由人工深入校验</p>
+<ol><li>国内算力投入与数据投入基本达到1:1，高质量后训练数据的获取瓶颈主要在财力，SFT标准模板数据比RL数据更贵；Agent真实长任务数据尤其昂贵，一份成功的长任务编排数据可能需要100美元，明年或者后年相关投入可能进一步增加</li><li>后训练仍受算力约束，自动化数据标注也会占用相当多的显卡资源；专家认为开展RL基本需要千卡集群，若希望进一步提高效果可能需要万卡，而国内显卡资源较多的公司估计只有4家，部分消费级显卡如3090也可参与RL</li><li>国产模型后续发力方向包括自动化标注及法律、医疗等本土垂直场景，自动标注准确率若达到90%以上可降低数据预算；编码和部分办公任务基本可自验证，金融行业自验证覆盖率可能只有百分之几，医疗任务自动执行则受到法律和伦理限制</li></ol>
+<h2>Q:本次研究主要关注国产模型在数据和算力方面的瓶颈，尤其是反蒸馏和数据问题。宏观来看，最近一代GLM的训练，在数据、算力、算法和训练基础设施方面，最主要的瓶颈是什么？是否有因某类数据无法及时获得，而推迟预训练或后训练，或者降低能力目标的案例？</h2>
+<p>A:GLM 5.1和5.3采用相同的技术，几个版本的主要区别在后训练，5.1，5.2和5.3的后训练数据量级各不相同。合作的技术供应商比较稳定，因此数据方面的瓶颈并不严重。此前基本没有在算力和数据层面遇到相应瓶颈。最新计划发布的5.5有所推迟，原本打算11月底发布，但可能推迟到明年1月份，主要与算力有关，架构也可能变得完全不同。</p>
+<h2>Q:能否介绍5.5的基本情况？目前推迟训练的主要原因是什么:与竞品相比能力还不够，还是某些场景的后训练尚未完成？</h2>
+<p>A:目前5.5已经进入后训练阶段。模型进入后训练阶段比较晚，到11月底才开始大量投放数据，并投入后训练。出现这种情况，是因为5.5采用全新架构，并非直接基于此前700B的基座进行。后训练样本数据的规模与此前5.3，5.2也有非常大的差距。数据已提前准备，但标注准确性和数据质量仍存在问题。例如，法律、科研方面的一些数据准确性确实太差，部分特定行业的训练尚未开始，因而会导致后训练阶段出现一定延期。</p>
+<p>此前的延期主要是因为参数量需要扩大，需要更多算力支持。但合作的部分算力租赁公司，近期因美国的禁令，相关算力无法使用，导致前面的[区间，具体训练环节待核实]、模型参数微调等可能出现延迟。后训练已经开始，但数据准确性问题可能再次导致延期，最终应该会在12月底或者1月初发布。目前一些行业的后训练基本已经完成。就我个人来看，能力应该可以接近opus 5.5。</p>
+<h2>Q:您提到的水准是指整体评分，还是某些benchmark上的表现？MiniMax也发布了M4，这两个模型应如何比较？整体上与海外模型相比又如何？</h2>
+<p>A:我没有关注MiniMax，它并不是主要的对标目标。MiniMax的M4模型有些单薄，我认为它在某些方面的表现可能还不如几百亿参数的大模型。它的后训练确实做得还可以，但一般不会与它进行横向比较。国内可能会对比千问，ds，海外更多会与谷歌、OpenAI进行比较测评。</p>
+<h2>Q:GLM 5.3与5.2共用基座，其能力提升来自哪些后训练环节？如果划分贡献比例，新增监督微调（SFT，Supervised Fine-Tuning）数据、扩大强化学习（RL，Reinforcement Learning）训练规模和改善奖励，各自贡献多少？对于5.4，我的理解是在5.3上采用了loop transformer，改善可能不会特别大。对于5.5，能力提升是否主要来自参数量增大？预训练和后训练分别贡献多少？</h2>
+<p>A:从已经完成的后训练来看，5.2到5.3最大的改动是加强了sft，由此获得显著提升。5.2版本收到较多反馈:读取文档、文献，或者执行本地命令和操作时，准确率比较低。因此，主要通过上述微调提升能力，大概提升了十几个点。5.3到5.4主要改善模型回答问题时的注意力，在保证模型能力不降级的情况下，尽可能减少输出token数量。从5.3，5.4到5.5则是全新架构，模型的激活参数肯定也会更大。</p>
+<p>后训练方面有三个改动。第一个改动是将大量原始数据提供给模型进行后训练。这些数据包括从国外购买的特别高质量的英文文档、PDF扫描件等。我认为，其中实际上有通过一些方式从国外模型厂商购买的、对方此前用于训练的数据。因此，模型回答问题时的表达应该有所提升，表现应该会非常接近opus 5.5，表达会更简约一些，这是一个比较大的提升。</p>
+<p>第二个比较大的提升是在法律行业进行较大改动。法律涉及不同国家和地区的法律条文、条款以及公开审判案例等。这部分主要针对中国司法体系获取数据，再归集整理，但数据整理和该行业的训练都尚未完成。主要改动在强化学习方面，法律领域的奖励模型会有较大优化。也会与一些[重刑庭，机构名称待核实]及司法机构合作，尽可能通过模型为法官或者法院判决提供支持。还会通过模型判断法庭、法院材料是否合理，是否存在过度裁决或者裁决过轻等情况。这是5.5将主推的场景。在国内这种人情社会，开展这类工作仍然比较复杂。</p>
+<h2>Q:也就是说，会针对中国特色场景开展后训练，海外的法律体系可能也有所不同。如果将训练数据分为预训练、中训练和后训练数据，预训练数据可能不需要标签，清洗后即可使用。目前MiniMax、Kimi和智谱等头部模型厂商做到2到3T似乎都不是大问题，相应训练已经完成，算力也不构成瓶颈。在2到3T级别，主要瓶颈看起来是后训练的高质量数据。我也听说，可以向国外数据商购买高质量数据，或者仍然在境外进行蒸馏。您认为这部分是否构成瓶颈，还是大家目前仍然能够做出2到3T的模型？</h2>
+<p>A:需要分开看。国外厂商可以做到10T，而国内目前似乎极限只能做到2到3T，最大的瓶颈就是算力不足。预训练阶段，数据也构成瓶颈，但没有那么严重。预训练需要未标注的通用数据，即使数据质量不高，只要算力足够大，一些杂质或垃圾数据也可以在训练过程中被排除，因为这一阶段主要是自监督学习。显卡不足会带来问题，其中一个是训练慢。海外如果能够充分利用算力，基本每个月都能发布一个新模型，而国内显卡没有那么多，很难做到。因此，必须面对的瓶颈主要在显卡方面。通用数据不足、未抓取到足够数据等问题，基本都能够解决、克服。</p>
+<p>中训练是承接过程，需要较多垂直领域数据、文本数据，以及与社会事件、真实交互有关的数据，让模型知道此前通用token在具体场景中应有哪些关联关系。高质量数据在这一阶段已经开始成为瓶颈，例如如何获得前沿科研数据。中美科研环境差距也比较大。以具身智能行业为例，国外能够获得具身智能在真实物理世界中的一些数据，以及比较前沿模型的相关数据；国内基本是一些仿真数据，大家都在用AI开展具身智能相关工作，这一阶段已经开始出现问题。这类问题很难解决，无论通过数据还是通过前期训练，都很难解决。</p>
+<p>国内模型厂商会通过后训练弥补这类差距。我个人认为，国内的强化学习算法比OpenAI更强一些。以[芯片，模型厂商名称待核实]为例，其模型是[D版第一，模型版本待核实]，但能够达到差不多[6.2，能力水平所指待核实]的水平，原因在于后训练数据质量足够高、数量也足够多，而且已经进行了好几个月的后训练。这部分的瓶颈主要在财力方面。标注好的数据可以买到，国内有非常多的数据厂商和一线数据标注团队，只要愿意投入资金，就能获得数据。</p>
+<h2>Q:我听说seed今年花了很多钱购买数据，不论是否有用，先买回来再说，财力也比较充足。您是否了解这种情况？</h2>
+<p>A:是的。今年很多从事To B软件或者软件即服务（SaaS，Software as a Service）的企业都有这类情况，因为它们掌握一手客户数据。</p>
+<h2>Q:能否进一步拆解后训练的数据需求？SFT需要哪些数据，是否主要使用直接蒸馏出来的[机器人或者增量法，数据类型待核实]数据即可？强化学习是否需要标注好的、非常高质量的数据？SFT与RL的数据需求有什么区别？</h2>
+<p>A:可以用导航作类比。SFT即监督微调，主要是给模型更多数据模板，告诉它从A到B应如何走、采取哪些步骤。但模型执行具体任务时，不一定能够找到对应模板，此时需要具备一定自主能力。强化学习则告诉模型，往A走是对的，往B走虽然也可以，但属于错误选择，往C走则绝对不行，从而让它知道怎样走更好。从A到B有100种走法，SFT告诉模型可以开车、坐高铁或者坐飞机，总之要搭乘一种交通工具从A到B。强化学习则会告诉模型，超过1公里最好骑单车，超过10公里就要开车。</p>
+<p>两者的数据差别在于，SFT阶段需要标准化的模板数据。数据可以不标注，但必须是标准模板，能够告诉模型什么时候该做什么事情。这类数据也比较权威，或者具有标准答案。SFT数据实际上会比RL数据更贵一些。</p>
+<h2>Q:以前蒸馏是否主要获取思维链（CoT，Chain of Thought），以及后训练中用于SFT的高标准数据？假设相关政策变化导致蒸馏停止，SFT是否会很难开展，从而倒逼厂商投资RL基础设施，而最快取得的进展也可能比较有限？</h2>
+<p>A:蒸馏并没有停止，谷歌也开放了蒸馏。只是各家厂商都提高了防护水平，通过机器进行蒸馏可能比较慢。国内一些数据厂商已经开始采用人工蒸馏:人工观察模型对标准问题的推理路径、思维链、使用哪些工具，以及每个工具的调用时长。仍然可以获得一些蒸馏数据，但可能没有此前那么多。目前模型能力已经比较强，如果有一些基础数据，就能够推导出标准的SFT数据。</p>
+<p>第二，强化学习很难直接依赖蒸馏数据作为答案。同一个问题，不同模型给出的答案可能不一样，因此很难判断什么是好、什么是坏。一般不会直接将模型的回答作为训练数据，而是观察整个过程中的路径、推理过程、调用了哪些工具，以及每个工具的延迟大概是多少。</p>
+<h2>Q:强化学习可能与数据的关系还不是特别大。在国产模型中，谁的强化学习基础设施做得比较好？假设蒸馏仍然存在，但大家需要自主使用RL开展后训练，目前哪些头部模型会更领先？尤其是已上市的几家，如智谱和MiniMax。</h2>
+<p>A:MiniMax可能在RL方面做得比较好。DeepSeek近期发表了一些论文，我认为DeepSeek在SFT方面做得最好，可能连OpenAI也没有它做得好。DeepSeek的模型不足1T，[不到六百多B，参数规模表述待核实]。目前一些SF T数据中，90%是购买的。</p>
+<h2>Q:以智谱为例，目前最高质量的SFT数据中，自有模型生成、海外闭源模型蒸馏、直接向数据商购买，以及人工专家贡献的数据，各占多少？与半年前相比，比例有什么变化？您预计2027年的来源结构又会如何变化？如果不掌握具体占比，也可以说明哪类来源占比更高。</h2>
+<p>A:具体占比我不太清楚，只能估计一个大概数。5.1之前，80%的数据通过外部蒸馏获得，专家数据只占少部分，其比例[连百亿都不到，数值待核实]。还有一部分是通过模型面向用户获得的数据，以及少量向国内数据供应商购买的数据。去年6月份开始，蒸馏数据就陆续难以获取，或者说蒸馏难度很大，此前储备的数据也基本消耗完。今年11月份以后，大部分数据由供应商提供，其中也可能采用前面提到的人工蒸馏手段。目前供应商数据占比应该超过60左右。后续通过模型生成或者模拟获得的数据，占比应该也会超过10%。相关场景会不断扩大，尤其在SFT方面，会根据小样本让模型生成一系列模拟数据，再由人工进行比较深入的校验。</p>
+<h2>Q:也就是说，至少对于2到3T级别的模型，只要有财力，仍然可以获得高质量SFT数据，是吗？</h2>
+<p>A:是的。模型厂商训练完成后，很多数据实际上也是向供应商购买的，而供应商也会将数据卖给多家。</p>
+<h2>Q:这种“一数多卖”的情况常见吗？即使很多厂商签订独家协议，实际仍然很可能出现“一数多卖”吗？</h2>
+<p>A:供应商提供的大多数是原始数据，之后会将其转换为符合投产要求的数据，供模型使用。只要预训练或者中训练阶段，各家的训练来源完全不同，而后训练的RL阶段没有大量使用雷同的数据，基本就无法发现。</p>
+<h2>Q:对于下一代模型，海外可能已经向4T发展，国内是否会先向4到5T级别发展？达到4到5T后，预训练、中训练和后训练在数据与算力方面分别会面临什么情况？您已经提到预训练算力明显构成瓶颈，能否系统比较这三个环节与2到3T级别的差异，以及相应变化？</h2>
+<p>A:如果竞争模型规模，国内肯定竞争不过海外。在现有参数规模基础上，更能发力的是后训练。后续发展有两个方向。第一是自动化数据标注工具，各家都有，但自动标注成功率不同。我了解到MiniMax此前一直在寻找数据产品，可能会着力发展这方面。希望通过自动化方式标注数据；如果准确率能够达到90%以上，数据预算就可以降低，再通过[Azure的区域，数据获取方式待核实]收集海量数据用于训练。第二是结合国内特定行业或生态开展工作，例如glm5.5专门突破法律行业，后续可能向法律、医疗等方面发展。</p>
+<h2>Q:关于训练算法，MiniMax表示用1万多张B卡就训练出了2到3T模型。这是否意味着训练效率已经达到较高水平？是否可以用这一基准估算所有国产模型的训练效率？</h2>
+<p>A:据我了解，它们还租用了非常多的算力。预训练采用的是混合专家（MoE，Mixture of Experts）架构，这种形式在大模型出现之前已经比较成熟。它会将任务路由到某个专家模型，不同专家模型对应不同处理方式。就我个人而言，这更像一种融合架构。在复杂或者跨行业问题上，无论任务成功率还是回答质量都不高。该架构决定了模型处理多行业或者复杂长编排任务时的表现。</p>
+<h2>Q:对于未来4到5T规模的模型，预训练算力是否一定会成为非常明显的瓶颈，还是有可能通过工程优化解决？</h2>
+<p>A:一定会成为瓶颈，否则显卡就不会成为美国的战略武器。但肯定也会尝试突破，包括[Mophie，技术名称待核实]方面的突破，以及其他更新的架构和工程架构。这些都需要尝试，也需要时间验证。</p>
+<h2>Q:我此前的理解是，Kimi在大参数模型中进展最快，K4可能达到4到5T，而MiniMax和智谱目前仍在2到3T级别。这个理解是否正确？</h2>
+<p>A:智谱5.5应该会达到3.5T左右，具体范围为2.7到3.5T。</p>
+<h2>Q:您是否听说Kimi的K4会达到什么参数规模？</h2>
+<p>A:我对Kimi的情况不太了解。</p>
+<h2>Q:通义千问的下一代模型会达到什么量级？</h2>
+<p>A:通义千问已经有些落伍，其Flash模型一直没能比得出来，它同样采用MoE架构。我估计，前面提到的MiniMax在数据方面可能存在一些同质化情况。通义千问下一代模型应该不会超过5T，可能在4T左右。它一定会追求参数规模，这是我所了解的阿里的风格。</p>
+<h2>Q:是否可以理解为，后续国产模型会更多在后训练方面发力，寻找更多商业场景:一方面使用更多海外闭源模型的蒸馏数据进行SFT，另一方面看谁掌握更多高质量原始数据用于强化学习？强化学习方面，是否DeepSeek最领先？</h2>
+<p>A:我认为是这样。</p>
+<h2>Q:您提到后续会着重发展法律等行业。对于金融研究、行业分析等开放性任务，目前智谱使用自有奖励模型、多个国产模型交叉评分，以及海外模型评分时，与人类专家盲评的一致性分别如何？是否有具体案例可以帮助了解相应水平？</h2>
+<p>A:您指的是测评结果之间的分差吗？</p>
+<h2>Q:我指的是，在后训练或者金融研究、行业分析等开放性任务中，强化学习使用自有奖励模型、[集中模型，模型类型待核实]、多个国产模型交叉评估，或者更强的海外[ TJ model，模型类型待核实]评估时，与人类专家评价的一致性如何？奖励模型目前做到了什么程度？</h2>
+<p>A:您的意思是，不使用[引擎测评，测评类型待核实]网站，也不运行一些测评任务，而是交由其他国产模型或者模型领域的专家打分，是吗？</p>
+<h2>Q:是的，也可以先从这一角度回答。</h2>
+<p>A:金融行业的具体评测数据目前尚未公布，相关行业数据还在继续整理中。</p>
+<h2>Q:如果没有海外模型辅助构建benchmark、筛选高难度题目，智谱如何发现自身模型尚未意识到的能力短板？如何避免模型训练与测评产生共同偏差？</h2>
+<p>A:会从用户角度出发进行检查。</p>
+<h2>Q:模型从coding向泛coding扩展后，例如代码修复、财务建模、行业研究和复杂办公等任务，有多大比例能够自动验证？有多少仍高度依赖人工判断答案？</h2>
+<p>A:在编码场景中，大部分任务基本都可以通过自验证解决，包括自行提交、发布。涉及较大规模数据计算或者数据验证的办公产品任务，也可以进行自验证。第三类是步骤较少或者复杂程度不高的任务，可以按工具调用次数划分:工具调用次数，或者[内容，统计对象待核实]少于20个，估计属于比较简单的任务。对于无法实现自验证的场景，例如金融行业，覆盖率可能还不高，可能只有百分之几。医疗方面，虽然智谱积累的医疗数据比较多，但涉及法律和伦理问题，可能不会让模型自动执行一些医疗任务。此外，短视频创作、生图等创作场景，目前来看也可以自验证。</p>
+<h2>Q:是否做过A/B测试，比较完全停止使用新增海外模型数据后，仅依靠自有数据体系能够实现多大能力提升？例如，第一组仅使用原有存量数据，第二组使用新增自主生产数据，第三组允许使用新增海外teacher model数据。在其他变量相同的情况下，是否比较过这些方案对模型能力的影响？</h2>
+<p>A:一般在模型后训练中，不会进行这样的A/B测试，因为不论数据好坏，只要是数据，就有用。</p>
+<h2>Q:如何理解“不论好坏，数据都有用”？是否只是边际效果存在差距，高质量训练数据的效果更好？</h2>
+<p>A:是的。例如，供应商提供的数据标注准确率只有[20，单位待核实]，也可以在奖励曲线中将其作为bad case提供给模型，让模型知道什么不该做。</p>
+<h2>Q:能否进一步举例说明数据具体如何标注？人工、机器或者模型自行标注之间，准确率为什么会有差异，或者为什么会出现标注错误？</h2>
+<p>A:例如，供应商提供一组标注图片，图片中都是宠物狗，但其中5%的狗被标记成宠物猫。按照此前计算机视觉（CV，Computer Vision）算法的要求，这批数据的合格率可能较低；对大模型而言则不一样。可以将这类标注偏差较大的数据提供给模型，告诉它这样的token不是猫，另一些token不是狗。传统方法需要进行特征提取，提取猫和狗的特征。大模型阶段不仅要判断图片中是不是猫，也要判断图片中不是狗。因为狗和猫在[01阶段，具体阶段待核实]有比较高的相似度，如果[三段文，文本类型待核实]中只提到“宠物”，大模型就很可能推算出是猫或者狗。</p>
+<h2>Q:此前访谈的谷歌专家表示，模型标注数据的准确率已经非常高，因此整体数据成本大幅降低。这一推论是否适用于国内厂商，还是主要因为谷歌的标注模型能力很强，才降低了标注成本或者整体数据成本？</h2>
+<p>A:谷歌拥有全国最大的搜索引擎，开展广告业务本身就需要进行[数据设定，具体操作待核实]。搜索需要运行大量测试配置，这也是一个数据标注过程。因此，我推测谷歌内部应该有类似“数据工厂”的部门，专门进行数据自动化生产，天然获取数据的成本就比较低。向供应商购买的数据，应该也会在自己的工具中进行二次验证。所以，近期谷歌的新模型也比较强。</p>
+<h2>Q:主流模型公司自建数据体系，每年需要花多少钱，资金如何分配使用？这里的数据包括购买的数据，以及用户实际使用后反馈的数据。此前更多依靠蒸馏海外头部模型，如果这条路径受限，就需要自主建立数据体系。全年数据成本的绝对值是多少，占整个研发成本的比例是多少？各家公司的投入强度又有什么区别？</h2>
+<p>A:海外的数据成本偏低。国内重视数据，是因为算力没有那么充足，难以在预训练过程中将通用能力打磨得更好，因此也是分层推进。国内在资金投入方面，算力投入与数据投入基本已经达到1:1。到明年或者后年，我认为这方面投入可能还会更大，因为现在需求更多集中在高质量数据。例如，1GB高质量数据，可能比T级的垃圾数据更贵。</p>
+<h2>Q:是否可以这样理解:预训练向更大参数规模发展明显受到算力限制，因此大家转而竞争后训练，而后训练的数据非常重要；同时，海外模型蒸馏成本可能提升，厂商也要自主建立RL体系，高质量标注数据本身成本较高。这是否是相应的逻辑？</h2>
+<p>A:包括金融领域，5.5的数据中，垂直领域专家数据明显偏多。今年是Agent元年，真实工作人员的数据也很重要。目前大家使用模型，可能更多用于注册表或者用户数据库等场景，在客户端通过Agent完成，因此Agent数据最贵。例如，一份成功的长任务编排数据，可能需要100美元。</p>
+<h2>Q:这类长任务Agent数据，有多少需要购买，有多少可以由自身客户产生并回传？客户数据是否能够回传，也请一并澄清。</h2>
+<p>A:从公司角度看，这种情况应该不应出现，但基本所有厂商都会做这类[竞争买点，具体行为待核实]。这类数据以前没有，是今年才出现的。Agent概念应该此前由[Manos，产品名称待核实]提出，2025年之前没有这样的数据。这类数据是2026年年中或者下半年才诞生的，因此非常宝贵。这也是为什么各家，包括Codex和[Cloud，产品名称待核实]，都有最高档的订阅套餐，OpenAI等也会进行投资；这类数据很贵。</p>
+<h2>Q:宏观来看，国产头部模型与美国前沿模型目前的能力差距相当于几个月？到2027年底，您认为差距会扩大还是缩小？</h2>
+<p>A:基于目前的算力条件，国内基本落后半年到1年。</p>
+<h2>Q:到2027年底，这一差距会进一步扩大，还是仍保持在半年到1年？</h2>
+<p>A:仍会是半年到1年，但短期内可能扩大，因为以后算力会更加不足。后续应该通过其他方式，包括[传播，技术方式待核实]和工程方式来解决。</p>
+<h2>Q:后训练是在国内还是海外开展？</h2>
+<p>A:智谱的后训练需要分行业看。前面提到的法律相关行业，后训练在国内完成。苹果也购买了一些，H公司也购买了[15年的卡，卡型或时间待核实]。仍然会有其他方式，并非完全无法开展。</p>
+<h2>Q:预训练需要大量显卡，明显受到显卡资源限制，因此大家转向后训练发力。能否给出后训练所需算力的大概量级？后训练算力是否也会受到限制，目前国内存量显卡是否足够？</h2>
+<p>A:后训练的算力需求分为两部分。其中一部分是自动化数据标注，也需要一定显卡。例如，将1T数据转换为模型需要的数据，同样需要显卡，这一环节会占用相当多的算力。</p>
+<h2>Q:对于3T左右的模型，开展强化学习时，同时需要多少张B卡组成的集群，训练多久？我对预训练已有大概认识，但希望建立后训练需求的基准。可以提供宏观数据或者经验，例如1T模型开展后训练的需求；虽然强化学习轮数不同也会影响需求，但希望先了解基本量级。</h2>
+<p>A:在SFT阶段，假设只有100万条高质量数据，大概需要100台机器，运行1周。这是在[同性，运行条件待核实]、标准正常条件下的估计。</p>
+<h2>Q:通常需要多少条高质量数据？</h2>
+<p>A:在SFT阶段应该需要超过1000万条高质量数据。</p>
+<h2>Q:您是指[1亿个用户名，数量及统计对象待核实]吗？</h2>
+<p>A:是100万条数据，100个集群就可以。但数据量增加时，对算力的需求实际上呈指数级增长。</p>
+<h2>Q:通常在RL阶段，各家会投入多少条高质量数据？</h2>
+<p>A:RL阶段投入的数据会更多。假设是整体模型，可能需要[一次签订，数据数量待核实]，有些厂商愿意投入[万倍，数量及口径待核实]。开展RL所需的集群，如果没有千卡，基本做不了。部分消费级显卡也可以参与RL，例如3090，因为这一环节并非最费时间的。通常一个3T的模型，要达到基本可用，一般需要1000卡的显卡集群，耗时1个月。如果希望做得更好，可能需要万卡。</p>
+<h2>Q:千卡级别的资源，国内仍然有，是吗？如果达到万卡级别，是否就需要云运营商，相对而言资源也更紧张？</h2>
+<p>A:拥有万卡资源的估计只有几家，目前显卡资源多的应该只有4家。但阿里的资源也不便宜，它的显卡主要供其他公司付费使用。</p>
+<p>以上仅供交流探讨，不构成投资建议</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
