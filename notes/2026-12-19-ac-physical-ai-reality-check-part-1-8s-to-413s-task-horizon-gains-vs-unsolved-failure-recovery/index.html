@@ -1,0 +1,253 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.19 | AC | Robotics | Physical AI Reality Check Part 1: 8s to 413s Task Horizon Gains vs Unsolved Failure Recovery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.19 | AC | Robotics | Physical AI Reality Check Part 1: 8s to 413s Task Horizon Gains vs Unsolved Failure Recovery</h1>
+<p class="orig">原标题：物理AI的兑现时差（上）：从8秒到413秒，被低估的技术进步与下一次破壁</p>
+<p class="tags">#robotics #physical-ai #vla #world-model #embodied-ai</p>
+<p class="meta">AceCamp · 2026-12-19 13:11 · article 70570600</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>2026 年具身模型在非遥操数据扩展、长程任务与跨本体迁移上明显跑赢 2025 年底的悲观预期：π1 将 50% 进度任务时长从 π0.5 的 8 秒、π0.7 的 39 秒推至 413 秒，并将 8 种未见仿真本体衰减由 &gt;90% 收窄至 ~25%；GR00T 2 预训练引入 40.27 万小时人类第一视角视频（占时长九成以上）。</li>
+<li>单步云端响应已逼近 1 秒以内（OpenAI Skydive 提速 17 倍，Lento 1.0 单步均值 0.89 秒快于 GPT-6 Astra 的 11.10 秒），但接触瞬间仍依赖本地 1kHz 伺服控制；在 40 次桌面试验中 Lento 成功率仅 82.5%（Astra 97.5%），一旦单次失败额外复位超过 7.54 分钟，高成功率慢方案反而产效更高。</li>
+<li>通用大模型（GPT-6.3 Astra、Gemini Robotics 2.5）可胜任高层规划与异常审核，但直接下发物理动作易损毁硬件；SuperMimic 与 GR00T 2 Lightning（Jetson Thor 上 124ms/约 1Hz 在线规划）正把世界模型从离线仿真推进至在线低频预演。</li>
+<li>未来 12–24 个月软件/数据层面有三项突破有望提前超预期：异常检测与现场自恢复（RoboRecover 证明正常分高的模型异常恢复率未必高）、跨本体少样本快换，以及百毫秒级世界模型在线避障。</li>
+<li>普通人类视频采集边际价值持续下降，真正稀缺的数据转向失败恢复轨迹、力触觉信号与长尾异常日志；而灵巧手数千小时磨损与工业安全验收仍无法靠算力直接绕过。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<ol><li>回看2025年底，哪些对具身智能的谨慎判断在2026年被新路线绕开，哪些担忧至今依然成立？；</li><li>π1的413秒、GR00T 2的40.3万小时人类视频、HALO纯仿真与Lento 0.89秒背后，各自真正解决了什么问题、又卡在哪道边界？；</li><li>站在2026年底看未来12–24个月，为什么现场自恢复、跨机型底座与世界模型在线规划可能提前超预期，而灵巧手寿命与家庭安全责任难以靠算力突破？</li></ol>
+<h2>正文</h2>
+<h3>一、回到2025年底：当时我们为什么觉得具身智能这么难？</h3>
+<p>1.1 2025年底的现实起点：早期底座已现，遥操成本与泛化时长制约出货</p>
+<p>2025年底，跨场景操作、真机强化学习和视频预训练已经有了早期实验结果。Physical Intelligence在2025年4月发布π0.5，已能泛化到未见过的厨房与卧室；11月发布的π*0.6引入RECAP，把优势条件化真机强化学习做进VLA，使部分难任务的失败率减半。同期，Meta推出V-JEPA 2，用100万小时视频预训练加62小时DROID微调，在陌生实验室实现65%–80%零样本抓放；Generalist AI发布GEN-0，积累27万小时真实操作数据并观察到7B参数量级的迁移相变。这些实验验证了路线可行，但数据采集成本和长程稳定性尚未过关。同时，2025年底产业界讨论的多是工厂、商服与家庭的实际部署，而2026年的多项公开进展衡量的仍是实验室任务进度。</p>
+<p>2025年底制约产线落地的，是线性上升的数据采集成本与有限的跨场景泛化时长。艾瑞咨询2025年11月白皮书披露，一套遥操作设备售价30万至40万元，采集员日成本约300元，单日仅产数百条轨迹且换一台机器就难以复用，数据采集呈线性成本特征。能力端，2025年4月π0.5在后续同协议回测中推进至50%进度的任务时长仅约8秒，Google DeepMind于2025年9月推出的Gemini Robotics 1.5多步任务成功率大多停留在20%–40%。虽然2025年11月π*0.6已在专门训练后跑通了叠衣服、做咖啡等专项长任务，但专门训练后的持续作业与跨场景陌生任务泛化是两回事；每增加一项新技能都需要重新投入设备与采集人力，使2025年的工业产线难以算过经济账，第一波商业出货因此流向了非生产性场景。</p>
+<p>应用端，2025年的第一波出货主要由展演和地方数采中心拉动。2025年全球人形机器人出货约1.8万台，中国市场中文娱商演（36.8%）、科研教育（24.6%）、数据采集（17.0%）与导览（10.9%）合计占89.3%，工业制造仅占9.2%，其他占1.5%。优必选2025年约13亿元中标额中，6.92亿元来自地方数采中心。基于2025年底的数据成本和任务时长，部分整机厂高管（如优必选副总裁焦继超于2025年11月）判断工业泛化需2–3年、商业需3–5年、进入家庭需8–10年。</p>
+<p>1.2 回头看2025年底的共识：哪些在预期内，哪些被低估，哪些至今仍难跨越</p>
+<p>回看2025年下半年的技术判断，可以把当时讨论的难点分成三类：已有苗头的、被低估推进速度的，以及至今仍未解决的。</p>
+<p>第一类是当时已有清晰苗头、2026年按预期放大的方向：π*0.6已经跑通优势条件化真机强化学习，Meta的V-JEPA 2已验证百万小时视频预训练的可行性，Generalist AI的GEN-0也已积累27万小时真实数据并观察到7B参数迁移相变。这些进展在2025年底并非空白，只是当时离实用还有明显距离。</p>
+<p>第二类是2025年底虽然已经知道路线存在，却低估了其扩展能力与走向实用速度的方向，主要集中在非遥操数据扩展、长程任务泛化和跨机型迁移三处。2024年的UMI手持夹爪、2025年4月的π0.5以及Meta的视频预训练，在2025年底已经开始探索摆脱对特定真机遥操作的依赖和跨环境泛化，产业界并非不知道这些路线存在。按我们的判断，当时普遍低估的是人类第一视角视频与仿真数据的扩展速度——一年内人类视频便扩展至40万小时级别，在GR00T 2预训练时长中占到九成以上；不过训练时长占比高并不代表已经替代九成真机数据需求，真机数据在动作对齐与接触环节依然不可或缺。与此同时，π1在同协议下将拟合曲线达到50%进度对应的专家耗时从39秒推至413秒，并将8种未见仿真本体的相对衰减从超90%收窄至约25%，推进节奏明显快于此前预期。</p>
+<p>第三类则是2025年底的担忧至今仍然成立的部分：多步真实环境下的失败恢复、接触密集型灵巧操作以及产线长周期安全稳定性验收。过去一年进展最快的是软件和数据，让模型学得更快、能处理更长步骤；但出错后如何自主恢复、接触软质或精密工件时怎么控力，以及连续运行8小时不出硬件故障，目前仍卡在实验室和工厂之间。</p>
+<p>图1：2025年具身智能的技术基线与下游出货结构</p>
+<h3>二、2026年四条技术主线的破局：哪些难题被绕开，哪些约束仍在？</h3>
+<p>2026年上半年，研究团队先把数据采集成本压了下来、抬高了单项成功率；下半年进展集中在更长任务、跨机型迁移、高层响应速度和模型分工。</p>
+<p>2.1 任务时长与跨机型迁移：π1 将半程任务时长推至 413 秒，未见仿真本体衰减收窄至 25%</p>
+<p>2026年12月16日，Physical Intelligence发表《Action-native pre-training for long-horizon reasoning and dexterous control》，通过动作原生建模将50%任务进度对应的时长推至413秒。该模型采用纯文本Qwen3-8B配机器人导向ViT底座，将连续动作与未来视频预测放进同一次前向传播，并用非对称注意力掩码避免拖慢推理。</p>
+<p>过去八个月，具身模型能够处理的任务复杂度显著提升，专用模型与通用大模型之间的能力差距也开始显现。在同协议对比中，拟合曲线达到50%任务进度所对应的专家耗时，从2025年4月π0.5回测的8秒、2026年4月π0.7的39秒，升至π1的413秒（6分53秒，约10.6倍于π0.7），显著高于同测通用模型GPT-6.2 Astra（32秒）与Fable 5.2（20秒）。π1的进步是动作原生预训练、推理机制、强化学习后训练、视频联合训练与更大规模多源数据共同作用的结果，各子模块对413秒的精确贡献比例仍需结合更完整的消融实验区分。</p>
+<p>机器人能完成单个动作，却很难在陌生场景下连续完成几分钟的任务，原因在于前后步骤强相关。物理世界里的长程任务由一连串存在依赖关系的子步骤组成：前一步抓歪两厘米、或者手腕转角偏了几度，都会改变下一步的视觉画面和接触条件。在未经专门针对性训练的跨场景陌生任务上，早期短时域模型缺少对后续物理状态的内部推演，误差每走一步就放大一次，很容易偏离轨道。π1在动作原生预训练框架下引入未来视频联合预测与长程状态记忆，使模型在整理桌面、多步装配这类前后依赖的任务中能够推进更长时间；不过，单次评测的半程进度与产线连续稳定运行仍有距离。</p>
+<p>图2：不同模型达到50%任务进度对应的任务时长</p>
+<p>直观理解，413秒意味着面对一项人类专家遥操作需要约7分钟才能完成的复杂任务，π1在评测中平均能独自推进到一半进度。它衡量的是一次评测中模型能够推进的任务复杂度，距离工厂里连续7分钟零失误生产仍有明显差距。跨本体测试中，8种未见仿真本体上π0.7性能衰减超90%，带思考模式的π1将已见/未见平均进度做到约94%/70%（相对衰减约25%），普通模式为约96%/60%（相对衰减约37.5%）；在Dexmate Vega-1P与FANUC CRX-30iA两台未见真机上（各两项简单操作、每项10次），平均任务进度分别由42%、20%升至94%、96%。（上述结果基于带思考模式、仿真本体与简单真机操作，且为团队自披露，尚未见第三方大规模复现）</p>
+<p>对整机厂和系统集成商而言，跨机型迁移衰减收窄的意义在于减少重复开发。过去不同厂商的机械臂自由度、连杆长度和相机视角各不相同，一套训练好的策略换到新机型上几乎失效，下游每换一款硬件就要重新采集数据。如果带思考模式的预训练底座能在未见本体上保留七成以上进度，行业就能把一部分通用操作能力沉淀到底座模型里，而不必为每一款硬件从零训起。但目前这一效果仍主要在仿真本体和两台真机的简单操作上验证，复杂工业工位上的跨机保持率还缺少公开实测。</p>
+<p>图3：π0.7 向 π1 的跨机型适配表现（真机进度与未见仿真保持率）</p>
+<p>2.2 训练数据与换线成本：人类视频压低预训练门槛，但换任务、换环境与产线验收仍有约束</p>
+<p>2026年，大规模人类视频、手持夹爪与众包数据降低了预训练对真机遥操作的依赖。2026年2月，英伟达EgoScale用20,854小时人类第一视角（Ego）视频拟合出R²=0.9983的缩放律，证明人类日常操作视频可以稳定转化为模型性能；11月发布的GR00T 2白皮书进一步将预训练扩至402,730小时Ego视频、10,184小时手持夹爪（UMI）数据与23,500小时遥操作数据，人类视频与手持夹爪在预训练总时长中已占到九成以上，但真机数据在动作对齐环节仍不可替代。同组对照中，Generalist AI的GEN-1在真实数据由27万小时扩至50万小时以上并同步升级算力与架构后，三项任务平均成功率由GEN-0的64%升至99%；Figure的Helix 2.5接入Index众包平台预训练后，在30户未采数据的湾区家庭420次试验中，零样本成功率由9%升至56.4%（企业自披露）。</p>
+<p>人类第一视角视频和手持夹爪（UMI）能压低数据成本，核心在于把采集数据与购买真机解耦。遥操作依赖同款机器人本体，采集效率受限于机械臂速度与人机延迟；而操作员佩戴头显或使用几百美元的手持夹爪即可在真实场景中采集视觉与手部轨迹，同等预算下的数据量高出数十倍。模型先从这类低成本数据中学习物体抓放与空间避障，再用少量真机数据将动作对齐到具体关节，由此打破了过去必须靠堆砌真机遥操才能提升性能的线性成本曲线。但预训练数据成本下降，并未消除把模型迁入工厂新工位的实际成本，换任务、换环境与产线验收三处仍各有约束。</p>
+<p>图4：2026年五组实验的同组前后成功率变化</p>
+<p>同本体换新任务时，少样本快换的高成功率仍依赖任务预筛选。GR00T 2在Dexter-50任务集上，零样本成功率为40%、1条示范升至71%、5条示范（采集不到3分钟、单张RTX 5090微调30分钟）可达95%；但白皮书注明，Dexter-50本身是按“5条示范可达80%以上”提前筛选出来的。换成未筛选的71项盲测，零样本成功率仅为49.8%（未报少样本结果）。</p>
+<p>目前最有希望缩短调试时间的，仍是动作路径规整、工件位置相对固定的标准工位。对于动作路径规整、物体位置相对固定的预筛选任务，预训练模型已具备大部分先验知识，5条真机示范加半小时微调即可将成功率推至95%；但在未筛选的71项盲测中，模型零样本成功率仅为49.8%。由于两组测试同时改变了任务筛选条件和示范条数（71项盲测未披露少样本微调结果），目前尚无法据此确定复杂非标工位在少样本微调后的实际表现，少样本快换的适用边界仍需更多未筛选任务的实测验证。</p>
+<p>图5：GR00T 2 少样本任务适配表现（预筛选集与未筛盲测对比）</p>
+<p>换到未建图的陌生环境，纯仿真训练能完成单项动作，但多步串联容易在动作衔接处失效。苹果2026年11月开源的HALO仅用约296小时合成数据，在6个未建图真实环境（每环境6项任务各10次，共360次）的单项任务成功率达到91%，但三种组合串联的平均成功率降至70%（分项为100%、60%、50%）。在最难的“下蹲—走近—推箱”组合（50%）中，5次失败有3次是机器人下蹲后头部朝向偏离、视野丢失目标。</p>
+<p>组合任务掉分的核心原因是前序动作误差累积导致视野丢失。单项测试时，机器人每次都从预设好的初始姿态和清晰视野出发，91%的成功率较容易达成；但进入组合任务后，前一个动作结束时的落脚点、身体偏转角和头部朝向都会带着微小误差，这些误差累积到下一步，就会引发下蹲后看不到箱子这类衔接失效。纯仿真零样本迁移目前能支持陌生环境下的单步动作复用，但要做到多步连续作业，仍需补齐视野恢复、转身搜索与异常重试机制。</p>
+<p>图6：Apple HALO 纯仿真零样本迁移成功率（单项与组合串联）</p>
+<p>到了工厂验收环节，2026年压至分钟至小时级的是示范采集与微调训练，安全合规与长周期稳定性验收的耗时目前还没有公开缩短的案例。对照四套代表性系统的公开披露：GR00T 2与GEN-1.5把示范采集压至3分钟以内或3–12秒单段演示、微调压至30分钟或10步梯度更新，但均停留在实验室任务评测，没有工业产线长周期运行记录；Gemini Robotics 2.5在奔驰产线按序配料的概念验证达到96%，但未披露示范条数、换线工时与整班良率；智元GO-3 Preview在便利店实现5天现场自主爬坡（28.6%升至85.7%），属于小样本自报，安全回滚、数据归属与长期故障率仍待合同验证。示范采集和微调训练的降本已经兑现到实验环节，真正决定多厂复制节奏的仍是第三步产线验收周期。</p>
+<p>表1：2026年代表性模型新任务适配的公开代价</p>
+<p><b>模型<b><i>* / </i></b>*系统</b></p>
+<p><b>适配类型</b></p>
+<p><b>示范采集代价</b></p>
+<p><b>微调<b><i>* / </i></b>*训练代价</b></p>
+<p><b>产线安全与稳定性验收</b></p>
+<p><b>NVIDIA GR00T 2 (Dexter-50)</b></p>
+<p>同本体新任务(预筛选集)</p>
+<p>5条示范（约&lt;3分钟真机采集）</p>
+<p>单张RTX 5090微调约30分钟（达95%）</p>
+<p>未披露工业产线长周期验收数据</p>
+<p><b>Generalist GEN-1.5 (10<b><i><i>项操作任务</i></b></i>)</b></p>
+<p>同本体新任务(上下文/微调)</p>
+<p>3–12秒单段演示(零更新59%)；或约5分钟数据</p>
+<p>10步梯度更新（升至83%）</p>
+<p>实验室任务评测，无工厂连续验收披露</p>
+<p><b>Gemini Robotics 2.5</b></p>
+<p>新工位任务适配（汽车零件按序配料）</p>
+<p>官方博客未披露标准示范条数</p>
+<p>未披露该工位微调所需算力与工时</p>
+<p>奔驰产线概念验证成功率96%，未披露整班良率与验收周期</p>
+<p><b>智元<b><i>* GO-3 Preview (</i></b>*上海便利店</b><b>)</b></p>
+<p>现场部署爬坡</p>
+<p>零人工示范（靠现场自主试错）</p>
+<p>5天现场自主进化（28.6%→85.7%，小样本自报）</p>
+<p>安全回滚、数据归属与长期故障率仍待合同验证</p>
+<p>资料来源：NVIDIA GR00T 2 Whitepaper (2026-12-01)、Generalist AI (2026-08)、Google DeepMind (2026-07/11)、智元机器人 (2026-10)。注：未披露不代表零成本。奔驰试点由Gemini Robotics ER跟踪流程，动作模型控制机械臂和手。试点披露了按装车顺序拣选配料的成功率，无法据此推算换线工时或所需算力。</p>
+<p>2.3 响应速度：单步决策缩至 1 秒以内，但失败复位耗时决定产线产出</p>
+<p>流式交互缩短了云端等待时间，机械臂规划下一步动作的时间已缩至1秒以内（如下文Lento 1.0测得0.89秒），但接触工件时仍需本地控制器做1kHz级调整。2026年12月14日，OpenAI发布桌面端《Meet Skydive》，以连续桌面视频流替代离散截屏，在同一模型GPT-6.1 Terra上实现默认交互响应提速17倍，并将OSWorld 2.1单任务耗时从约11分钟压至约2分钟，验证了连续视频流替代离散截屏的提速效果。</p>
+<p>高层位姿决策与底层接触控制工作在完全不同的时间尺度上。机器人执行任务时，高层模型每隔约1秒根据视觉画面决定机械臂下一步的移动方向，0.89秒的端云响应已较为流畅；但手指触碰工件、插头推进接口或夹爪提拉软包的瞬间，受力变化发生在毫秒级，云端模型既难以识别微米级形变，也来不及通过网络传回修正指令。若接触瞬间没有本地控制器以1kHz（每毫秒一次）的频率执行力矩与伺服反射，轻则滑脱失败，重则损坏工件或夹爪。流式交互缩短的是高层规划的等待时间，底层高频接触控制仍必须留在本体端侧。</p>
+<p>同组对照下，Lento单步快了12.5倍，但整项任务仅快2.34倍，且成功率低了15个百分点。同日开源的Lento 1.0用5个基础接口原语配云端预停稳，在同一台Franka、四套桌面任务（每套10次，共40次）测试中，剔除首次预热与网络上传抖动后，单步均值0.89秒显著快于同测GPT-6 Astra的11.10秒（快12.5倍）。但计入机械臂运动后，整轮均时分别为70.8秒与165.9秒（仅快2.34倍），且Lento成功33/40（82.5%）、低于GPT-6 Astra的39/40（97.5%）。另一组10轮实时人工干扰测试中，Lento开启观察器成功8轮、含网络单步中位数1.74秒。</p>
+<p>图7：机器人四层控制环节的响应时间谱</p>
+<p>在特定实验参数下，只要单次失败额外复位超过约7.5分钟，速度优势就会被成功率差距抹平。基于该组40次桌面试验数据做经济性敏感性测算（假设两种方案每次失败额外占线时间相同，每小时成功次数＝3,600×成功率÷[平均整轮秒数＋失败率×额外复位秒数]，未计常规换料、排队或故障停机）：复位0秒时Lento以41.95次/h领先Astra的21.16次/h；当每次失败额外占线达452.25秒（7.54分钟）时，两种方案的每小时成功产出在19.81次处持平，超过该点后高成功率的慢方案反而胜出。这一交点基于小样本桌面试验与等复位耗时假设，但直观说明下一阶段往往是失败恢复能力决定商业产出。</p>
+<p>研发测试通常关注单步延迟，但在连续运转的车间里，一次操作失败往往意味着工件掉落、位置偏移甚至触发安全急停，需要人工清理、重新上料并重启程序，整个复位过程动辄耗费数分钟。只要单次失败的复位耗时足够长，动作快一倍但失败率高出十几个百分点的方案，每小时交付的合格品反而更少。工业客户在产线验收时，因此普遍将运行稳定性与自恢复能力排在绝对速度之前。</p>
+<p>图8：Lento 1.0 与 GPT-6 Astra 的失败复位耗时敏感性</p>
+<p>2.4 通用大模型与世界模型：通用模型切入高层规划与审核，世界模型先在训练场降本</p>
+<p>2026年底，通用大模型已能承担高层规划与异常审核，但直接接管物理末端控制仍有安全隐患。在直接控制端，GPT-6.3 Astra在CurrentDojo 18项跨本体真机测试中综合成功率达67.8%（单步8.17秒、单次试验7.27美元），Fable 5.2在RoboDojo Sim得分64.9%，但真机测试因模型反复输出物理危险动作损坏硬件而被叫停；在分层协同端，谷歌Gemini Robotics 2.5与ER协同，在奔驰产线按序配料试点中达到96%，优必选基模团队的90局小样本对照也显示，把Astra置于审核层并配合自研世界模型Thinker-WM后，9类任务成功率较单用VLA由17.8%升至38.9%（90局样本有限）。通用模型已具备高层规划与结果检查能力，但直接下发底层物理动作仍存在明显的安全缺口。</p>
+<p>世界模型先在离线训练场压低算力成本，并开始进入在线低频规划，但50Hz以上的底层高频控制仍由专用控制器承担。离线训练侧，2026年10月发布的SuperMimic在平地无物体接触仿真中，用可微分身体世界模型在单张H100上训练约3小时，效果即超越SONIC约2.1万L40 GPU小时的检查点，大幅减少了离线仿真试错的算力消耗；在线推理侧，英伟达GR00T 2 Lightning已在宇树G1上联合预测未来观测与动作，在Jetson Thor上单次预测中位数延迟124毫秒，约每秒规划一次、每块覆盖1.6秒，底层50Hz高频运动控制仍由SONIC独立执行。世界模型已从离线训练走向约1Hz的在线规划，但高频伺服反射与平衡控制仍需专用控制器兜底。</p>
+<p>机器人执行复杂任务时，既要规划接下来的动作，也要预判动作可能带来的后果，并从实际操作中的失败不断修正策略。带思考模式的推理能力（如π1思考模式、通用模型审核）负责把复杂指令拆成有序步骤，并在跨机型时对齐空间语义；世界模型（如SuperMimic、GR00T 2 Lightning）负责在内部模拟“如果我这样动，画面和物理状态会怎么变”，既在离线阶段替代昂贵的真机试错，又在在线阶段以约1Hz频率提前预判碰撞与动作后果；强化学习（如π*0.6的RECAP及现场自主爬坡）则负责从真实执行后的成败结果中反向修正策略，专门弥补模仿学习遇到分布外异常就卡死的短板。</p>
+<h3>三、站在2026年底看未来12–24个月：哪些“三五年难题”可能提前破局？</h3>
+<p>回顾过去一年，技术进步最快的几个方向有一个共同点，都在不同程度上降低了对真实机器人和现场试验的依赖。凡是能从硬件中解耦、转化为数据缩放、表征统一或模型架构优化的问题，推进速度往往快于线性外推；凡是必须面对材料磨损、微米级接触力学或工业安全责任边界的问题，则很难仅靠堆算力和扩大参数量提前过关。因此，判断未来一两年的技术节奏，不能把过去一年“8秒到413秒”的涨幅直接做指数外推。</p>
+<p>3.1 未来12–24个月最可能提前超出预期的三类技术突破</p>
+<p>第一，现场异常检测与自主恢复闭环，有望改变不同工业工序的商业化先后顺序。过去行业普遍将首次成功率提升至99.9%以上视为进厂前提，但现实中的人类工人同样会犯错，真正决定产线不停摆的，是发现错误后能否以低成本主动纠正。按错误的物理后果，工业工序可以分成两类：一类是可逆、低代价错误——料箱抓滑了可以松手重抓，快递包裹没吸稳可以重新识别位置，这类工位只要具备异常检测与低成本重试能力，就不必将单次首次成功率作为唯一门槛，有望提前达到商业可用水平；另一类是不可逆、高代价错误——精密连接器插歪可能直接压弯针脚，柔性材料装配施力不当会造成工件报废，这类工位依然受制于物理接触精度与极高的首次成功率。</p>
+<p>评估当前自主恢复能力的真实进度，需要看专门针对异常恢复的实测实验，并区分首次成功率、最终完成率、自恢复率与恢复耗时。在真机验证上，ANCHOR（2026年4月）在家居移动操作测试中统计了异常恢复表现：在28次已检测到的异常中，系统成功恢复20次，恢复率为71.4%（两类场景分别为13/17与7/11）。更值得留意的是RoboRecover（2026年9月，第5页）在LIBERO基准上给出的一组仿真对照：正常初始状态成功率更高的UniFOLM（98.83%），在异常状态下的恢复率仅有48.00%；而正常初始状态成功率较低的π0.5（94.17%），异常状态恢复率却达到64.40%。两者正常状态相差4.66个百分点，异常恢复率却反向相差16.40个百分点。</p>
+<p>这组对照说明，只按标准初始状态下的任务成功率给模型排序，容易高估高分模型在复杂现场的表现，也可能低估异常恢复更强模型的实用价值。随着机器人从实验室走向工厂、标准初始状态下的成功率逐步趋近饱和，异常状态识别、恢复成功率与恢复代价，很可能会成为比正常成功率更有区分度的评价指标，进而改写模型之间的竞争格局。RoboRecover的测试基于LIBERO仿真环境，仍需在真实工业场景下进一步验证。相比之下，智元GO-3在便利店5天将任务成功率从28.6%提升至85.7%、优必选引入Astra审核与Thinker-WM后9类任务成功率提升21.1个百分点，衡量的都是最终任务完成率，未单独拆分自恢复率与恢复耗时。现有真机与仿真实验已验证了异常恢复的可行性，但工业现场独立的自恢复率与恢复耗时仍缺少可审计的公开数据。</p>
+<p>第二，跨本体底座与少样本快换的调试成本有望继续降低，让一套通用底座服务更多不同型号的机械臂与机器人。π1在8种未见仿真本体上把相对衰减从超90%压到25%、GR00T 2和GEN-1.5把新任务微调压至分钟级，说明跨机型、跨工位迁移的核心壁垒正在从“为每款硬件重采海量数据”转向“预训练底座的动作表征统一”。未来12–24个月，随着更多异构本体数据（工业臂、协作臂、轮式双臂、人形）进入统一预训练池，同一套具身大脑适配新机型的边际调试工时有望进一步压缩。这一变化不只利好双足人形，既有工业机械臂和轮式双臂同样能以更低成本接入通用模型（下篇将专门分析硬件形态竞争）。</p>
+<p>第三，世界模型有望从离线训练工具进一步升级为在线低频规划与预演审核器，但下一阶段的关键考题在于有限端侧算力与延迟预算下的实用化。Apple HALO在组合任务中掉分，核心是下蹲后头部朝向偏离导致视野丢失；RoboDojo真机测试被叫停，核心是通用模型直接输出了物理危险动作。GR00T 2 Lightning在Jetson Thor上已把联合预测未来观测与动作的延迟压到124毫秒（约1Hz在线规划）。下一阶段的关键，在于世界模型能否在有限的端侧算力和百毫秒级延迟预算内提前拦截错误动作、降低多步衔接中的视野丢失概率，把多步操作推进到更长的连续流程。异常审核、跨机底座与世界模型规划更有望走在前列，核心在于软件迭代和数据积累的周期明显短于灵巧手硬件量产、数千小时寿命验证及跨厂区安全验收。</p>
+<p>3.2 数据稀缺度分化：普通视觉演示降价，三类现场数据成为新壁垒</p>
+<p>随着上述路线推进，未来一两年不同类型数据的稀缺度将明显分化：普通视觉操作演示数据的获取成本持续下降，真正稀缺的数据将转向失败恢复轨迹、力触觉接触数据与真实工业长尾异常日志。在EgoScale、GR00T 2和纯仿真框架跑通之后，单纯靠人工穿戴遥操作设备录制“正常抓放一个杯子或料箱”的数据，边际价值会持续下降。未来模型能力拉开差距的关键，在于三类难以通过普通人类视频或纯仿真合成的数据：一是机器人在真实产线出错后如何退回并救场的失败—恢复闭环轨迹；二是手指接触软塌包裹、插拔线束或拧紧螺母时的三维力与微滑移触觉信号（目前GR00T 2预训练仍无触觉输入）；三是真实工厂光照变化、来料公差与偶发遮挡下的长尾异常日志。谁能先把机器人放进真实场景跑起来，谁就更容易积累下一轮模型迭代真正稀缺的现场数据。</p>
+<p>图9：未来具身智能技术演进的先后顺序与依赖条件</p>
+<p>3.3 算力绕不开的硬约束：灵巧手寿命、精密装配与家庭安全</p>
+<p>力触觉传感器和高自由度灵巧手的工业寿命，很难靠扩大模型规模解决。虽然 Robbyant 的 LingBot-Touch 在 26 项双臂自测中，借助统一触觉表征将成功率从 48.1% 提升至 69.9%，行业也在转向指尖小阵列配 3D 力传感的实用方案，但传感器在连续数千小时高强度抓取后的磨损、温漂一致性、抗油污抗冲击能力及换件成本，都取决于材料、封装和机械结构，增加训练算力帮不上忙。在灵巧手拿出明确的工业换件周期前，模型即便学会了精细插拔和软包抓取，也很难在工厂三班倒产线上稳定运行。   多步骤精密装配和家庭家务，短期内同样难以单靠模型迭代跑通。不能把 π1 的 413 秒（约 7 分钟半程进度）直接外推成“明年就能实现 8 小时无人值守”。工业精密装配往往涉及微米级公差和多指高频力控，一次微小过载就可能报废高价值工件；家庭环境里的家具布局、光照、物品摆放以及人和宠物的动向随时在变。即便模型在实验室里能连续做完半小时家务，只要极低概率的跌倒、碰撞或误操作还缺少明确的测试标准和责任划分，就很难进入大规模商用。3.4 未来12–24个月检验技术演进的四组关键观察信号</p>
+<p>未来一两年，判断具身智能技术是否真正过关，可以重点跟踪四组公开指标：第一，第三方真机多任务基准（如RoboChallenge Table30）榜首成绩能否从64.33%突破75%，同时同协议50%任务进度时长能否从413秒跨越30分钟门槛；第二，主流具身基础模型预训练中力触觉数据占比能否突破5%，且头部灵巧手厂商能否披露可审计的连续作业寿命与换件周期；第三，世界模型在线规划（100毫秒级）与异常审核闭环能否在第三方真机串联测试中显著收窄类似Apple HALO的组合掉分幅度；第四，工业试点项目能否从“披露多机累计运行时长”转向披露单机连续无故障间隔（MTBF）、残余人工接管频率以及跨工位换线验收总耗时。这些技术指标变化后如何影响工厂回本、硬件形态选择和产业链利润，笔者在下篇展开测算。</p>
+<h3>风险提示</h3>
+<p>数据来源与复现风险：文中引用的π1（413秒）、GR00T 2（Dexter-50预筛选95%、71项盲测49.8%）、GEN系列、Helix 2.5（30户420次56.4%）、LingBot-Touch（26项×20次69.9%）、Lento 1.0（真机稳态0.89秒）等指标多来自企业或研究团队自披露，缺乏大规模第三方独立复现，跨基准、跨本体成功率不宜直接横向排名。</p>
+<p>技术演进与产业落地风险：若通用大模型继续快速下探，垂类模型护城河可能进一步收窄；若力触觉融合与灵巧手耐用度进展慢于预期，机器人商业化可能较长时间局限于刚性搬运与上下料场景。所列上市公司机器人业务当前营收占比普遍较低，仅作产业链映射，不构成投资建议。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
