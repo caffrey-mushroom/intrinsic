@@ -1,0 +1,203 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.20 | AC | Memory | MiniMax MFlashKV: Offloading KV Cache to SSD &amp; HBM Impact</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.20 | AC | Memory | MiniMax MFlashKV: Offloading KV Cache to SSD &amp; HBM Impact</h1>
+<p class="orig">原标题：MiniMax MFlashKV技术解析：该技术旨在规避国产芯片带宽与容量短板，并非减少 HBM 用量；若该架构普及，AI服务器SSD配置有望显著提升 – DeepSeek_智谱_寒武纪_平头哥_美光_闪迪</p>
+<p class="tags">#memory #hbm #ssd #china-ai #inference</p>
+<p class="meta">AceCamp · 2026-12-20 · article 70570558</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>MiniMax开源MFlashKV通过MSA2稀疏注意力将10个词压缩为4KB物理页存入SSD，HBM仅保留权重与热记录索引，并配合N-2预取算法跳过部分DRAM直接从SSD实时加载，使存量HBM并发能力提升数倍。</li>
+<li>该技术核心目的在于规避国产芯片（如950/960平台）HBM2E/HBM3容量（196GB-216GB）和带宽不足的短板，并非减少HBM用量；在供给充足前提下，高并发Agent需求反而支撑HBM总需求持续增长。</li>
+<li>行业主流短期仍须保留“HBM-DRAM-NAND”三层存储架构，且因MFlashKV需将注意力机制由GQA改造成MSA2，智谱、天问等厂商最快需约一个季度论证并在下一代模型融合，索引召回率（96%-98%）长链路下存在约2%-3%信息折损。</li>
+<li>阿里内部亦同步探索纯软件方案（在高速SSD开辟区域虚拟DRAM使用，已初步落地）与硬件方案（在DRAM与HBM间增设HBF拓宽带宽，尚处实验阶段），未来将整合进云分层存储产品Tair。</li>
+<li>若MFlashKV在未来1-2个季度获广泛采用，AI服务器SSD配置预计从16TB/32TB扩容至64TB以上，2027Q2 SSD选型评估指标也将从单纯容量带宽转向4KB随机读的低延迟与高IOPS能力。</li>
+<li>该架构主要适配百万上下文高并发语言Agent（如Frontier Coding，CPU与GPU配比由1:4拓展至1:6–1:10），对短文本ChatBot及视频生成价值有限；2027H2国产大模型预计逐步向昇腾与V900迁移承接后训练。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>本文核心要点包括：1，MiniMax MFlashKV 核心逻辑：通过 MSA2 稀疏注意力机制将 KV 压缩并存入 SSD，配合 N-2 预取算法实现 SSD 实时调取，大幅提升存量 HBM 并发处理能力。2，HBM 需求趋势：该技术旨在规避国产芯片带宽与容量短板，并非减少 HBM 用量；在供给充足前提下，高并发需求反而会支撑 HBM 总需求持续增长。3，硬件选型演变：若该架构普及，AI 服务器 SSD 配置预计从 16/32TB 扩容至 64TB 以上，选型指标从容量/带宽转向 4KB 小物理块的低延迟与高 IOPS 能力。4，应用场景局限：主要适用于长链路、高并发的长上下文 Agent 场景（如 Coding）；对短文本 ChatBot 及不涉及 KV 复用的视频生成场景价值有限。</p>
+<p>以下为专家观点：</p>
+<p><b>1，如何看待MiniMax开源的MFlashKV高性能加速基础组件，其对HBM、DRAM、SSD等硬件资源的占用影响如何，以及其他模型厂商的实际应用推进情况如何？</b></p>
+<p>在此前的分层存储方案中，行业普遍采用HBM（热数据）、DRAM（温数据）和NAND/SSD（冷数据）逐级存储的架构。传统模式下需要KV Cache时虽也可从NAND加载，但因原始KV未经特殊处理直接存入NAND，加载耗时达数秒，牺牲了延迟。</p>
+<p>MFlashKV的核心差异与技术机制主要体现在以下几个方面：</p>
+<p>第一，在存储与模型协同上，HBM中仅存放模型权重、压缩后的目录索引以及最热的记录。</p>
+<p>第二，注意力机制改为MSA2，实现共享KV，将10个词压缩为一个4KB小页，以物理格子的形式存入SSD。</p>
+<p>第三，计算过程中采用常数索引测算后续可能调用的NAND数据，并通过提前两步（N-2）的预取算法将KV Cache提前加载到HBM中，实现实时调取，相比传统按需调取节省了大量时间。</p>
+<p>第四，该架构使SSD承担了部分原本属于HBM的工作，且整个链路大幅跳过了DRAM的使用，释放DRAM去承接其他计算任务。</p>
+<p>在并发性能与硬件影响方面，由于SSD分担了存储负载，存量HBM能够支持数倍于以往的并发任务处理量（例如由原先的100个并发提升数倍）。</p>
+<p>在行业推进与适配落地方面，MiniMax开源的代码主要基于950/960平台开发，迁移至其他芯片或平台均需适配。更关键的是，该方案需要底层基础设施与模型架构双向匹配，特别是其稀疏注意力机制（MSA2）。智谱、天问等厂商当前一代模型的注意力机制已基本定型，难以直接调整，预计行业会借鉴其思路进行实验并融合至各自的下一代模型中，落地周期约需一个季度，各家会结合自身模型特点进行调整而非完全照抄。</p>
+<p><b>2，面对海外采用DRAM替代部分HBM、而国内出现直接用SSD分担HBM的方案，第三方模型厂商在中短期内更倾向于采用SSD还是DRAM来分担存储压力？</b></p>
+<p>目前行业主流依然需要完整保留三层存储架构，DRAM不可或缺。各级存储的加载时间存在物理差异：SSD加载耗时为秒级，DRAM为数百毫秒级，而HBM为纳秒级。行业现存模型基本均依赖“HBM-DRAM-NAND”三层结构，无法直接从NAND跨越到HBM。直接跳过DRAM由SSD承担HBM部分工作的路径目前仅为MiniMax自身采用，其他厂商尚未采取该做法。</p>
+<p><b>3，针对采用MFlashKV的方案，HBM仍需存储权重索引和高频热点KV Cache，未来HBM的需求会有怎样预期？</b></p>
+<p>这种方案并非意味着HBM用量会减少。当前一代芯片的存储配置多为196GB或216GB，属于中型规格，且国产芯片多采用HBM2E或HBM3，在容量与带宽上与具备288GB的HBM4存在差距。该架构设计旨在通过规避当前芯片容量小、带宽小的短板，提升现有存量HBM的使用效率。本质上是因为HBM存在供应短缺与高成本限制才采取此类技术路径。在HBM供给充足的前提下，该算法能够显著支撑更高的并发量，因此HBM的总用量并不会下降。</p>
+<p><b>4，类似MiniMax尝试的高并发Agent推理场景之外，MFlashKV技术还适用于哪些应用场景？在视频生成等其他场景下是否具备可行性？</b></p>
+<p>该技术主要适用于涉及长程链路、高并发的长上下文语言类Agent场景（如百万上下文的编程代码等中等任务以上场景）。对于常规ChatBot而言，由于请求较短且不需要超大上下文，并无应用必要。在视频生成场景中，该技术的应用价值有限。视频生成并不涉及传统语言模型的KV复用机制，且生成强调创意差异，仅生成并临时存储中间特征图，无需将其持久化放入NAND再行加载，因此该技术无法在视频生成场景中体现同等价值。</p>
+<p><b>5，其他模型适配MFlashKV技术面临哪些模型架构及硬件层面的要求？</b></p>
+<p>核心工作量集中在模型侧改造。该技术在物理压缩层面具有固定单位（如4K），构建对应KV需匹配特定模型架构，将数据组织成适配底层NAND特有颗粒度的物理单元，随后再寻找支持对应规格的NAND进行适配。此外，技术涉及Flash Attention与注意力机制的调整，需要将原有的GQA等结构改造成新模式。</p>
+<p><b>6，如何看待“将KV Cache转移至SSD即可借助其近乎无限的容量在理论上训练无限大语言模型”的观点？</b></p>
+<p>该观点属于理论推演，并不完全符合实际工程逻辑。在推理侧，将冷数据KV转移至SSD并保留核心索引，从而拓展理论上下文长度是可行的；但模型本身的参数加载依然高度依赖HBM，若模型基础权重达到10TB，加载所需的高带宽显存必不可少。技术演进并非一蹴而就，上下文扩展属于渐进式验证过程，行业预计会从2026年的1M逐步向2027年的2M级别扩展演进，唯有先完成200万上下文规模的复刻与打通，无限上下文的理论逻辑才能逐步得到实践支撑。</p>
+<p><b>7，在高并发Agent推理过程中，CPU与GPU的配比及任务协同逻辑是怎样的？采用SSD承担更多KV Cache等存储时，对推理完整性与并发表现有何影响？</b></p>
+<p>在高并发推理场景下，CPU在任务分解与加载阶段仍需占用固定核心数。当任务分解完成后，推理阶段本身可承载更高并发。此前CPU与GPU的搭配比例常见为1:4，当前可达到1:10，甚至保持在1:6至1:8的比例；在前端CPU配置保持不变的情况下，后端扩容能够持续支持更多并发GPU运行Agent。在使用SSD承担更多存储以建立索引卡时，相较于传统全量加载方式会存在一定的信息丢失。由于依靠索引寻找最终信息，若索引计算不精准，复刻并准确召回对应信息的概率就会下降。全量加载能达到100%召回，而索引方式可能仅为96%至98%，约有2%到3%的信息无法抓取，从而牺牲了数据完整性。在长周期、多轮交互任务中，模型每轮均需加载上一轮上下文，中间丢失的1%至2%信息在向后持续推理时会导致完整性进一步折损。</p>
+<p><b>8，伴随当前Coding领域的高速发展，推动下一轮AI推理需求增长的潜在场景与技术方向有哪些？</b></p>
+<p>Coding本身尚未触及天花板，其渗透率与应用场景仍在拓展，正从通用编程走向涵盖复杂端到端软件开发的Frontier编程。同时，2026年兴起的Work Agent尚处于起步阶段，当前数家核心厂商合计月活跃用户约为1亿，未来仍有约3亿的拓展空间。在技术演进上，类似Skydive等实时视频交互技术正在涌现，其在办公场景中可实现语音替代鼠标操作，并进一步裂变至教育、无障碍辅助及特定硬件设备（如电脑、可穿戴设备及辅助设备）等细分领域。头部厂商亦在拓展纵深产业场景，例如2027年较为明确的方向包括AIDD（用于早期药物研发与方案筛选），2027年下半年可能延伸至AI for Chips（辅助前端芯片设计），推动AI从基础Coding与Work Agent向生产提效与产业纵深赋能发展。海外大厂率先验证样板后，国内公司将迅速跟进。</p>
+<p>此外，此类技术正被用于赋能具身智能，机器人成熟普及周期有望从原先的5年缩短至2到3年；在当前硬件已就绪的情况下，该技术能有效弥补大脑泛化能力不足的问题，显著缩短部署与适配周期，加速具身智能产业发展。</p>
+<p><b>9，随着模型加速组件迭代与推理演化，AI服务器在HBM、DRAM及SSD等硬件配置上短期与中长期的调整趋势如何？</b></p>
+<p>短期内AI服务器的硬件架构与配比不会发生大幅调整，HBM、NAND与DDR协同的配置方案仍将保持，主要原因在于相关物料供应依然较为紧缺，当前侧重于在现有配置下提升系统效率。虽然部分方案跳过了部分DRAM环节，但DRAM在协同CPU进行任务编排等其他环节中依然不可或缺，无法直接精简。加之新技术尚未形成行业级的广泛普及，即使类似2025年DeepSeek发布的技术亦未被所有厂商完全复刻，硬件配置是否调整仍需观察后续一个季度内各大厂商的复刻与落地情况。若未来一至两个季度该架构被广泛采纳并成为国产模型标配，服务器存储扩容将优先倾向于大幅提升SSD容量。目前普通AI服务器通常配备16TB或32TB SSD，未来若将SSD作为DRAM甚至HBM的替代或补充层，其配置容量预计至少扩容至64TB，主要是由于SSD成本仅为前者的数十分之一，具备极高的性价比优势。届时，配置趋势将转向采用高吞吐、高IOPS的高性能SSD作为AI服务器的标准配置，低性能SSD则会被逐步淘汰。</p>
+<p><b>10，类似MiniMax MFlashKV这类技术对底层硬件选型有何影响，其行业验证与落地节奏如何？</b></p>
+<p>该技术通常需要大约一个季度进行论证与验证，因为各家服务器配置的SSD存在差异。该技术所适配的SSD需专门针对4KB小物理块进行优化，具备高并发随机读取速度与超低延迟特性。若在接下来的季度内至少有一两家完成验证，预计到2027年二季度，行业选型SSD的评估指标将发生转变，从过去侧重容量、吞吐量和数据带宽，转向重点考量是否支持海量4KB小物理块的低延迟、高IOPS随机读取能力。</p>
+<p><b>11，除MiniMax的技术外，阿里内部在软硬件协同与存储分层方面进行了哪些探索性创新？</b></p>
+<p>阿里内部主要在探索两种方案。第一种是纯软件方案，即在高速SSD中开辟出一块专用区域作为DRAM使用，实现接近DRAM的吞吐效果。目前该方案已在推进并初步落地，但尚未达到直接替代HBM的程度。第二种偏硬件方案是在DRAM与HBM之间增加HBF，以拓宽DRAM带宽并提高传输速率。</p>
+<p><b>12，阿里上述存储与加速方案目前的落地成熟度如何，未来将以何种产品形态推向市场？</b></p>
+<p>鉴于NAND闪存交付周期长且消耗量大，利用SSD承担部分DRAM工作的优化方案落地较快。而在DRAM层级衔接原本需由HBM处理的任务，目前仍处于偏实验性阶段，尚未普及。商业化路径方面，此类技术将与超级节点或云端服务器协同部署，既可作为模型端与存储的搭配方案，也会整合进独立的云分层存储产品中对外销售。例如云端分层存储产品Tair后续迭代时，将持续在分层存储间提效，并整合类似技术使SSD向上承接更多工作，从而作为标准化云产品提升推理场景下的存储及硬件利用效率。</p>
+<p><b>13，结合2027年一二月份各家模型的发布规划，国内大模型在能力演进方向及与海外的技术差距上有何趋势？</b></p>
+<p>预计2027年1至2月期间，国内主流厂商将陆续发布新版本（包括GLM系列、MiniMax相关版本、DeepSeek V4.2以及通义千问4.1等）。各家普遍遵循的主线迭代方向是追求极致的省内存、省算力以及提升思考深度。头部模型的差异化竞争则集中在Coding（如Coding to Anything）领域。受海外相关模型在视觉代码生成精细度方面的突破带动，国内模型在下一阶段将围绕Coding to Video、Coding to 3D以及Coding Agent展开重点布局，同时推进由代码驱动第三方工具进行复杂作业的工具协同能力。</p>
+<p>在能力差距方面，虽然国内模型在通用编程维度已与海外处于同一水平，但在长流程复杂任务、深度金融（Deep Finance）以及专业法律垂类任务上仍存在较大差距。国内厂商需在数据工程和后训练范式上向海外对齐，2027年上半年预计将重点追赶Coding能力，2027年下半年则需在数据工程和后训练方法论上全面看齐，以逐步缩短与海外顶尖模型的差距。</p>
+<p><b>14，在外部算力受限背景下，国内模型训练对于国产算力芯片的迁移规划是怎样的？</b></p>
+<p>预计自2027年下半年起，国内大模型的训练将逐步向国产芯片迁移。以昇腾和V900为代表的两款国产芯片，预计在2027年将至少能够支持承接模型的后训练（Post-training）工作；而预训练（Pre-training）层面的迁移可能会稍晚，整体将呈现逐步转向以自主可控芯片进行模型训练的过渡趋势。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
