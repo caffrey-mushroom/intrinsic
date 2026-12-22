@@ -1,0 +1,224 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.21 | AC | Software | Anthropic Rattle AnTT Formal Verification Stack And MoonBit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.21 | AC | Software | Anthropic Rattle AnTT Formal Verification Stack And MoonBit</h1>
+<p class="orig">原标题：Anthropic发布的最新软件技术栈 Rattle + AnTT + x86-model分析，以及国内类似产品的跟进</p>
+<p class="tags">#software #formal-verification #anthropic #ai-coding #moonbit</p>
+<p class="meta">AceCamp · 2026-12-21 · article 70570651</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>Anthropic发布面向AI设计的全链路形式化验证研究预览技术栈，由编程语言与编译器Rattle（类Rust加依赖类型）、证明检查内核AnTT及目标执行环境形式化规范x86-model（涵盖x86指令集与Linux进程模型）构成，旨在解决AI生成海量代码后人工审查失效与测试用例覆盖不全的黑盒困境。</li>
+<li>该工作流要求AI同步提交程序实现、接口数学契约与覆盖所有合法输入的正确性证明，经Rattle编译生成MIR并由AnTT机器核验后再通过经验证的编译后端输出x86机器码，以此确保内存安全与功能正确性，但数学契约是否真实反映业务规则仍需人类审核把关。</li>
+<li>对大模型研发而言，将高级语言统一抽象为实现、契约与证明的三元组流程可弱化多语言多样化训练数据的制约并契合AI数学证明自迭代能力，但需求频繁变更会显著放大显式契约、辅助引理及外部接口模型的开发期维护负担，并对从业者的数学与底层抽象能力提出变革要求。</li>
+<li>商业意图上，Anthropic通过推动工具链与模型层深度绑定，在AI替代人工开发与业务逐步黑盒化的趋势下抬升对顶尖模型逻辑证明能力的依赖，旨在同时做大市场Token消耗量并巩固自身的生态壁垒与绝对定价权。</li>
+<li>国内IDEA研究院张宏波团队于2022年启动的MoonBit正推进类似方向，定位面向应用、云服务与Agent的通用语言（支持Native、WebAssembly与JavaScript及通过实验性moon prove转换为Why3调用SMT求解器自动验证），相比明确不建议用于生产的Rattle工程落地推进更快。</li>
+<li>生态数据显示，截至2026年11月Mooncakes平台已托管近3.6万个MoonBit软件包（较年初约2,500个增长十余倍），全球周下载量接近100万次且近40%代码由海外开发者贡献，并获Golem Cloud列为一等支持语言，但国内外相关形式化AI开发工具链目前均尚未形成实质性商业收入。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>1、Anthropic开源三件套Rattle + AnTT + x86-model的技术分析，以及该技术对于业务赋能的优劣势分析2、Anthropic做这项技术的背后意图分析，目标在于推动工具链+模型层的绝对掌控力度，以及巩固市场的绝对定价权3、国内类似产品的开发现状和落地案例，以及技术本身的经济价值和市场价值分析，更多仍然是一种开放的探索状态，但是这个技术方向已经被聚焦了，需要一定的时间来推动</p>
+<h2>1、背景</h2>
+<p><b>Anthropic最近新发布了一项技术预览，涉及到全链路的软件技术栈，完全面向AI来设计，并非给到人类来使用。这套技术的出现在当前这个时间节点，发布的初衷比较好理解，核心是解决现在AI代码人类没有办法完全、完整、批量审核、校验的问题。原因在于，即便各大公司现在all in推动AI native以及AI coding，大量业务代码全部由AI自动生成，即便当前有基于基础设施、代码管理工具等一系列的流程、制度和规范来约束AI的生产，但是仍然无法全部掌握和阅读AI动不动生成的上万行、几万行甚至几十万的代码逻辑，只能从结果来验证，相当于AI本身是黑盒，生产也是黑盒，结果买单的情况下，只有准确性是白盒</b></p>
+<p><b>参考内容：</b><b>https://www.anthropic.com/research/formal-verification</b></p>
+<p><b>另外，从实际用途来看，上述三个组件的详解如下：</b></p>
+<div class="tbl"><table class="t wrap"><thead><tr><th></th><th></th><th></th></tr></thead><tbody><tr><td><b>组件</b></td><td><b>在系统中的角色</b></td><td><b>具体作用</b></td></tr><tr><td><b>Rattle</b></td><td><b>编程语言＋编译器。开发者用它写实现、函数契约，并生成可执行文件</b></td><td><b>开发者或AI用Rattle编写实现，同时声明输入条件和返回结果；编译器再生成证明目标和可执行文件</b></td></tr><tr><td><b>AnTT</b></td><td><b>独立QA＋可机器检查的验收系统</b></td><td><b>根据接口契约检查实现是否正确。但它不是运行若干测试用例，而是检查一份覆盖所有合法输入的数学证明</b></td></tr><tr><td><b>x86-model</b></td><td><b>目标运行环境的可执行技术规范</b></td><td><b>相当于把x86指令集、Linux进程模型和系统行为写成精确、可执行的形式化规范，用来解释最终机器码的运行语义</b></td></tr></tbody></table></div>
+<p><b>参考Anthropic官方标题的内容来看，其主要目的在于通过上述设计，让AI驱动模式下，大规模形式化软件验证变得可行。换句话说，Anthropic的想法是想把类似于Lean那套数学形式化证明机制搬到日常软件开发，即Rattle可以理解成Rust+类Lean证明系统+经过验证的编译器后端。最后，对于这块研究比较深入的从业者，做了一个详细的对比：</b></p>
+<div class="tbl"><table class="t wrap"><thead><tr><th></th><th></th><th></th></tr></thead><tbody><tr><td><b>对比</b></td><td><b>Lean</b></td><td><b>Rattle</b></td></tr><tr><td><b>主要用途</b></td><td><b>数学定理、程序形式化验证</b></td><td><b>高性能系统编程</b></td></tr><tr><td><b>证明系统</b></td><td><b>Lean 自身</b></td><td><b>Anthropic 自研的 AnTT</b></td></tr><tr><td><b>证明对象</b></td><td><b>数学命题、程序性质</b></td><td><b>内存安全、功能正确性、机器码语义</b></td></tr><tr><td><b>AI 的工作</b></td><td><b>构造数学证明</b></td><td><b>编写程序，同时构造正确性证明</b></td></tr><tr><td><b>验收方式</b></td><td><b>证明内核检查</b></td><td><b>AnTT 证明内核检查</b></td></tr></tbody></table></div>
+<p>以<b>最大数字的案例来解释三个组件Rattle、AnTT、x86-model的工作方式和流程：</b></p>
+<p><b>1、antt：确定数学规范，先定义数学意义上的两数中较大者：</b></p>
+<p><b>abbrev pub larger : ℕ → ℕ → ℕ</b></p>
+<p><b>larger x y = cond (ltb x y) y x</b></p>
+<p><b>翻译过来就是larger接收两个自然数，如果 x&lt;y，结果为y；否则为x。这里的larger是证明世界中的数学定义</b></p>
+<p><b>2、rust：程序实现与契约</b></p>
+<p><b>#[total]</b></p>
+<p><b>pub fn max(x: u8, y: u8) -&gt; u8</b></p>
+<p><b>{</b></p>
+<p><b>if x &lt; y { y } else { x }</b></p>
+<p><b>}</b></p>
+<p><b>可以读作：</b></p>
+<ul><li><b>#[total]：该函数会终止，并且不会 panic；</b></li><li><b>ensures：函数返回后必须满足的条件；</b></li><li><b>result ≡ specs.larger x y：返回值必须等于数学规范定义的较大值；</b></li><li><b>花括号中的if：真正会被编译和执行的程序。</b></li></ul>
+<p><b>因此，契约不是在重复实现函数，而是在声明实现必须达到什么结果</b></p>
+<p><b>3、antt：证明</b></p>
+<p><b>官方示例的核心证明可以简化为：</b></p>
+<p><b>max = record {</b></p>
+<p><b>returns = λ known.</b></p>
+<p><b>elim known.if-x-y.branch [</b></p>
+<p><b>inl way ↦ grind\_qf</b></p>
+<p><b>| inr way ↦ grind\_qf</b></p>
+<p><b>]</b></p>
+<p><b>}</b></p>
+<p><b>可以解释为：</b></p>
+<ol><li><b>编译器发现函数里有一个if，于是产生两个分支</b></li><li><b>第一个分支已知x &lt; y，程序返回y</b></li><li><b>第二个分支已知条件不成立，程序返回x</b></li><li><b>两个分支分别调用grind\_qf自动证明返回结果符合larger</b></li><li><b>AnTT 检查证明是否成立</b></li></ol>
+<p><b>所以，这份证明表达的是：无论输入是什么、程序走哪个分支，返回值都满足契约。值得注意的是，官方也强调Rattle 支持一种接近普通 Rust 的入门方式，可以不写功能契约和人工证明。但官方特别强调：这种情况下，即使证明了程序安全，程序仍然可能 panic、无限运行，或者打印错误答案。因此要区分三个层次：</b></p>
+<ol><li><b>内存安全：不会越界访问、释放后使用等</b></li><li><b>功能正确：返回结果符合数学契约</b></li><li><b>业务正确：数学契约本身真实反映了业务需求</b></li></ol>
+<p><b>Rattle 主要解决前两层，第三层仍然需要人负责。可执行程序符合最初的数学规范，最后的总结起来如下：</b></p>
+<ol><li><b>数学规范：larger 应该怎样计算</b></li><li><b>Rattle：写出 max 实现，并声明 result ≡ larger x y</b></li><li><b>Rattle 编译器：转换成 MIR，生成待证明目标</b></li><li><b>AnTT：检查两个分支的证明，确认 MIR 满足契约</b></li><li><b>验证编译后端：将 MIR 编译为 x86 机器码，并证明语义保持</b></li><li><b>x86-model：定义这些机器码在 x86／Linux 中的执行含义</b></li></ol>
+<h2>2、上述技术的优劣势分析</h2>
+<p><b>从优势角度上来讲：</b></p>
+<p><b>1、基本上将业务形式全部抽象为统一的流程化表达，在这种模式之下，也就没有所谓的高级语言的语言之间的gap，之前的面向对象、面向过程、对象驱动等设计方式也都失效。在这种模式之下，AI驱动范示的要求更多是上述3个组件之间的系统，以及更高的逻辑性和证明能力。这点上，和现在Open AI、Anthropic的一直在推出的AI证明大量的数学证明契合，即模型的能力与配套符合自身的特长的组件来打造场景落地。一旦这个模式走通，这种模式又将是一个技术上的壁垒，所以站在Anthropic的角度出发，RSI的大一统前提下，也在拼命为自己量身定制市场的独一无二以及更高的壁垒</b></p>
+<p><b>2、站在模型训练角度而言，这种组件化的逻辑走通，编程语言的信息弱化对于模型未来训练的聚焦性也会更加理想。否则，模型训练在面对AI coding训练时，需要收集大量的不同语言不同场景的高质量数据。大一统的模式确定下来，这种自循环迭代的方式即可启动，也无需大量多样性的数据支撑，对于模型未来的瓶颈突破而言，是一种极大的利好</b></p>
+<p><b>3、解决当前AI黑盒状态下、大量代码阅读困境，测试用例覆盖度的问题：如果这类工具链真正成熟，AI coding的核心瓶颈将从代码生成速度转向正确性能否被独立验收。当前阶段AI能在短时间生成成千上万行代码，但代码产量反而增加了审查压力，甚至基本上不太审核，而是通过测试用例来检验结果。但是，测试又只能覆盖预先想到的输入和路径。这种前提下，Rattle的模式是让AI同时提交实现、契约和证明，再由独立证明检查器验证，开发者无须通读全部证明，而是重点审查接口契约、状态约束和可信假设，降低工作量和复杂度、提升可靠性。但是，人工责任并不会消失，如果契约写错或遗漏业务规则，系统仍可能被严格证明为“正确地做错”</b></p>
+<p><b>从劣势角度上来讲：</b></p>
+<p><b>1、上述开发模式意味着大量的能力需要变革，不再是代码能力，而是业务理解以及契约约定，能力要求的切换短时间内很难找到这部分替代者。而且，对于用户而言，这套流程走通之后，需要的不再是程序人员，更多是数学或者更底层语言+业务的结合能力从业者，相当于软件行业的开发范式、需求范式、流程范式全部被改写，这种革命式的变动对市场的动荡较大</b></p>
+<p><b>2、业务表达更复杂，需要维护的代码资产也会明显增加：Rattle模式不一定增加业务规则本身，却需要根据业务把过去隐藏在代码、测试和开发者经验中的规则，转化为显式维护的规范、实现、证明与不变量。可能一个看似简单的退款接口，除了执行逻辑，还要形式化金额约束、重复请求、权限、事务、超时和第三方返回等条件；证明代码、辅助引理及外部接口模型也会扩大仓库规模。另外，在这种模式和要求之下，需求一旦变化，修改的不只是业务代码，相关契约和证明都要同步调整。因此，它增加的主要不是运行时的代码，而是开发期资产和认知负担，即业务越依赖隐含经验、外部系统和频繁变更，形式化后的系统就越显得庞大</b></p>
+<p><b>3、即使后续业务程序维护全部交给AI，人工的审核工作仍难退出。AI可以同步修改实现、规范和证明，并依据检查结果反复修复，但证明通过只说明代码符合当前规范，不能说明规范符合真实业务。对于金额、权限、合规和容灾等规则，必须由人确认其目标与责任边界。所以人的角色虽从逐行读代码转向审查规范和例外，却仍处在关键路径，即前文讲的专业度人才缺失，以及严格审核会形成新瓶颈，放松审核则可能把代码Bug转化为更隐蔽的规范Bug</b></p>
+<p><b>4、业务开发逐渐全程黑盒化，人对业务的掌控力度逐渐丧失：上述开发形式、结果的体现，基本完全由AI替代，这也意味着除了大模型本身黑盒之外，业务呈现也逐渐黑盒化。在这种情况之下，一旦发生业务问题泄漏或者安全问题爆发，人在全程可掌控的力度较小，线上业务的运行基本只能依赖AI本身，在这种趋势之下，对AI性能的要求也在增加，侧面强调Ahthropic这种第一梯队效果的重要性，其他模型在市场上的定位和占位，会被加剧淘汰，从而形成垄断，用户失去议价权</b></p>
+<h2>3、国内类似产品的状态以及市场表现</h2>
+<p><b>国内也有一家公司，在做类似的事情，这家公司的产品是MoonBit。其中，MoonBit由张宏波（现任粤港澳大湾区数字经济研究院（IDEA研究院）基础软件中心讲席科学家）团队于2022年10月在 IDEA 研究院启动，最初主要针对大规模静态分析和快速编译，后来将重点转向AI Agent编程。主要特点包括：</b></p>
+<ul><li><b>通用应用开发：定位更接近 Go、Java，同时吸收 OCaml、Rust、Swift 等语言的设计</b></li><li><b>多编译目标：支持 Native、WebAssembly 和 JavaScript</b></li><li><b>面向 AI 优化：强调快速编译、静态分析、代码重构和沙箱执行</b></li><li><b>集成形式化验证：通过实验性的moon prove，检查函数前后置条件、循环不变量和终止性等性质</b></li></ul>
+<p><b>与Rattle相比，两者最核心的相似点是：都把“实现、契约、证明”纳入同一套开发流程，让AI参与生成，再由机器检查正确性，详细列举如下：</b></p>
+<div class="tbl"><table class="t wrap"><thead><tr><th></th><th></th><th></th></tr></thead><tbody><tr><td><b>维度</b></td><td><b>MoonBit</b></td><td><b>Rattle</b></td></tr><tr><td><b>主要定位</b></td><td><b>面向应用、云服务和 Agent 的通用语言</b></td><td><b>面向高保证系统软件的验证型语言</b></td></tr><tr><td><b>类型系统</b></td><td><b>静态类型，并非以依赖类型为核心</b></td><td><b>类 Rust 的依赖类型系统</b></td></tr><tr><td><b>验证命令</b></td><td><b>moon prove</b></td><td><b>构建过程中结合 AnTT 检查证明</b></td></tr><tr><td><b>证明路线</b></td><td><b>转换为 Why3，再调用 SMT 求解器自动证明</b></td><td><b>使用自研 AnTT 证明助手，支持自动策略和人工证明</b></td></tr><tr><td><b>验证深度</b></td><td><b>主要验证程序是否满足契约</b></td><td><b>目标是延伸到编译后端、机器码及 x86／Linux 模型</b></td></tr><tr><td><b>当前成熟度</b></td><td><b>持续维护，已有包生态和外部平台接入</b></td><td><b>研究预览，官方明确不维护、不建议生产使用</b></td></tr></tbody></table></div>
+<p><b>不过，当前MoonBit并没有经营上的收入，更多和Anthropic类似，也是在做研发和探索上的投入，不过得益于起步的比较早，其社区维护还有有一些热度：</b></p>
+<ul><li><b>生态方面：截至2026年11月，官方称Mooncakes包注册（注册+托管MoonBit代码包）平台已有接近3.6万个软件包，相比2026年初约 2500个包的规模，全年实现十余倍增长。团队在2026年IDEA大会上还披露，MoonBit全球每周下载量接近100万次，近40%的代码由海外开发者贡献</b></li><li><b>产品开发方面：Golem Cloud已在Golem 1.5中将 MoonBit 列为一等支持语言，用于构建基于 WebAssembly的持久化Agent</b></li></ul>
+<p><b>总结而言，国内的类似工具链，已经在部分平台上支持和跑起来，相比较于Anthropic技术预览阶段，落地相对更快一些，虽然表现形式上二者存在不同，但是技术目标上存在相似点。不过，无论是国内的落地还是国外的预览阶段，更多还是一种技术方向上的探索，目前并没有取得实质性上的市场经济价值。不过，作为头部企业愿意去研究和探索的一个方向，必然有其动作的动力</b></p>
+<p><b>如前文所分析的内容中提到，一旦这种模式落地，一方面对于模型本身的性能要求会增加；另一方面在工具控制上，也是一家独大的存在。两者多优势的结合，最终达成的结果是市场token的用量，以及绝对的定价权</b></p>
+<h2>4、总结</h2>
+<p><b>1、Anthropic开源三件套Rattle + AnTT + x86-model的技术分析，以及结合现状的优劣势情况分析</b></p>
+<p><b>2、Anthropic做这项技术的背后意图分析，核心是推动工具链+模型层的绝对掌控力度，一方面加大市场token的用量；另一方面来巩固市场的定价权</b></p>
+<p><b>3、从国内类似产品的开发现状来看，有已经落地的案例；但是，当前没有带来实质性上的经济价值和市场价值，更多仍然是一种开放的探索状态，但是这个技术方向已经被聚焦了，需要一定的时间来推动。正如去年的世界模型技术迭代，2025年仅有李飞飞的world lab；2026年已经国内外都在聚焦和探索了</b></p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
