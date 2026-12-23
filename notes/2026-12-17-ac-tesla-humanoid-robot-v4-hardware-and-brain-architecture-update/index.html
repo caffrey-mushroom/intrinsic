@@ -1,0 +1,242 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.17 | AC | Robotics | Tesla Humanoid Robot V4 Hardware and Brain Architecture Update</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.17 | AC | Robotics | Tesla Humanoid Robot V4 Hardware and Brain Architecture Update</h1>
+<p class="orig">原标题：T链机器人更新-V4灵巧手方案变化、各零部件环节升级情况、供应链变化，大脑进展及发展思路，产能爬坡与良率</p>
+<p class="tags">#robotics #tsla #optimus #openai #supply-chain</p>
+<p class="meta">AceCamp · 2026-12-17 · article 70570520</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>特斯拉人形机器人2026年12月下旬冲刺周产2000至2500台，2027年上半年以工艺调试为主、下半年产能指数级增长，商业化2026至2027年主攻北美To B场景，V4版本最快2027年底冻结设计、2028年美国量产，2029年向To C及中国建厂全球化拓展。</li>
+<li>V4版本大关节由V3的约30个增至34至38个（线性执行器14增至16个，旋转关节破30个），单机钕铁硼用量若沿用传统方案将由3.4至3.7公斤升至4.5至5公斤，为此特斯拉正研发微型励磁磁阻电机（拟压降稀土至3公斤内，试用于肩肘）与轴向磁通盘式电机（用于腰胯大扭矩关节）。</li>
+<li>为解决V3被动散热高负荷过热及V4全直驱灵巧手高密度集成痛点（否则寿命仅1至2年），V4评估转向分布式主动散热，正对比单双掌成本目标1000至2000元/3000元左右的微型液冷与具备成本体积优势但存在30kHz+高频振动的超高频射流风扇，V3胸腔液冷海外方案6000至7000元也将于2027年推进国产Tier 1替代。</li>
+<li>V4灵巧手正开发微型线性全直驱方案（6至6.5毫米电机集成于指骨，响应可达约1毫秒一帧）以克服腱绳半直驱力臂长、蠕变与精度衰减缺陷，当前灵巧手单手配22根丝杠（6根微型滚柱+16根微型滚珠）、14组空心杯电机（国产中高端650至760元 vs 海外1000+元）与6组无刷有齿槽电机，并采用18个PEEK定位支架实现轻量化降本。</li>
+<li>结构件与减速器方面，2026年国内零部件在部分结构件单一料号份额超30%，未来中国大陆整体物料占比有望达40%至50%（亚太建厂可达80%至90%），同时特斯拉自研特种减速器并借收购eMark与采购德拉科设备重点攻关旋转及新增线性关节。</li>
+<li>视觉与面部感知上，物理灵巧脸需延至V5落地，V4计划采用Mini LED电子面罩并在双目及3D深度相机后方增设球形减速器拟合的约270度可移动机构以增强独立自由度。</li>
+<li>大小脑架构方面，特斯拉2026年底V3已将世界模型部署端侧并与多模态语言模型融合实现带原生矢量坐标的One Model推理，拒绝采用OpenAI Astra而依托xAI Grok及全栈自研替换英伟达基座，预计2027年随AI5芯片迎软件大版本升级、2028年V4落地兼容触力觉物理AI的新底座算法。</li>
+<li>训练数据方面，2026年底有效语料将突破100万小时（真机遥操占比降至20%以内，2026年超1万台机器人采集），2027年目标跃升至800万至1000万小时并消耗约3万台自用机器人；对比OpenAI对标特斯拉但偏向消费电子供应链及准直驱全旋转关节，特斯拉对数据采集与定制手套/API实施严格排他管控。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>T链更新：1、V4方案变化、各零部件环节升级情况、供应链变化；2、大脑进展及发展思路；3、产能爬坡与良率。</p>
+<p><b>以下内容为专家分享，仅供参考，不构成任何投资建议。</b></p>
+<p><b>Q&amp;A</b></p>
+<p><b>当前人形机器人的产能爬坡与良品率表现如何？后续至2027年的排产节奏与下线目标有何规划？</b></p>
+<p><b>2026年12月下半旬冲刺周产2000至2,500台。良品率方面，11月至12月期间良品率有所提升。随着年底产量的拉升，良品率仍可能存在波动，此阶段旨在检验产线的抗压能力，定向跟踪需调整工艺的工站，并向上游设备供应商提供技术改造指引。2027上半年工艺调试为主，下半年产能将呈现指数级增长。</b></p>
+<p><b>机器人的重大技术与版本迭代预计最快在2027年Q4左右推出。商业化落地节奏上，2026至2027年主要面向To B端，To C端预计需至2029年左右落地。</b></p>
+<p><b>人形机器人在大小脑模型与训练数据方面的积累进展如何？后续数据采集策略与全球化布局有何考量？</b></p>
+<p><b>数据语料方面，2026年设定的100万小时有效数据语料年底前可实现突破，主要通过采购第三方众包数据及自营数据中心汇集。当前数据结构呈现多元化，并非以真机动捕遥操为主，UMI、Ego第一人称轨迹及合成虚拟数据占据了较大比例。随着大脑端接入多模态语言模型，系统已具备分析思考并指挥小脑执行动作的能力，降低了对单一真机动捕遥操的依赖。真机动捕遥操数据的比例已从2026年的20%～30%逐步降至20%以内，未来预计将压缩至10%以内。</b></p>
+<p><b>2027年数据收集目标设定为800万至1,000万小时。硬件消耗上，2026年有1万多台机器人在北美数据基地从事素材采集，2027年自用机器人的增量中仅数据采集方向就将消耗约3万台。2027年将大幅扩大第三方数据众包规模，委托其进行场景搭建、执行真实指令任务并进行场景复刻。供应商方面，2026年主要依赖美国本土企业；2027年起将逐步向亚太地区拓展，以获取更多元化的上下文语料（包括各地区文化、语言、语序及社交交互模态），为未来To C端落地提供支持。</b></p>
+<p><b>大脑底座大模型的技术路线是怎样的？</b></p>
+<p><b>短期内未计划采购OpenAI的ChatGPT Astra作为人形机器人大脑底座的多模态语言大模型。这主要出于两点考量：一是双方存在商业竞争；二是若使用外部多模态语言模型，容易面临数据泄密、API接口风险以及防火墙建设困难等安全问题。</b></p>
+<p><b>特斯拉与OpenAI在人形机器人模型架构的研发理念与动作生成机制上有何异同？</b></p>
+<p><b>研发理念方面，OpenAI侧重于持续挖掘语言模型的能力上限，打通感知、决策到动作轨迹生成的全链路；特斯拉则追求多模态语言模型与世界模型的深度融合，实现真正的端到端One Model架构。在动作生成路径上，OpenAI主要通过输入语言字符，经由动作规划生成器转化为速度环、电流环并映射至执行器，在面对高自由度硬件或超高精场景时，易出现执行效率欠佳或动作不顺畅的问题；特斯拉在2026年年底的V3架构中将世界模型部署至端侧进行端侧推理，把多模态语言模型作为感知、决策和动作输出的串联轨迹，并借助世界模型和物理AI轨迹收敛，使输出的语言指令直接带有原生矢量坐标，便于执行器直接解析。从能力表现来看，OpenAI Astra凭借更高的基础智能度，在前道泛化感知和长任务链深度思考上具备优势；而特斯拉在动作输出的准确性上表现更为强大。</b></p>
+<p><b>针对物理AI带来的力学等多模态数据吞吐与推理需求，特斯拉在底层算法架构演进上有何规划？</b></p>
+<p><b>现有传感器以视觉为主，针对图片、视频及声音，Transformer多头注意力机制效果显著。但引入物理AI世界模型后，系统增加了触摸力、力矩、加速度、减速度等惯性数据，Transformer在应对此类数据吞吐量达标和实际推理运行上面临一定局限。为此，特斯拉正探索更先进的算法机制，以实现多模态语言与多模态物理轨迹数据的良好兼容及拟化分算。该架构预计在V4版本中落地，目前已联合普林斯顿等美国高校及海外第三方实验机构，在通信架构与底座算法层面展开联合研发，以推进One Model的进一步演化。</b></p>
+<p><b>特斯拉在机器人云端预训练、世界模型构建以及大模型技术路径上的规划与布局是怎样的？</b></p>
+<p>在云端预训练和数据处理方面，未来通用场景清洗后的预训练数据会考虑直接开放给第三方数据库公司，特斯拉不对其采用的模型工具做强监管，由第三方自主选择。在自营的数据采集和云端预训练业务上，特斯拉暂不考虑采用OpenAI，此前采用的英伟达物理模型世界基座目前也在逐步转化为全栈自研。虽然当前xAI Grok的效果相比OpenAI Astra存在差距，但在合规保密以及全栈API接口打通方面表现更为有效。远期来看，云端预训练将逐渐从世界模型提纯各端侧机器人采集的碎片化图片、视频和声音资料，演进为主动扫描收录真实世界中的物体（如桌椅等）并转化为世界模型中的Model与纹理，配合框架Model在沙盒中与语言类模型展开横向交互。具体流程表现为通过一段语言描述特定场景直接输入世界模型并生成虚拟世界模态，将机器人作为数字人置于虚拟模态中进行沙盒推演，输出正确与非正确结果的试错数据，以此驱动机器人的持续训练与成长。</p>
+<p><b>特斯拉端侧芯片与底层大模型后续的迭代升级时间节点如何规划？</b></p>
+<p>多模态语言模型在公开社交网站端的应用主要由xAI主导推进。端侧硬件与算法方面，预计2027年AI5芯片将装载于端侧，届时底座算力将迎来提升，并伴随世界模型在端侧更多功能调用的落地，构成一次软件大版本升级。后续V4版本将引入更先进的底座算法，预计该版本将在2028年左右推出。</p>
+<p><b>机器人Demo视频展示内容有什么预期？</b></p>
+<p>视频展示内容预计可能涉及四个部分：一是展示非预设场景下的自主判断与应变能力，引入偶发变量（如搬运途中突现人群干扰节奏、物流托盘零件被打乱后重新梳理逻辑链、执行模糊且存在语境错误的突发变更指令、测试精密维修如手表零件及对抛掷棒球的反应抓取或躲闪）；二是展示生产线工程化制造能力；三是重点展示灵巧手性能，通过数据对比展示触摸响应速度、自由度、可靠性与耐用性等维度的提升幅度；四是呈现多场景联动与协同能力，包含机器人与汽车的联动以及跨场景任务切换。</p>
+<p><b>热管理及散热方案上有何演进，相关供应链的竞争格局与国产化进展如何？</b></p>
+<p>在V3版本中，主动散热主要聚焦于胸腔区域，包含电池仓液冷散热以及AI4 SOC芯片主控制器的液冷散热，以防止高算力工况下的芯片烧毁等异常失效问题。由于液冷系统的复杂性，该方案被集成于固定腔体内，涵盖均热板、液冷管路件、阀体件、密封件、水泵、膨胀水箱及换热器等部件。2026年量产阶段的Tier 1系统集成商主要为两家海外企业，海外供应方案的整套报价约为6,000元至7,000元。国内供应商目前以Tier 2身份切入胸腔热管理系统供应散件。针对V3版本，特斯拉存在明确的国产化降本诉求，计划在2027年通过国内招标与国产替代，推动部分国内企业从Tier 2成长为Tier 1。</p>
+<p>V4版本预计最快于2027年年底实现设计定义冻结。相较于V3版本的约30个大关节，V4在研发早期规划的大关节数量提升至34个甚至38个，其中线性执行器由14个增加至16个，旋转关节预计突破30个以上。执行器数量增加带来较大的散热负担。现款V 3四肢与躯干的执行器主要采用基于导热界面材料的空气热辐射被动散热，在连续高负荷运行超10小时或24小时后，部分电机易出现过热报警。因此，V4版本正评估将主动液冷散热从单点单控向多点多控的分布式架构拓展，覆盖大关节执行器以及下一代灵巧手。</p>
+<p>针对灵巧手，现款腱绳半直驱方案将电机后置于前臂，利用长力臂效应为电机提供了较好的散热空间，但存在响应速度受限、腱绳抗蠕变性差、寿命及精度受挑战等问题。为兼顾To B工业级高端柔性操作与To C非标复杂场景，V4正在开发微型线性直驱（全直驱）灵巧手，将6毫米至6.5毫米的更小尺寸电机以及减速波箱高密度集成在手掌甚至手指骨节内。若无主动散热，高密度直驱手长时间处于高温工作状态，寿命仅有1年至2年，因此必须开发将热量从手掌导出并与外界空气热交换的主动散热方案。</p>
+<p><b>灵巧手热管理系统目前的技术验证进展、价值量情况如何？</b></p>
+<p>灵巧手热管理系统的价值量较高，但目前技术处于高频设计变更阶段。针对2027年年底至2028年量产阶段的V4版本，若采用微型液冷方案，单手成本目标压降至1,000元至2000元人民币，双掌控制在3,000元人民币左右，方具备量产合理性。</p>
+<p>在供应链与验证进展方面：</p>
+<p>目前热管理产品验证大部分处于A样阶段，少部分处于B样阶段。V4方案设计尚未冻结，最快预计在2027年下半年设计冻结后才会发放BPA。</p>
+<p><b>灵巧手电无刷有齿槽电机的用量及价值量变化如何？</b></p>
+<p>2026年灵巧手的主动自由度提升至22个，丝杠与电机总数相应增加，且空心杯电机的配置比例大幅提升。无刷有齿槽电机的单掌用量降为6组，当前单价约为260元至300元人民币。以此计算，单掌无刷有齿槽电机价值量约为1,500元人民币，双掌合计约3 ,000元人民币。</p>
+<p><b>灵巧手空心杯电机的竞争格局、各厂商测试进度及最新报价情况如何？</b></p>
+<p>空心杯电机属于本轮灵巧手设计变更幅度较大的品类，因用量增加及技术要求调整，导致整体测试周期延长。</p>
+<p>目前国内空心杯电机低端料号报价在580元至620元人民币/台，中高端料号报价在650元至760元人民币/台，相较于Maxon等海外厂商1,000多元人民币的售价具备性价比。单掌在扣减8组其他配置后，空心杯电机配置量为14组，若按650元人民币的中位数计算，单掌空心杯电机的价值量接近1万元人民币。</p>
+<p><b>灵巧手空心杯电机与无刷齿槽电机的国产化推进节奏及竞争格局如何？</b></p>
+<p>当前量产仍以海外供应链为主，计划2027年起针对国内通过测试的企业开展小比例替代，无刷齿槽电机方面，预计2027年将以国内供应为主，海外占比预计缩减至20%至30%。</p>
+<p><b>灵巧手丝杠的具体构成是怎样的？</b></p>
+<p>灵巧手单手共有22根丝杠，细分为6根微型滚柱丝杠与16根微型滚珠丝杠。</p>
+<p><b>灵巧手传动模组与丝杠当前的海外代工模式及国内零部件供应商的出海路径是怎样的？</b></p>
+<p>灵巧手由灵巧手总成、感知模块（触摸传感器）与驱动模组（减速器、丝杠、齿轮箱、电机等）构成。驱动模组除自产外，也会找外包代加工。国内大部分企业处于B样阶段，日韩部分企业已进入C样小批量。2027年灵巧手传动模组的竞争主要来自日韩公司。由于降价与扩产诉求，海外Tier 1及日韩企业存在产能缺口，正转向中国企业代工采购。</p>
+<p><b>灵巧手轻量化结构件（PEEK材料等）的技术方案、单车价值量及供应商导入情况如何？</b></p>
+<p>为实现轻量化，灵巧手结构件正在由铝合金CNC向碳纤维复合材料骨架及PEEK材料骨架切换。针对丝杠组装难度高的问题，开发了PEEK材质的定位保持架，采用扣压、按接方式装配以提升手工安装效率。单手22根丝杠需使用18个PEEK定位保持支架。20 26年单只支架报价为70至80元，单只手对应价值量1,000余元，双手合计约3,000元；2027年预计面临压价。</p>
+<p><b>灵巧手当前的价值量水平如何？未来在降本以及PEEK原材料国产化替代方面有何进展与预期？</b></p>
+<p>目前两只灵巧手的价值量约为5,000元至6,000元。2026年产能尚未大幅扩大，预计2027年产能上升后将推动降价。在材料端，灵巧手采用的PEEK材料标准化严苛度低于大关节丝杠内的行星保持架（大关节丝杠通常使用碳纤维增强型PEEK），灵巧手多采用树脂基PEEK。目前除推进下游代加工和注塑成型的国产替代外，上游塑料粒子也在推进替代。当前相关国内厂商均处于C样初期，预计2027年上半年难以导入，2027年下半年若原材料国产化替代成功，两只灵巧手的整体价值量有望控制在3,000元至4,000元左右。</p>
+<p><b>机器人从V3升级至V4版本，灵巧手及全身执行器会新增哪些核心系统？微型液冷与超高频射流风扇两种技术路线各自的优劣势是什么？</b></p>
+<p>V4版本若采用全电机直驱，重点增加的配置是主动散热系统，目前技术路线在微型液冷与超高频射流风扇之间探讨。微型液冷由多家国内企业参与，优势在于散热高效、静音无NVH问题，但劣势是系统重量大，开发复杂度高（需集成管路、水泵、均热板、阀体与密封件），且存在液体腐蚀、导电引起的漏液短路风险；全身肩、肘、腕、下半身全部采用液冷难度极高，仅手腕到脚踝单侧走管就需3至4米，在奔跑跳跃中极易受挤压变形导致渗液，长距离对水泵水压要求也过高。超高频射流风扇属于主动风冷方案，通过层层叠压的超薄陶瓷片并在中间打纳米/微米级孔，利用两端电流电压产生30kHz以上的脉冲波动高频震荡，压缩加速后道空气并从微缩孔射流喷出；其优势在于体型扁平微小，可直接贴在电机尾端或波箱处，成本更具性价比，不增加手部重量，且大关节处也可应用并约束震荡；其劣势在于存在类似洗牙器的高频机械震荡噪音，虽然可通过聚氨酯吸噪材料处理NVH，但高频振动会带动电机产生共振耦合，加速金属疲劳。整体战略规划明确由被动散热转向主动散热，液冷属于高端设想方案，超高频射流风扇则是高性价比的开发方向。</p>
+<p><b>特斯拉人形机器人V4相较于V3在执行器和电机技术路线上有哪些新的调整？</b></p>
+<p>V4版本大关节数量进一步上升。传统采用的谐波减速器和无框力矩电机路线在量产中面临重稀土消耗量过高的问题。2026年量产状态下，单机30个大关节加灵巧手对钕铁硼的消耗量已达3.4至3.7公斤；若未来大关节增加至30多个且全部沿用无框力矩电机，稀土磁材单机用量将达到4.5至5公斤左右。特斯拉正在推进新型电机研发：</p>
+<p>第一类是微型励磁磁阻电机。该技术源自Robotaxi早期搭载的电机并进行小型化，研发难点在于绕组、绕线体及阳体等工艺，且因功率受限导致扭矩难以匹敌无框力矩电机。但其优势在于大幅减少稀土用量，有望将V4单机钕铁硼用量压降至3公斤以内；同时具备高集成度优势，可将驱控器、编码器半导体与线圈二合一，缩小体积并减轻重量。目前正在肩关节和肘关节尝试导入，但腰胯及下半身等大扭矩位置因功率不足无法适用。</p>
+<p>第二类是轴向磁通盘式电机。主要针对腰胯及下半身等大扭矩关节，具备更扁平的结构和更高的功率密度，扭矩瞬间爆发力强，但对散热要求极高，这也是V4从被动散热转向主动散热的原因之一。该方案在2026年早期已与海内外企业联合开发，未来可能采取ODM代工或自产模式，特斯拉已采购相关绕线设备，同时很多公司也在配合联合开发。</p>
+<p>第三类是震荡线性电机（微型直线电机）。主要规划用于灵巧手，旨在实现全直驱手方案，无需通过丝杠将旋转力转换为往复力，直接实现线性输出。该方案目前处于研发早期，预计V4版本较难搭载，兑现节点或在V5版本。</p>
+<p><b>在减速器与丝杠等机械传动部件方面，特斯拉有哪些自研及供应链规划？</b></p>
+<p>减速器方面，特斯拉正推进特种减速器的自研并已采购设备组建实验线，此前收购的eMark主要负责特种减速器小齿轮及灵巧手微型齿轮。当前推进的三款减速器包括：</p>
+<p>丝杠方面，技术创新幅度相对较低。特斯拉正在向德拉科采购相关设备，主要研发灵巧手未来适用的短波轴丝杠，以及大关节背部新增2根线性关节所需的滑轴丝杠。V4线性关节总数预计从14组增加至16组，但新技术仅涉及新增的2套，其余14组仍沿用传统的滚珠丝杠和行星滚柱丝杠。V4自主创新的核心重点仍在旋转关节，线性关节的差异化比例相对较低。</p>
+<p><b>特斯拉在V4灵巧手方案中考虑开发全直驱方案的动因是什么，全直驱与腱绳半直驱方案各自存在哪些优缺点？</b></p>
+<p>推进灵巧手全直驱方案主要基于腱绳半直驱方案在实际测试中暴露的局限性：</p>
+<ul><li>响应速度与力臂问题：腱绳方案的主动自由度优于传统蜗轮蜗杆，但电机由手掌后置到前臂，采用塔式结构布局并通过绳索连接指尖，导致力臂过长、驱动力传递距离远，响应速度下降。在高节拍的精密工业生产中，精度和响应速度难以匹配实际需求。而全直驱方案将电机直接布置在手指骨节，驱动力臂极短，动作响应速度可达到约1毫秒一帧。</li><li>定位精度与弹性形变：腱绳材料存在物理弹性跳变，反复抽拉容易造成往复定位精度缺失。虽然可通过软件算法纠错（纠错算法通常为100毫秒一次），但在高频场景（如3C消费电子组装线）下，算法纠错频率难以跟上操作节拍。全直驱方案通过电机与编码器直接控制，结合扇形波箱直接计算力矩和定位点，可规避长力臂腱绳的弹性形变误差，精度优势显著。</li><li>使用寿命：现有有机高分子腱绳抗磨性能不足，频繁往复容易磨损甚至断裂；未来虽可通过内置钨钢腱丝的复合腱绳改善寿命，但耐用度仍不及全直驱电机。</li></ul>
+<p>全直驱方案的核心短板在于负载能力较弱。电机直驱若无法配套开发出高减速比波箱，其负载能力不及腱绳方案；而高减速比波箱的体积较大，在灵巧手内部空间受限的情况下难以兼顾尺寸与扭矩输出。两者目前各具优劣，技术方案尚未完全汇集融合。</p>
+<p><b>特斯拉在灵巧手技术路线（直驱、腱绳半直驱、连杆机构）上的演进思考、技术优劣势及未来出货占比预测是怎样的？</b></p>
+<p>针对灵巧手方案，直驱手在具备显著优势的同时也面临技术挑战。为在紧凑空间内实现快速降速提扭并提升终端扭矩，目前在开发短轴距丝杠以及多齿复合行星减速器。在散热方面，由于电机高度密集且空间有限，必须采用主动散热。在重量与负载方面，2026年腱绳半直驱方案电机置于手臂，手部仅几百克；而将电机全部置于手部后，手部重量增至几公斤，对电机的静态负载和动态负载提出了极高要求，耗电量亦随之上升。未来直驱手即便成熟落地并在SOP量产，也不会完全替代其他方案。在V3阶段的设想中，手部与本体分离结合是为了应对不同工况需求。连杆手虽然主动自由度低，但具备寿命长、负载能力强的特点，更适合高承载场景及物流搬运，亦可搭配夹爪方案。腱绳半直驱方案适用于绝大部分节拍不高、精度要求不极端的To B端工位。直驱手则更适用于高节拍的特殊工业化场景以及具备更强优势的To C市场。此外，全直驱方案带动小微齿轮件、微型齿轮箱等减速器用量大幅增加，这也是相关机床与齿轮企业收购与布局的重要考量。</p>
+<p><b>特斯拉在面部视觉传感器及“灵巧脸”硬件技术方面的研发规划是怎样的？</b></p>
+<p>模拟人类面部表情的“灵巧脸”产品尚处于极早期阶段，V4版本预计难以落地，可能要推迟至V5版本。V4版本的规划是在面罩基础上加入Mini LED电子屏幕以显示面部表情，并非利用物理机构驱动面部肌肉运动。在视觉感知硬件方面，当前传感器多为固定式，依赖集成头颈的自由度运动进行空间扫描。V4版本研发计划在双目摄像头及新增的3D视觉传感器、深度相机后方增加可移动机构。该机构并非球形电机，而是由球形减速器的两个半圆配合拟合，以实现正面约270度环形弧形移动，从而赋予摄像头更多独立自由度，该方案尚处于早期工程研发阶段。具备真实力感电机或真正意义上球形电机的物理“灵巧脸”方案，预计需到V5版本才具备落地机会。</p>
+<p><b>特斯拉人形机器人当前的商业化推进策略是怎样的？未来在生产制造基地布局方面有何远期规划？</b></p>
+<p>在市场选择方面，人形机器人需要考量区域市场的消费力。美国由于优化用工成本高昂，其投资回报率模型更容易跑通，加之人形机器人V3版本以To B工业服务为主，因此北美市场的销售积极性更高。在2026年与2027年，产品将以V3版本为主，暂不考虑全球化销售或在海外建立超级制造中心。</p>
+<p>V4版本则有所不同，2028年首先在美国本土制造，随着后续物料降本与智能化水平提升，将逐步实现从To B向To C的跨越并开启全球化销售。远期规划中，考虑基于V4版本在中国建设新的超级生产基地。这一布局一方面出于对中国潜在消费市场的认可；另一方面是应对中美贸易政策波动的考量。</p>
+<p><b>中国零部件供应商在特斯拉人形机器人供应链中的占比如何？若在亚太地区建厂，其供应与销售路径如何规划？</b></p>
+<p>2026年启动的第一批零部件以结构件为主，部分国内企业在单一料号上的供货份额一度达到30%以上，2027年有望进一步提升。人形机器人整体物料还涵盖传感器、电子电气等敏感部件，鉴于国内供应链工程化积极度高且工业化降本能力优异，未来中国大陆企业在整体物料中占据40%至50%的份额完全具备可行性。若要进一步提升采购比例，特斯拉将不再局限于北美单一口岸，而是推进多地建厂。越靠近亚太地区的超级工厂，东南亚及中国大陆企业的采购比例更有可能达到80%至90%。</p>
+<p>在销售与制造路径上，如果工厂设立在中国或东南亚，该生产基地制造的机器人将主要辐射周边区域（包括欧洲与东南亚等市场）。</p>
+<p><b>OpenAI在人形机器人硬件与供应链建设方面的推进节奏如何？其技术路线与供应链选型呈现出哪些特征？</b></p>
+<p>软件端在感知泛化方面具备较强表现，但在机器人动作映射层面此前欠缺自有硬件平台，目前正加大资本投入推进软硬件一体化，不仅此前投资并合作过Figure AI，目前更成立了专项机器人硬件研发团队，且供应链建设全面对标特斯拉。</p>
+<p>OpenAI此前已派遣考察团队赴中国进行供应链招标考察，对接的大多数企业均与特斯拉存在直接或间接合作。但在供应商选择策略上存在明显差异：特斯拉优先选择在车规级领域已有合作基础的供应商，以确保质量与合规体系的高标准；OpenAI则更多倾向于消费电子供应链，姿态更为开放，直接寻找消费电子类龙头企业承接Tier 1系统集成。</p>
+<p>在Tier 2核心零部件层面，OpenAI与特斯拉上游的电机、减速器企业重合度较高，已接触国内的谐波减速器企业、上游无框力矩电机厂商。但在执行器路线上，不同于特斯拉兼具线性与旋转执行器的方案，OpenAI并未重点推进丝杠部件，其更倾向于采用准直驱路线，大概率采用全身高自由度全旋转关节的技术方案，与Figure AI的技术特征具有一定共性。</p>
+<p><b>OpenAI在机器人数据采集与语料建设方面的布局进展如何？特斯拉在数据供应链上有何限制？这对相关产业链有何影响？</b></p>
+<p>OpenAI目前在加速推进具身智能底座的数据采集，尤其是小脑运动控制、动捕与遥操作等关键数据。相较于海外众包服务商的高昂报价，国内在动捕设备和数据采集素材团队方面具备成熟的产业配套与商务优势，OpenAI已开始接触国内相关团队。</p>
+<p>在数据采集与软件服务供应链上，特斯拉的管控要求明显严于硬件端。由于涉及语料范式及仿真场景搭建，特斯拉要求合作方具备排他性：承接特斯拉项目的团队与数据采集实验室必须与竞对完全隔离，或直接由专有团队独立服务特斯拉。针对特斯拉定制化开发的数据采集手套、动捕服务系统及其特定平顺度参数、定制API接口等，均严禁复用给第三方。</p>
+<p>在数据价值量方面，普通合成视频单条售价仅数元至十几元人民币，而高精度的动捕与遥操作数据单小时成本可达数千元人民币。预计在2027年行业通用数据总体降价的背景下，定制化高精数据集与专用采集硬件的商业价值将进一步提升。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

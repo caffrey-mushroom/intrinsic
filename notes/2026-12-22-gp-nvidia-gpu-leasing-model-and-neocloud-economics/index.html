@@ -1,0 +1,271 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.22 | GP | Cloud | Nvidia GPU Leasing Model and Neocloud Economics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.22 | GP | Cloud | Nvidia GPU Leasing Model and Neocloud Economics</h1>
+<p class="orig">原标题：NBIS, CRWV, and Nscale: Nvidia Wants a Cut of GPU Rental Revenue — Who Can Make the Math Work?</p>
+<p class="tags">#neocloud #nvda #gpu-leasing #ai-cloud #nbis</p>
+<p class="meta">GuidePoint · 2026-12-22</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>前 Nebius 集团 CFO Ron Jacobs 认为，报道中 Nvidia 针对美国以外云厂商提出的 Vera Rubin 200 服务器租赁方案（Nvidia 先拿约 $1.05/GPU-hour、云厂商拿接下来 $1.03、超过 $8 部分分成，或报道提及 Nvidia 拿 $5/GPU-hour）更像是试水性质的试探框架而非最终商业条款，实际市场价格因地区、容量和合同期而在 $5-$25/GPU-hour 之间大幅波动。</li>
+<li>在合规与审批方面，Nvidia 过去 4-5 个月已加强对 Neocloud 及其数据中心选址的 KYC 尽调，加上美国参众两院调查及刚刚获批待签署的新美国法案，未来 50-100 家早期小型 Neocloud 将面临更漫长的审查周期，但租赁模式可降低其初始 CapEx 门槛（500MW 数据中心总 CapEx 约 $16B-$20B）。</li>
+<li>专家指出当前全产业链需求已显露放缓信号：Nvidia 第四季度因无法向中国出货将损失 $35B 芯片收入，OpenAI 过去 4 个月营收未见增长，Micron 及韩国主要芯片厂商和 ASML 均出现需求走弱，叠加 Google TPU、Amazon Trainium、OpenAI 自研 ASIC 及 AMD 的竞争，未来 6 个月 Spot 和租赁价格都将面临下行压力。</li>
+<li>融资与抵押品结构正发生根本性恶化：若 Neocloud 同时租赁数据中心与 GPU，将失去可用于向银行和机构（如 Apollo、Blue Owl）抵押的硬件资产，而自建并持有数据中心土地与楼宇的头部厂商更具抵押优势。</li>
+<li>以 NScale 与 Anthropic 于 8 月签署的 $45B 合同为例，由于缺少买方预付款、Nvidia 在夏季将芯片残值担保比例从 70%-85% 大幅下调至最高 30%，且 NScale 最大客户为 ByteDance 并采用中国供应链，NScale 因资金耗尽已暂停 Anthropic 项目建设并面临极高的融资与生存危机。</li>
+<li>在运营端，行业合同正从长期固定锁定期转向高灵活性与现货化（如 Nebius 允许客户回售或退还算力，Oracle 在微软退租后 6 小时内以更高价格转租给新客户），这虽能提升 GPU 利用率并减少闲置时间，但会大幅加剧价格波动性。</li>
+<li>从收入确认和估值看，Nvidia 由一次性销售 5 年折旧周期芯片转为按 5 年分期租赁，将压低其明年即期营收（取决于租赁占比是 5%、10% 还是 40%），同时融资与 KYC 周期拉长导致全行业 P&amp;L 变现推迟。</li>
+</ol></section>
+<div class="body">
+<p>Primary:</p>
+<p>NBIS</p>
+<p>CRWV</p>
+<p>NScale Global Holdings Limited</p>
+<p>Associated:</p>
+<p>GOOGL</p>
+<p>AMZN</p>
+<p>MSFT</p>
+<p>Lambda, Inc.</p>
+<p>IOS:GR</p>
+<p>OVH:FP</p>
+<p>Crusoe Energy Holdings Inc.</p>
+<p>G42</p>
+<p>ORCL</p>
+<p>Vast.ai Inc.</p>
+<p>FLUIDSTACK LTD</p>
+<p>NVDA</p>
+<p>Viewpoint:</p>
+<p>Former Executive</p>
+<p>Moderator: Rishabh Malhotra (RM)</p>
+<div class="tbl"><table class="t wrap"><tbody><tr><td>Dec 22, 2026</td><td>23 Min Read</td></tr></tbody></table></div>
+<p>Ron Jacobs (RJ), Former Group CFO - Nebius</p>
+<p>SUMMARY</p>
+<p>Overview</p>
+<p>The discussion examined a proposed model in which a leading GPU supplier leases rather than sells advanced chips to cloud providers, particularly outside the United States. The expert, a former finance executive at a major neocloud, assessed how leasing could affect capital needs, pricing, financing, utilization, and competition. He stressed that key terms remain uncertain and that the economics depend heavily on location, customers, and contracts.</p>
+<p>Key Insights</p>
+<p>Leasing could help newer, smaller providers that struggle to finance large infrastructure projects, but extensive customer and data-center checks may delay access. The expert considered the reported GPU-hour pricing framework unrealistic and likely a trial balloon, not a confirmed commercial offer. He argued there is no universal market price because rates vary by geography, capacity, customer, and contract duration. He expects weaker demand, longer financing and approval processes, and increased competition to put downward pressure on both chip sale and rental prices. He also warned that providers with limited assets may find financing harder if they lease both facilities and chips. More flexible contracts and the ability to resell or return capacity could reduce idle time, but would make pricing and business forecasts more volatile. He urged observers to track final lease terms, competing suppliers’ responses, regulatory delays, and potential neocloud failures.</p>
+<p>Competitive Landscape</p>
+<p>12/23/2026 at 05:20 AM UTC</p>
+<p>Player or group</p>
+<p>Positioning and observations</p>
+<p>Leading GPU supplier</p>
+<p>Leasing may reduce providers’ upfront chip costs, while giving the supplier greater control over chip placement. The expert expects stronger due diligence and questioned the reported pricing and terms.</p>
+<p>Smaller neoclouds</p>
+<p>Could benefit from lower initial capital requirements, but may face longer approval processes and greater risk of failing to secure financing or customers.</p>
+<p>Established neoclouds</p>
+<p>May benefit if smaller rivals exit, but still face substantial funding needs and uncertain demand. Owning data centers could provide more collateral for lenders.</p>
+<p>Alternative chip and cloud providers</p>
+<p>Major technology firms and chipmakers could respond with competing silicon or their own leasing offers. Their decisions could shift market power and available collateral.</p>
+<p>Customers and capacity marketplaces</p>
+<p>Shorter commitments, cancellations, and resale of unused capacity may become more common. The expert cited a hyperscaler that reportedly reassigned capacity within hours.</p>
+<p>Quantitative Insights</p>
+<p>Figure mentioned</p>
+<p>Context</p>
+<p>About $8 per GPU-hour</p>
+<p>Reported customer rate; the expert said it seemed too high and unconfirmed.</p>
+<p>About $1.05 and $1.03 per GPU-hour</p>
+<p>Reported revenue allocation to the supplier and provider, respectively, before further sharing above the stated threshold; terms were unverified.</p>
+<p>$5 per GPU-hour</p>
+<p>Reported supplier share; the expert considered the proposed pricing framework implausible.</p>
+<p>$5–$25 per hour</p>
+<p>Market rates the expert said were observed, varying by circumstances.</p>
+<p>$16–$20 billion</p>
+<p>$45 billion</p>
+<p>Estimated infrastructure cost for a 500-megawatt data center, excluding uncertain lease prepayments.</p>
+<p>Value of a cited data-center agreement; the expert said financing was challenged by limited customer prepayment and reduced supplier guarantees.</p>
+<p>RM: Hello, everyone. My name is Rishabh Malhotra, and I'm a moderator at Guidepoint Insights, covering the EMEA TMT sector. As part of a series of calls we've been doing on the broader European AI cloud infrastructure industry, today we are here for our discussion on new clouds, Nebius, CoreWeave, and NScale. Nvidia wants a cut of GPU rental revenue. Who can make the math work? Recall, Nvidia is proposing to retain ownership of Vera Rubin 200 servers supplied to regional cloud providers outside the US, citing the need to prevent chip diversion. Under multi- year terms reported by Bloomberg, Nvidia would take around the first $1.05 per GPU hour. Providers would keep the next $1.03, and revenue more than $8 would be shared between the two. The model could reduce upfront hardware spending as neoclouds face tighter financing, which we've been discussing on a lot of other conversations. Though</p>
+<p>12/23/2026 at 05:20 AM UTC</p>
+<p>they would still need to fund the rest of the build out, and it remains unclear who will bear the cost of idle capacity, which is what we're going to discuss today. Please note, we'll go on for 30 minutes in total. At this point, let me remind our listeners that if you have any questions during the call, please feel free to email us at ask@guidepoint.com, and as always, all questions be asked anonymously. So with that, let me introduce you to our advisor today, Mr. Ron Jacobs, who was the former Group CFO of Nebius. His experience spans AI cloud strategy, capital raising, M&amp;A, and business transformation, alongside a broader background in telecoms and traditional cloud infrastructure. Before we get into questions, Ron, would you like to tell our listeners anything more about yourself?</p>
+<p>RJ: No, I think you said it all.</p>
+<p>RM: Great, Ron. Welcome to the conversation once again today. Before we kick it off, as always, let me remind you not to speak about your current organization, security prices, investment holdings, or make any investment recommendations during the conversation today. Sounds good?</p>
+<p>RJ: Yep.</p>
+<p>RM: Great. With that out of the way, let's get started by talking about, you know, what kind of neoclouds or what type of neoclouds could really benefit from this rental Nvidia model outside of the US? Do you think it could be the larger, more established, well-funded players like the Nebiuses and CoreWeaves who could look to, sorry, expand capacity, or do you think this would benefit the smaller players, who are especially the ones struggling for financing? Let's start with that.</p>
+<p>RJ: No, and clearly it's an advantage for the new smaller players who have difficulty. I mean, at the moment, everybody has difficulty financing any AI data center build out, the big ones and the small ones. So, yeah, if you can rent and you don't need huge capital, that is an advantage for them. On the other hand, there will be much more KYC and due diligence before you can. You cannot just rent the GPUs, right? There will be much more investigation by Nvidia who they want to sell or rent in this case, too. They already started that months ago on neoclouds in general, who they want to sell GPUs to. So, if a neocloud came up with an order and Nvidia was already asking, "Okay, in which data center are you going to have our chips?", they would already send an Nvidia guy to investigate the data center, and if they don't like the data center or it doesn't fit for Vera Rubin, they would block the sale. So this is already happening for several, maybe 4 or 5 months now on the rental. I don't think there will be less KYC. There will only be more KYC due to the whole Senate Congress investigation into Nvidia, but as well the act, the new American Act that was yesterday approved and needs to be signed by Trump. There will be much more KYC on it than before, but still. All the players have that, but new players. I mean, if you're new, you still be investigated. I mean, companies where Nvidia already works years with, they know them. Still, they want to know in which data center the GPUs end up with. But that's about it. But there are like 50 to 100 neoclouds that are in the starting phase, and they will have now much longer investigation before they can rent the GPUs. But yeah, that's one disadvantage. The advantage is they need less capital. The question is, will Nvidia lease GPUs to certain companies for 5 years, or 3 years, 1 year? Do some companies have the flexibility of a shorter term versus a longer term? That's all unclear, and that's a huge difference, right? And if you lease them, let's say you lease them for 2 years, what is the right to send them back earlier, and at what penalty, right?</p>
+<p>RM: Right, so we'll discuss all of these factors during the next 25 minutes today. You spoke about within that pool of, let's say, KYC cleared or KYC compliant neoclouds, be it small or large. Do you still think the larger operators will benefit in terms of when they are trying to negotiate allocations from Nvidia, even in the rental model, even on the pricing side, which is, as per reports, fixed at $5? Do you think the larger ones will still have an upper hand when it comes to these factors?</p>
+<p>RJ: I don't know. Nobody knows. But the first thing is this: everything that happens now and has happened in the last</p>
+<p>12/23/2026 at 05:20 AM UTC</p>
+<p>few months, the advantage for the bigger ones is that a lot of smaller ones will go out of business easier, quicker, right? So competition, although it's easier for smaller ones to compete and to get their hands on leased GPUs, more will not survive. So nobody knows how this will balance out, and nobody knows what the competition will do as a reaction. Google was selling TPUs, and OpenAI will sell custom silicon, and Amazon will sell Trainium. Nobody knows what they will do as a reaction on that. So nobody knows how it really will play out, right?</p>
+<p>RM: Right. Let's discuss factors that we do know, which is the reported $8 GPU-hour rate, out of which the cloud provider or the neocloud would keep $3, and anything above the $8 will be divided amongst the neoclouds and Nvidia. If we were to make a like-for-like comparison for a Vera Rubin cluster, where in one neocloud was buying it and the other one was renting it from Nvidia, could you maybe help us understand how the economics of the two would look very different for the neoclouds?</p>
+<p>RJ: It depends on too many factors. It depends on the data center. It depends on the length of the rent. It depends on the contract that the neocloud is signing with the off taker. It's not a simple Excel spreadsheet comparison. But you know, the $8. The question is: Is this really true? Is this really official? Is this really happening, or just an indication to see how everybody reacts? I think it's the latter. I think there's nothing clear yet, to be honest.</p>
+<p>RM: What's your reaction to the $8 number?</p>
+<p>RJ: It sounds high, and that's why I don't believe it. So I think they're testing the waters, nothing else. And it's not clear. For example, the rule they say, you know, foreign neoclouds they should rent GPUs. That's not true either. It's potentially NScale and Nvidia should lease GPUs, but that's not true. It's only potentially. They may be still able to buy GPUs.</p>
+<p>RM: Right. Since you... sorry, go ahead. Go ahead.</p>
+<p>RJ: I mean, it's not all that black and white, right? And it's possible that certain American neoclouds can only lease from Nvidia going forward, although they are not offshore neoclouds. It's on both sides, not that black and white. And the price that now is talked about, it can't be the price. It's impossible, in my opinion. It's just an indication. See how everybody reacts. Until now, reaction is negative, I think. On everything that's happening. So it feels a lot like testing the waters. But $8 doesn't sound logical.</p>
+<p>RM: And what about the $5 that Nvidia, you know, will keep? Even if we were to assume that the $8 was true and is going to be feasible in the real world, what about the $5 out of that $8 that Nvidia wants to keep in this model?</p>
+<p>RJ: Yeah, they want to keep that. That's an indication. That's what they're testing the waters. But it sounds all high to me. I don't see how that will work out. They try to maximize it. They're testing the waters, but I don't see how this can work, to be honest.</p>
+<p>RM: What do you think?</p>
+<p>RJ: And I don't believe it's true.</p>
+<p>RM: Do you have a number in mind? Any estimates that you have, you know, which you could share with us? And what do you think would be the right number for the end customer as well as for Nvidia to keep out of that?</p>
+<p>RJ: No, there is no price for the end customer. Where's the customer? Malaysia, Nigeria, Norway, New York, Monaco? Prices depend on where they are, for which customer, for which capacity. There is no price. It's bullshit.</p>
+<p>RM: Okay, wait.</p>
+<p>12/23/2026 at 05:20 AM UTC</p>
+<p>RJ: Nobody will pay. The prices that are sold in the market are currently so different depending on the country, the state, the quantity, the length of the contract. So there is no way finding out what the price is. The price doesn't exist. There are prices sold for $25 an hour and $5 an hour for $6, $8, $12, $15. It's all out there. It depends on a lot of variables. The main factor is not what is the right price. The main factor is, what does this do, this development that Nvidia is starting to lease GPUs, and it's not that they're taking a piece of the market. The market is the same. They don't get five-year value on day one because they're selling the GPUs that have a depreciation of five years. In principle, they get it now spread over five years. So the first impact is now already to be seen on Q4. Nvidia will lose $35 billion of chips that were sold to China, which is now not revenue. That is negative number 1. Negative number 2 is that the revenue of Nvidia will be much lower next year because nobody knows whether 10% will be leased, 5%, 40% of their total chips. That's a decrease of their revenue as well. Then nobody knows how much of the revenue, the market in 2027 will be taken over by Google, Amazon, OpenAI, AMD. Is that 5%? Is that 30%? That's another variable. No, but it's all negative on Nvidia. That's for sure. Nobody can sell to China anymore. Nobody can sell anything to China anymore. So that has an enormous negative impact on the whole industry. So what that all does, these negative impacts, and then the midterm effect, the Democrats... that all has an effect that prices in general in this market will go down. Spot prices will go down. Any price in this data center capacity business, the prices will go down. I think that is one of the questions.</p>
+<p>RM: I'm sorry to interrupt, but this was one of the questions I received beforehand for the call as well, that what happens if you talk about these 8 and 5 numbers. What happens if prices start declining for whatever reason? One could be demand slows down, or customers are willing to pay less per hour. Another could also be the hardware itself is becoming cheaper, or the resale value is reducing.</p>
+<p>RJ: Right. Yeah, I mean, the signals are already. OpenAI is already not growing in revenue for 4 months. Micron is saying demand is going down, is slowing down. Their stock price went down the day after 8%. In Korea, the main chip manufacturer says it will go down. So everywhere you see a slowing down or demand going down. So demand going down will lower prices. That's for sure. And if everything will take longer to close data center leases, everything will take longer to get the supply chain sorted out with all these new complications. That neoclouds will take more time to place a lease order with Nvidia or their partners will not help. If you now take an example, NScale and Anthropic is a $45 billion deal. It was signed in August. They thought because they negotiated this in the beginning of the year, everything was great. Anthropic will be the off-taker. NScale will go for IPO. Anthropic will book an IPO. NScale thought the market is so great, we don't need a prepayment by Anthropic. We will have the Nvidia chips. We will get a good residual value guarantee. So it will be easy-peasy to finance that. It's not happening. It's not happening now because Nvidia, meanwhile, in the summer was already bringing the program to support neoclouds down a lot by maximum 30% guarantee on the chips, which was 70% to 85% before. So now NScale cannot finance a $45 billion contract because they have no off-taker prepayment, and Nvidia is giving, in theory, maximum 30%. But the biggest customer of NScale is Chinese. So here we go.</p>
+<p>RM: Negative impact.</p>
+<p>RJ: And you see it now everywhere and all this together will slow down demand in the whole chain everywhere. The companies that have, like ASML, that make the wafers to even make the chip, is going down. It's all going down. So, people now trying to make a model with the $8, the $5, whatever dollars. It will be too high. It's indicative, and the market will crush all those numbers in the next 6 months because the market will go down. It's already going down, and you see it everywhere, and you see it in the stock prices. So, it will be very interesting to see how the market will come together for reasonable prices that Nvidia still makes a lot of money, less than before. That neoclouds that are leading can still make the new mix worse because, I mean, if next year is 5% lease and 95% is already determined by earlier sales and earlier contracts signed, the impact on the current business for the next year is not much. But all the new business for 2028, 2029, and everything that the new smaller neoclouds like to accomplish is all impacted</p>
+<p>12/23/2026 at 05:20 AM UTC</p>
+<p>heavily, and with increasing interest rates, you see now that Apollo and Blue Owl and the investment that everybody is very prudent now to do anything. And not only that Nvidia does longer KYC, they're forced to. They need to do extreme checks. The investment banks and the financiers will do longer processes to finance anything, whether it's sold chips or lease chips. It all becomes more complicated. It will take longer, and it all leads to later monetization for anybody in the P&amp;L, which has a pressure on the valuations of those companies. But it in general will have pressure on chips that will be sold, and it will have downward pressure on the lease prices, and maybe it starts, like you said, it starts with those round numbers, which I think is bullshit. They just indicative numbers. I think they will come down very quickly. And what nobody knows as well, what will be the lease terms? What will be exactly the conditions? And are those lease terms for everybody the same, or are there special deals with the companies where Nvidia is shareholder? There's so many unknowns, but what everybody knows. This whole market, all the demand through the whole supply chain will go down, and that leads to lower prices, whether it's sale prices or lease prices. And so what price, unit economics, it still works. It depends a lot on how big is the data center and what are the cost of the other components. Because if you have to make the math work in the north of Finland, that's much more easy because it's very cheap energy and favorable other conditions than if you have to make the math work in England or France or in New York. And maybe in Ohio it will be still work, but in a more expensive state it will not. So you RM: Know what percentage of upfront capex that a data center developer or a neocloud needs to put in upfront that could be at least reduced if they would go with this rental model with Nvidia instead of the ownership models? I'm just trying to understand. Okay. So give an example.</p>
+<p>RJ: 20%. To have an example, a 500 megawatt data center more or less needed between $16 billion and $20 billion of capex. So if you don't buy them, you lease them. But what is the prepayment on that lease? Will there be a prepayment on the lease? Then it's still partly a buy, right? If you need to lease them for 5 years, which has a maybe even a more expensive value than the $18 billion midpoint I just said, but depending on the customer, you need to pay 1 year lease upfront, or you don't need to pay a number of lease terms upfront. This is all unknown. Nobody knows, and that depends a lot because in this whole business, the landlord starts to negotiate. I want a prepayment of 1 year or 1.5 years or 2 years on my lease. Then the neocloud tries to get 15%, 20%, 30% prepayment of the offtaker. And now maybe Nvidia wanted a capex, buying the chips. That's like a full prepayment of capex. Now that goes down, but nobody knows how much. Maybe a 5-year lease for $18 billion, you still need to pay, depending on the customer. If the customer is not in a sound financial situation, maybe Nvidia says, yeah, you can lease them for 5 years. Prices can be interesting, but you need to pay 1.5 years lease upfront. It's not clear yet.</p>
+<p>RM: Got it. I know there are a lot of variables. Another one being what happens to the idle time and who pays for it and idle capacity. How does that get...?</p>
+<p>RJ: Idle time, the utilizations will go up. Idle time will be less. I mean, what this does, and what spot market does as well. And now Nebius communicated a few days ago that they offer, you know, to customers with more lengthy capacity contracts to sell it back and to be more flexible in buying, renting capacity. It will be all more spot market. It will all be more short. It will all be more leased. More, the percentage of lease will go up. The percentage to sell back or deliver back, you lease for 2 years, but you have an option after 18 months to deliver back 10 or 20% of the GPUs. It will be more optimized, and that leads to higher utilization percentage and lower idle times because it becomes all more variable, more flexible. That is the good thing, and there will be much more changes, you know, going on in a year than, okay, this is a 15-year lease, and we buy chips for 5 years, and the off-taker signs for 5 years. And yes, there are penalties in an SLA. Now it becomes all more fluid, more flexible. And that is, on the one hand, will optimize. And this is what Nebius now tries to do. They want to optimize when you know capacity utilization. And Oracle communicated a week ago or 10 days ago in their earnings release, they lost a piece of the contract with Microsoft. They sold within a short time. They sold that capacity for a higher price to another customer before already Microsoft took away this capacity. And they swapped the customer in 6 hours. This is like even for me, super fast. Because I remember that we in Nebius, in 2023, early 2024, we were switching, you know, in a week or a few days, we were</p>
+<p>12/23/2026 at 05:20 AM UTC</p>
+<p>switching customers. You know, one customer goes, and we sell the GPUs to another one. They did it in a lot of capacity. They switched everything in a day, in less than a day. This is why they communicated that to show if we go more to a world like, you know, hyperscalers or OpenAI or Anthropic can cancel contracts, we need to resell that capacity that we previously thought we sold it to this company for 5 years. We need to now sell it in between, in year 3, to somebody else. That's no problem. There's so much demand, we sell it quickly. Prices have been increased, so we sell it to a higher price, and it takes us maybe we lose a day. This is the message they basically portrayed in their earnings release. And this is what's happening. It will be more. It will become shorter. It will become more flexible. And volatility of prices per hour and prices per, you know, that you need to pay to Nvidia to lease chips, the volatility will going forward be enormous, I think. And because nobody knows how, what AMD and Google and Amazon and OpenAI will do, and how much they really going to compete and on the lease terms and everything, I think volatility will be enormous, and the dynamics in this business will be much more. It will be much more like a marketplace. You know, you buy, you sell, you lease, you give back. A customer goes, you put another customer. That will be the new world in this data center space. So a lot of those spreadsheets that people were building a year ago, you can throw them in the dustbin. They will not work anymore.</p>
+<p>RM: Yeah. Right, so just trying to link this, you know, rental model to how lenders will really look at this because a lot of these deals were being done with GPUs being the collateral.</p>
+<p>RJ: Yeah, the collateral is gone. The collateral is gone. So if you are a neocloud that leases the data center, so that's no collateral, and if you lease the chips, that's again no collateral. So it will be very hard to finance your company if you don't have assets. And I think the neoclouds that were building their own data centers are in an advantage. They still have something to give to lenders as a collateral. The data center becomes more important if the percentage of lease done by Nvidia will increase. But if AMD and Google and Amazon, they say, no, we're not going to lease. We're just going to sell and give the neoclouds assets, which you can use to lenders as a collateral. Okay, if these companies become quickly, fast, stronger and the balance is changing, the power balance is changing from Nvidia to those companies. There's still a lot collateral out there in the market. But what if AMD and Google and Amazon say, we go straight to leasing now, and Nvidia is going to lease, and the majority of the neoclouds are searching for co-locations, they're leasing. Yeah, then there's not that much to finance anymore, right? Then the financing goes to financing the land and the building, but not that much anymore. Or Nvidia says, you know, or not Nvidia, maybe Google says, we're leasing, and you have an option after 5 years to buy those chips under certain conditions, or after 3 years, or you know, like with the lease car, there are leases. You lease the car, and after the end of the lease term, you can buy the car, right? This will be more like the market. But I cannot go to a bank if I lease a car and say, "Can you lend me money?" And I give, you know, yeah, they look at your income. They don't look at the car, right?</p>
+<p>RM: Got it. We've talked about a lot of factors. If this rental model were to work in the international markets, what is it that in the next 6 to 12 months that we should be looking out for? Is it first deployments at some of these smaller providers? Should we look at more clarity on the contract terms and the pricing?</p>
+<p>RJ: Yes, the last one. The contract terms, the pricing, the length of the lease, and then second, what is the reaction of AMD, Google, Amazon, OpenAI, and maybe a new player, Meta, is considering to step into this business? Maybe SpaceX will step in as well. To look at what their reaction is, and that's number 1 and 2. And 3 is how much this new leasing model and this new act that was yesterday approved by the... will be signed today by the president, Trump. How much additional delays will it cost, which has an effect on the demand in the market? That are the 3 things. And I would watch carefully which neocloud goes bankrupt first. Is it the small one or is it the top 5 one? Because several big ones are struggling. And NScale is out of money. They have to stop construction because they ran out of money on the Anthropic one. I mean, they have ByteDance as the biggest customer.</p>
+<p>RM: Could this kind of be a lifeline for somebody like an NScale?</p>
+<p>12/23/2026 at 05:20 AM UTC</p>
+<p>RJ: I mean, if you have in '25 the biggest customer is Chinese, who will buy them? I don't see that anybody will buy them. They need to drop, I think they need to drop their Chinese customers first. They use Chinese suppliers, so I don't see a lifeline for them to try to survive and try to make it work and try to finance now this major Anthropic data center with the help of Nvidia. And for every neocloud in the top 5, top 6, the situation is different. But at the moment, in the last 4 years that this is going on, nobody has until now acquired a neocloud. That in itself must raise questions. Why is that? So when one of those top neoclouds get into issues, if the company went well and nobody is acquiring them, why would somebody then acquire it when it's in distress? The only reason I can find, if you can pay $1 to the curator and say, hey, but we get this company at least has 1 or 2 own data centers, not least. They have capacity. They have chips. They have people. We buy the team, the few data centers that they own, and the chips they already paid in the past for a very cheap price. That could be happening, that a smaller neocloud becomes quickly bigger by acquiring a top 5, top 10 neocloud that is not surviving. But I don't think it's that easy. And apart from another neocloud, who will buy a neocloud?</p>
+<p>RM: Interesting. Great, Ron. I think this brings us past the 30 minutes as well. This has been, you know, as helpful as always. Thank you so much.</p>
+<p>RJ: Maybe not the answers and the calculations that you hope for, but that says something. Why you didn't get to detailed numbers? Because there is no calculation to be made. The calculation doesn't exist.</p>
+<p>RM: No, perfect. That's very helpful. Thank you so much. This concludes our conference call today. We now disconnect.</p>
+<p>RJ: You're welcome.</p>
+<p>DISCLAIMER: The statements or opinions expressed today are those of the Advisor and not Guidepoint, who disclaims all liability for the content provided. The Advisor may not disclose material nonpublic or confidential information or any information that would cause the Advisor to breach any duty or obligations. Guidepoint is not a registered investment advisor and the information provided is not intended to constitute investment advice.</p>
+<p>12/23/2026 at 05:20 AM UTC</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
