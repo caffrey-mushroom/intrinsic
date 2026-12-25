@@ -1,0 +1,269 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.25 | Substack | Software | Software Engineering Claude Agent Workflows and Token Cost Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.25 | Substack | Software | Software Engineering Claude Agent Workflows and Token Cost Control</h1>
+<p class="orig">原标题：[Funda] Software Company - Claude Agent workflows and cost control</p>
+<p class="tags">#software #agents #anthropic #aws #cybersecurity</p>
+<p class="meta">Substack · 2026-12-25</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>受访软件行业高管表示，其工程团队已全面部署Claude Tag，新员工入职首日运行脚本即可完成共享仓库、规范与运维工作流配置；团队通过将Claude接入Jira、Slack、GitHub、AWS日志、Grafana、Datadog与PagerDuty，实现了跨约10个系统的端到端On-call值班自动化。</li>
+<li>在On-call流程中，Claude能自动判定P1/P2故障级别、查重并创建分配Jira工单、在测试与CI质量门禁通过后推进工单状态并自动提交GitHub PR，从而将原本每周占用1名全职工程师精力的常规人工值班工作基本解放出来，仅在需人工介入的实际故障时才提醒工程师。</li>
+<li>团队经过三轮周度轮值试错才实现稳定落地：前两周人工逐一核对每张工单与Claude处理结果以校准格式与逻辑，第1轮暴露格式偏差，第2轮暴露Token消耗过高，第3轮调整模型与检测频率后才在全团队推广。</li>
+<li>持续监控的Token消耗极其可观，在7天轮值周期内使用Fable模型曾于第2天即触及额度上限（后续优化后在第5天触及），团队最终通过将轮询间隔从每5分钟拉长至每30分钟、日常信息收集改用Sonnet或默认模型而仅将Fable留给紧急复杂故障的方式有效控制成本。</li>
+<li>尽管流程高度自动化，团队仍坚持保留人工审批PR作为最后防线，因为Claude仍会出现越界假设（添加未要求的代码或多余diff注释）；此外Claude对语音指令输入处理较弱，部分人员会先用ChatGPT转录并格式化后再交由Claude执行，而产品、客服及运营团队也已广泛使用Claude整理需求、摘要客户问题与处理邮件日程。</li>
+<li>多智能体（Multi-Agent）架构目前已用于复杂故障排查与监控，但受限于高昂成本并未全面铺开，主流仍是任务导向型编排（产品负责人亦将Teams/Zoom会议讨论接入Claude以生成研发与产品创意）；安全方面，团队已将代码扫描工具与Claude结合以识别漏洞并自动提单修复，但专家警示若未明确配置AWS只读权限可能引发生产与敏感数据安全风险。</li>
+<li>针对AWS与Anthropic合作推出的本地部署方案（AWS AI Factories），专家认为其主要用于解锁涉密客户数据或严格数据驻留要求的受限场景，而非替代现有云端工作流，长期看本地部署、Amazon Bedrock（不共享提示词与输出但仍需自管留存与加密合规）及Anthropic直连服务将在不同数据分级下长期并存。</li>
+</ol></section>
+<div class="body">
+<h2>Software Company - Claude Agent workflows and cost control</h2>
+<p>专家访谈</p>
+<p>The industry expert described Claude as embedded in an engineering team's on-call, ticketing and code workflows, taking over most of the manual on-call work that previously occupied one engineer each week, while pull requests still require…</p>
+<p>AMZN</p>
+<p>发布日期: 2026/12/23 | 专家: Executive, Software Industry</p>
+<p>讲者: EL · Eleven · EX · Expert · Executive</p>
+<h2>Summary</h2>
+<ul><li><b>Broad engineering-team adoption</b> - The industry expert said that, from what they have seen, the engineering team uses Claude Tag across the board, and new engineers can run a script on their first day to set up the shared repository, policies, standards and operational workflows.</li><li><b>End-to-end on-call automation</b> - In the workflow the expert described, Claude reviews AWS logs and systems including Grafana, Datadog and PagerDuty, assesses P1/P2 severity, checks Jira for duplicate tickets, creates and assigns new tickets, and updates Slack channels. The expert said that gathering this information previously required an engineer to check roughly 10 sources simultaneously.</li><li><b>Human approval as the remaining code gate</b> - Claude can create a pull request, move a ticket through development and continuous integration stages when tests and quality checks pass, and redo work when they fail. A human engineer still reviews and approves the pull request because the expert continues to observe out-of-scope assumptions and unnecessary changes.</li><li><b>One engineer’s weekly on-call capacity reclaimed</b> - According to the industry expert, the previous process effectively consumed one engineer’s full attention each week. Claude now handles the routine work, and the engineer is generally interrupted only when an actual incident requires intervention.</li><li><b>Three-rotation validation process</b> - The first on-call trial exposed formatting problems, the second revealed excessive credit consumption, and the third worked as intended after changing models and check intervals. During the first 2 weeks, Claude's handling of every ticket and incident was manually compared with what an engineer would have done, before it was rolled out to the team.</li><li><b>Material token consumption from persistent monitoring</b> - According to the expert, the Fable token limit was reached by the second day of a 7-day on-call rotation and, in a later trial, again after 5 days. Consumption was reduced by changing checks from every 5 minutes to every 30 minutes and using Sonnet or default models for routine collection, while reserving Fable for urgent, complex incidents.</li><li><b>Expansion beyond engineering</b> - Per the expert’s observation, product teams use Claude for requirements and documentation, support teams for summarizing customer issues and coordinating responses, and business and operations teams for repetitive workflows. Managers and other employees also use it for messages, calendars and email-related work.</li><li><b>Selective multi-agent deployment</b> - The expert said multi-agent workflows are already used for complex monitoring, investigations and other AI-intensive tasks, but not for every workflow because of cost. Task-oriented delegation is currently the most common pattern, while product leaders also connect meeting discussions to Claude for product ideas, research and development input.</li><li><b>AI-assisted vulnerability remediation</b> - The expert described an approach that combines code-scanning tools with Claude to surface potential vulnerabilities, with ticket creation and simple fixes automated and human review before deployment.</li><li><b>Sensitive-data deployment trade-offs</b> - The industry expert views on-premises Claude deployment as potentially useful for restricted workloads involving sensitive data or data-residency requirements, rather than as a replacement for existing cloud workflows. Cost, scalability and operational complexity remain the principal constraints; the expert also noted that although AWS states Amazon Bedrock does not share customer prompts and outputs, enterprises must still address retention, access control and encryption.</li></ul>
+<h2>Key Takeaways</h2>
+<ul><li><b>Integration rather than standalone coding drives expansion</b> - According to the expert, usage shifted from individual coding and troubleshooting tasks to broader adoption after Claude was connected with Jira, Slack, GitHub, Grafana and Datadog, enabling multi-step workflows without manual prompting.</li><li><b>Productivity gains coexist with token economics</b> - The expert attributed the release of most weekly manual on-call work for one engineer to Claude, but Fable limits were reached after 2 days and later after 5 days during trials. Model selection and monitoring frequency therefore remained necessary operating controls.</li><li><b>Greater autonomy still requires guardrails</b> - Claude can create code changes and progress tickets when tests pass, but a human still approves pull requests. The expert also described using explicit rules to prevent assumptions and out-of-scope changes, and reported that voice recordings remain a weaker input method.</li><li><b>Security is both a demand driver and an added risk</b> - The expert sees AI-assisted review as useful for identifying potential vulnerabilities, while also warning that broad production or customer-data access can create security problems unless permissions such as read-only access are stated explicitly.</li><li><b>Multi-agent scaling depends on cost control</b> - The expert said multiple agents are used for selected complex investigations, but identified cost as the main reason not to apply the architecture to every workflow.</li><li><b>Deployment models will vary by data classification</b> - Based on personal judgment, the expert expects on-premises deployment, Amazon Bedrock and direct Anthropic services to coexist. On-premises deployment is seen as a way to unlock restricted workloads, not as an immediate migration path for all cloud-based work.</li></ul>
+<h2>Transcript</h2>
+<p>EL · Eleven Let me briefly introduce our research topic. We are conducting research on large language models and trying to determine the next growth driver beyond coding and cybersecurity.</p>
+<p>We noticed that recently, this feature called Claude Tag was made publicly available, so we wonder whether that could be one of the drivers of enterprise adoption. That is why we reached out to you for insights and use cases on this. Based on your experience, how do enterprises typically use these features?</p>
+<p>EX · Expert · Executive From what I have seen, Claude Tag has been in use for a while, so it is not a recent adoption. It works as an integrated engineering assistant, for example in Slack workflows. Most importantly, it supports on-call operations: it investigates incidents, analyzes technical issues, summarizes discussions, coordinates on-call activities, and even creates Jira tickets. This naturally reduces the manual effort involved.</p>
+<p>For example, during on-call rotations there are multiple Slack channels, such as one for Datadog alerts and another for PagerDuty alerts, depending on the incident, and the system accommodates that workflow. Once access is granted, it checks AWS logs and reviews what an engineer previously had to inspect manually. The format is also defined in advance, since an on-call engineer is expected to respond in a structured way.</p>
+<p>With Claude Tag, it adheres to the format automatically and replies consistently. Incidents and on-call duties often require tickets to be filed, so it inspects Jira to see whether a duplicate ticket already exists. If one exists, it flags that a ticket is already open along with its current status; if not, it automatically creates, assigns, and documents the new ticket.</p>
+<p>Beyond standard on-call tasks, there are also high-severity incidents requiring immediate hands-on support, such as major production outages. After collecting all relevant details, it posts a notification if immediate engineering intervention is required, such as when an outage forces the entire team to jump on a call immediately. For critical issues like P1 or P2 incidents, it determines the severity level, assessing whether it can remediate the issue autonomously, requires further information, or demands that an engineer intervene. Human intervention is sometimes unavoidable because Claude cannot handle everything, particularly when external data is needed to determine what was lost or what went wrong. That is how it currently functions.</p>
+<p>From what I have seen, many people, including managers, also use it beyond on-call duties for team messaging, where messages are often signed 'Sent by Claude' at the bottom. You frequently see 'Sent by Claude' or note that content was generated by Claude. It is used across many kinds of work. Code repositories also involve hotfixes, which are urgent tickets requiring immediate deployment when defects arise. Whenever a hotfix, deployment, or incident occurs, the entire team requires visibility.</p>
+<p>This kind of situation comes up regularly. It automatically monitors those tickets and updates the primary channel so the team has clear visibility over ongoing developments. That covers how Claude Tag operates. In my view, it has become part of daily workflows and has made processes smoother.</p>
+<p>This was expanded with a repository for Claude skills, connecting the tag and Claude skills with specific operational requirements, policies, and standards, so that the pieces now work together. A newly onboarded engineer can access Claude, execute a designated script, and have the setup configured automatically. Depending on the specific Slack channel, certain channels require manual triggering or specific automation rules, whereas others are entirely automated for all participants via the channel settings by default. Because on-call duties rotate on a weekly basis, when a shift begins, the engineer instructs Claude to apply that configuration, defining the start and end dates and times, and it then runs automatically.</p>
+<p>In my daily work, I typically use things like Fable in Claude, or something with high effort depending on what I need to do. But for on-call, because it consumes a lot of credits, I use the default model or Sonnet.</p>
+<p>There were a lot of trials. At the beginning, the approach was to track all on-call alerts so that whenever something came in, it had to reply immediately. But that put a heavy load on Claude because it checked constantly and consumed a lot of credits. Then different setups were used for each channel depending on ticket frequency. For example, in one channel, Claude rechecks every half hour to see if anything came in during the last 30 minutes, and then updates everything in a few seconds. If something is critical and requires immediate notification, other setups are used. It depends on each channel and how many credits are allocated to it.</p>
+<p>EL · Eleven I am not an engineer, but based on your description, it sounds like a very efficient and automated system.</p>
+<p>EX · Expert · Executive In the earlier setup during on-call incidents, you did not just check one system. You would check ten systems simultaneously with ten different logs: a dashboard in Grafana, a dashboard in Datadog, then PagerDuty, plus various other alerts. Having someone gather all this information and provide an answer within a minute or two is not easy.</p>
+<p>Previously there was automation, but automation, even AI-driven automation, is different from having an agent. An agent works in your place and does what you can do. That is the core difference. Having used both approaches, I find the accuracy noticeably different. Traditional automation might just say something is likely XYZ, while in my experience Claude tends to give more specific answers.</p>
+<p>EL · Eleven You mentioned that it has access to these systems, and perhaps GitHub as well, allowing it to perform tasks end to end, from identifying issues to actually resolving them by revising code and handling the rest, right?</p>
+<p>EX · Expert · Executive Regarding that, it has access to code repositories on GitHub. When an error occurs, it automatically raises a PR. The main part that is not automated yet, and in my view should not be, is reviewing the PR. It generates the PR containing the code changes, but a human engineer still needs to review and approve it.</p>
+<p>On the ticket board, tickets move through stages: Ready to Dev, In Progress, and In CI where it verifies whether there are errors, before moving to PR. Claude has permission to move tickets across these stages. It creates the ticket, moves it to In Progress, and once tests run and the pipeline works, moves it to CI. If CI passes and is green, it proceeds; if not, it redoes the work. It checks the quality gate to ensure the defined quality standards are met. Once the quality gate and pipeline pass, it moves the ticket to Ready to PR.</p>
+<p>At that point, an engineer steps in to review the PR. And how does the engineer review the PR? Another system built with Claude simply runs a script created with Claude. Basically, it checks the code and adds a comment to the PR with the findings. Then it is for the human to check whether the findings are valid or whether the PR can be approved. If the findings are valid, the engineer posts that comment, and Claude automatically goes to the ticket, moves it from PR to failed, and mentions why it failed, so it is automated again.</p>
+<p>To be honest, most of this process is automated right now. I feel that later on, the human review step may not even be needed, because it is becoming more and more accurate. That said, there are still areas where Claude has room to improve.</p>
+<p>One issue that needs to be handled in the setup is scope. For instance, let us say I am baking a cake. I want a simple cake, and that is what I asked for. Claude will go and add strawberries and fruits on the cake when they are out of scope. It is trying to make it better, but in some ways it makes it worse because it is out of scope and not what we asked for. Basically, Claude sometimes makes assumptions.</p>
+<p>So the setup should explicitly tell Claude not to make assumptions. For example, in PRs, you do not write your thinking process. Claude would add comments in the PR diff, so rules can be set: do not add comments in the PR diff unless certain conditions are met. I feel those are the main things, but I do not think it is a huge issue, and I expect Claude to improve on it.</p>
+<p>Another area where Claude is not yet at its peak is that when giving instructions to Claude, some people type text while others use voice recordings to say what they want. Claude does not handle voice recordings very well yet. I know that is off-topic for Claude Tag, but I wanted to share some real feedback.</p>
+<p>EL · Eleven Back to the usage of Claude Tag, since you mentioned that it has been in use for a while and there are many workflows involving it right now, was it more of a gradual process, or was there a specific turning point at which usage really started to expand?</p>
+<p>EX · Expert · Executive Actually, as I said, I can say that it is a gradual process rather than one specific turning point.</p>
+<p>Initially it was used for individual tasks: coding assistance, troubleshooting, and things like that. But the real shift happened when it was connected with tools like Jira, Slack, and observability systems like Grafana and Datadog. This made it possible to automate end-to-end, with multi-step workflows that are fully automated, rather than just answering questions.</p>
+<p>Once the team saw that it could save a lot of time on things like incident investigations in daily operations, adoption came naturally, and usage expanded. In real life, how it worked before, at the very beginning, is that when an incident came in, an engineer would copy the message for the incident or get the info, go to Claude, and tell it, “Okay, check that, check that dashboard, check that, and what is the outcome?” It was like that.</p>
+<p>Right now, it is much better because there is little need to type prompts manually. Even the /claude command is automated, because it is integrated into the system.</p>
+<p>For the on-call workflow, the starting point was to create a runbook and review what is usually done during on-call. That was provided to Claude, Claude was connected to the relevant systems, and it was told to work from a certain time to a certain time for that week.</p>
+<p>It was tested across three on-call rotations. In the first, the answers did not meet expectations because specific formats were needed, so that was adapted in the first week and it worked. In the second week, there were still issues because it consumed a lot of credits. That was when it became clear that another Claude model was needed, not Fable or the more expensive ones, running at set time intervals. By the third week, it worked as expected, so it was rolled out to the whole team.</p>
+<p>It was a trial-and-error process to confirm what works and meets expectations, and then move forward. That is why it was gradual. Since it is something new, it needed to be tested manually. For the first two weeks, each ticket and each incident was checked alongside Claude, to verify the output and compare what an engineer would have done against what Claude did. It would have been risky to simply hand it to junior and mid-level engineers without that step. In my view, the approach worked well.</p>
+<p>EL · Eleven Another aspect that seems very convenient about Claude Tag is that once the administrator sets Claude Tag up in Slack, everyone is able to use it, so individual users do not need to configure it one by one themselves.</p>
+<p>EX · Expert · Executive Of course. When top management approves it, that is one of the biggest advantages. Centralized administration makes adoption much easier, because the organization can configure the integration and permissions once, rather than having each engineer set everything up individually. It also ensures governance and access control remain much more consistent across the whole team, making it accessible for everyone.</p>
+<p>In my view, it has made a noticeable difference. Previously, the on-call engineer had to focus on on-call duties for the whole week, so one person was effectively tied up each week. Now, Claude takes care of most of that manual work. The engineer generally gets involved when an actual incident occurs, like a support issue, and is notified at that point. Aside from that, they are generally not interrupted.</p>
+<p>Looking ahead, if systems across organizations are connected, an intermediary engineer might not even be needed to inspect incidents. The system could check with Claude, determine the fix, and proceed automatically.</p>
+<p>EL · Eleven Those are all use cases for engineering teams. From what you have seen, has Claude Tag expanded beyond engineering to other business functions?</p>
+<p>EX · Expert · Executive Yes. I think it is worth it, and the potential goes beyond engineering. Product teams can use it for requirements and documentation, while support teams can use it to summarize customer experiences, customer issues, and coordinate responses. It depends on who is using it. Business and operations teams also use it, and they benefit from automating repetitive workflows.</p>
+<p>However, engineering is where I have seen the most immediate value, because of the integrations and technical workflows that take place. But as I mentioned, in daily work, managers, other team members, and different types of teams, from operations to the business side, also use it: you often see "Sent by Claude" in messages. It is also used for calendars and emails, so I feel it is being used quite broadly.</p>
+<p>EX · Expert · Executive As I mentioned, Claude has limitations with voice recordings and assumptions. I feel it helps to understand those limitations and work around them. For instance, in my experience ChatGPT handles voice recordings well, so one workable approach is to describe a task by voice in ChatGPT, have it format the request in the way that works best for Claude, and then pass it to Claude.</p>
+<p>I feel Claude is capable across many of these tasks, though it needs improvement just like any other tool. As I mentioned, with voice recordings, it is sometimes a bit slow as well, which I think is because it is checking multiple systems at the same time. I expect this to improve over time.</p>
+<p>EL · Eleven With all the use cases you mentioned, how do you think teams should approach controlling AI usage?</p>
+<p>EX · Expert · Executive I think engineers should monitor this usage themselves. For instance, during on-call, running checks every five minutes consumes a lot of credits when that is unnecessary; checking every half hour is sufficient. In my judgment, it doesn't make sense to consume credits like that.</p>
+<p>I have also seen companies and startups enforce limits. They set caps for each individual, depending on the team. Once the limit is reached, you receive a notification stating that it will reset in two or three days. Usually, such limits only apply to specific models, such as Fable, and you can switch to other models. It depends on the consumption of each specific model.</p>
+<p>EL · Eleven Based on your experience, what triggers a move from Fable to Sonnet? Have you observed significant increases in token usage with this type of on-call agent?</p>
+<p>EX · Expert · Executive It's because higher-tier models are more capable, not just Fable specifically, but more powerful models in general. Sometimes you have complex tasks that require multi-step agentic workflows. During on-call, the system is continuously receiving updates, gathering context, and analyzing steps, which naturally increases token consumption substantially. For routine work, I prefer using models that do not consume as many tokens or require expensive tokens. That is why I sometimes default to standard models instead of Fable or others, simply to keep usage under control.</p>
+<p>However, when an incident occurs that requires an immediate response, I switch to Fable in Claude. For tasks demanding immediate attention, I use the highest-tier model. You have to exercise discretion regarding which model to apply. Eventually, Claude may automatically route between models depending on the task type, but that will require extensive rules and constraints, as individual users may not want to spend heavily on certain tasks. In practice, it is far more complicated than it appears.</p>
+<p>EL · Eleven Still, we would like to understand how much Claude Tag drives token usage. Based on your experience, how does usage change once it is applied to this kind of workflow?</p>
+<p>EX · Expert · Executive For regular daily tasks, I did not receive warnings about running out of allocated usage. But when it was used for on-call duties over a seven-day rotation, the Fable token limit was reached by the second day. That called for an adjustment, because hitting a limit halts the work, so alternative models were used as well.</p>
+<p>I experienced those constraints firsthand: when Claude Tag was used mainly for on-call, usage was blocked after two days and, in a later trial, again after five days. It took many trials to find a setup that the whole team could use in the same way. In my view, the productivity benefit outweighs the cost.</p>
+<p>EL · Eleven Switching to Sonnet makes sense for this type of work, since it does not need such an advanced model.</p>
+<p>EX · Expert · Executive To be honest, sometimes you don't need something that complex because it is not needed. What is needed is a tool that can read and gather information, and in my experience the models in Claude can do that. It just depends on how complex you want the setup to be; for this kind of task, even the most basic one can do the work.</p>
+<p>EL · Eleven For this type of on-call agent, or let's say Claude Tag in general, how broadly is it used in engineering teams, from what you have seen?</p>
+<p>EX · Expert · Executive From what I have seen, it is used across the team. There is a shared repository which holds what Claude is set up to do in Claude Tag. New members can run a script from the first day and have it configured. So adoption is quite broad, especially among engineers who usually work on incidents, because it is useful for troubleshooting and developing workflows.</p>
+<p>The main difference across people is usage. Usage varies depending on your position and how much it is needed for that specific person. But the more people use it, the more they discover how practical use cases can be handled there, and usage has been growing.</p>
+<p>One use case I have not tried yet is answering teammates' questions, such as what the design decision is, what can be done, or someone being blocked on something. Automating that calls for caution, because it involves guiding or helping others, and it is important not to lead them the wrong way. But if it works, it could save a lot of time.</p>
+<p>EL · Eleven Have you heard of the concept of an agent swarm? It is like an agent department with one main agent that can initiate topics and allocate specific workflows to many sub-agents, and the sub-agents can even assign their own sub-agents as well.</p>
+<p>EX · Expert · Executive I have heard of that. It is essentially like a multi-agent architecture where you have an orchestrator or supervisor with responsibilities that it delegates to specialized sub-agents.</p>
+<p>I feel that is very smart, because it allows things to work in parallel and report results back to the main agent. I think it could be faster and more capable than before. I feel this will be very interesting, specifically for a really complex workflow, such as a real incident investigation that needs an immediate outcome. It is also great to have separate agents, with one trying to retrieve metrics, another checking observability and infrastructure dashboards, and doing monitoring and other tasks simultaneously.</p>
+<p>The main challenge, of course, is continuous coordination among all of them. I find the approach interesting, and another issue would be cost control.</p>
+<p>EX · Expert · Executive One view I share is that AI is not replacing us; we are adapting to something new. With the help of AI, Claude, and similar tools, the same number of people may be able to build more products.</p>
+<p>As for multi-agent systems, I think cost is a key challenge right now. If the cost comes down, they could be used more widely.</p>
+<p>EL · Eleven From what you have seen, have organizations started adopting this kind of multi-agent workflow?</p>
+<p>EX · Expert · Executive Yes, it is already being used on complex tasks, though not for every workflow, because it is expensive. It depends on the area. It is used for work that really requires heavy AI usage, such as monitoring and investigations, or other really complex workflows. Right now, even when using Claude, you can see how many agents are being used behind the scenes.</p>
+<p>EL · Eleven Are they running for one specific workflow, like fixing a bug, or do they form a department, like initiating new ideas and new products?</p>
+<p>EX · Expert · Executive Actually, both, because both models are possible and are being used right now. The most common choice is the practical implementation of task-oriented models, where a main agent delegates specific tasks, such as debugging incidents, to other specialized agents. That is the most common approach.</p>
+<p>However, the longer-term opportunity is more interesting, because it involves having persistent, specialized agents perform specific work together, functioning like a virtual department. That is the exciting long-term prospect: contributing to product ideas, research and development, and similar areas.</p>
+<p>It requires greater maturity, but I see heads of product using it extensively right now. The head of product sits between technology and the engineering team, making product decisions, and also attends meetings with clients to understand their expectations.</p>
+<p>If you use Teams, Zoom, or anything similar, you have a Claude agent integrated inside to take notes; you can simply connect your Claude to it. That is what they are doing: they connect the discussions, and then the product lead integrates that into Claude. Claude then starts providing product ideas, research insights, and development on that basis. From there, he can discuss it with the tech team, who are also assisted by Claude during the meeting. From both outcomes, he can then figure out something even more important to get approval from the clients or the people who want that.</p>
+<p>EL · Eleven Cybersecurity attacks have been discussed in the past few months. From your perspective, how has this affected the importance companies place on AI for security?</p>
+<p>EX · Expert · Executive With the rise of AI, I think cybersecurity is one of the main issues globally right now, and I guess cybersecurity engineers will be among the highest paid. It has increased the importance of AI investment, particularly around threat detection, vulnerability analysis, security automation, and all those kinds of things.</p>
+<p>I think the bigger driver is how quickly AI usage is growing. With the rise of AI, there may be more security issues, so I guess companies will put more focus on AI security. At the same time, in my view, the rise of AI is also contributing to some of those security issues.</p>
+<p>It makes sense, because everything has its drawbacks, but it will improve. Nowadays you ship fast and you produce a lot of things so fast. Even in terms of code and everything like that, I can see that in a lot of companies. For example, if a company holds sensitive customer data and an engineer gives Claude complete access to the AWS environment where it sits, that already creates a security risk.</p>
+<p>While AI is very useful, the person using it needs to know its limitations, which should improve over time. But right now, for something read-only in AWS, you need to tell Claude, "You have access to X, Y, and Z, but you don't have access to that." It needs to be clear, because otherwise Claude or any AI tool may assume that it has access. You need to state that it's read-only. If something is in production and the tool takes an action there, that could create a serious security issue.</p>
+<p>I think security may raise more issues in the future, and right now people are realizing that. I see software developers and other engineers worried that AI will take over, but I can see specific areas where AI hasn't taken over yet, like security and part of DevOps infrastructure. These are the main areas where I feel AI still needs work. There is a contradiction, because we say we want to use AI to help with security, but at the same time AI is causing security issues.</p>
+<p>To be honest, it's like everything that we've used, even with software development: we can see how it is gradually improving over time. I guess it will be the same with security. More companies may use AI agents to handle those security issues and offer that as a product, or Claude may take on more of that work itself.</p>
+<p>EL · Eleven From what you have seen, have engineering teams started using AI to review codebases and identify vulnerabilities in recent months?</p>
+<p>EX · Expert · Executive Recently, there have been many conversations on that, and AI-assisted code review for security analysis is getting more attention. One approach is to combine code-scanning tools with Claude to surface potential vulnerabilities.</p>
+<p>The next step is automation: letting Claude create a ticket for each of them and, if it is a simple fix, fix it automatically, with an engineer reviewing it before it ships. I find AI very useful for identifying potential vulnerabilities, reviewing dependencies, and spotting insecure code lines. Such vulnerabilities are common, because certain coding patterns can cause problems. These tools also highlight issues that can emerge during development.</p>
+<p>So that additional layer of security complements traditional tools, like static analysis or scanning CI/CD pipelines for security checks. It is an important topic that needs a solution.</p>
+<p>What has driven this is that a number of security issues have been reported publicly over the past few months, including cases where new software versions were followed closely by vulnerabilities.</p>
+<p>EL · Eleven What kind of model is suited to this type of scanning? Is a more advanced model like Fable needed, or can a mid-tier model handle it?</p>
+<p>EX · Expert · Executive Claude is mainly used for heavy analysis. Personally, I like Fable, but that is only my own preference. In my experience, I tried using the fastest one, though I cannot recall the name, and I did not like it that much. I also tried Sonnet and others. So far, I like Fable a lot.</p>
+<p>I feel it does great work on complex issues. Fable also uses multi-agent capabilities, so you can see that it uses a certain number of agents simultaneously. I think it is pretty powerful. Across versions, such as 5.2 and others, I did not see a massive difference for Fable. But of course, the other Claude model types are powerful as well.</p>
+<p>To be honest, it depends on your purpose. Opus is also nice for deeper code analysis, so I like working with it. Sonnet offers a balance between performance and cost, so whenever a task feels repetitive, I use it. I think Haiku is the one for fast, simple tasks. I tried it, but I did not like it as much because most of my work is more complex, so it is not my favorite. In general, I would not use the most expensive models for everything; I select based on the complexity and importance of the task.</p>
+<p>EL · Eleven One last topic is about on-prem deployment of Anthropic models. AWS and Anthropic announced this earlier this month. With AWS AI Factories, AWS can help enterprises deploy Anthropic models on-prem, in their own data centers. Do you think organizations would consider such a deployment model?</p>
+<p>EX · Expert · Executive I think it is worth considering, especially for workloads involving sensitive data. Sensitive data is present in most companies nowadays. Or strict data residency requirements where you have to be located in certain areas. From an infrastructure point of view, having Claude inside a company's own infrastructure or data center environment could give it much more control over how its data is processed, and over security.</p>
+<p>But I feel the main issue right now would be the cost. Companies that can absorb it may adopt it, but it is not just cost; it is also scalability and operational complexity. It needs to meet the requirements of the company and how complex things are in there. I feel that's a topic we may see more of soon, but I don't see it as an immediate replacement, because it will take time. That's the difference.</p>
+<p>Moving from one environment to another is not only about the price but also about the process around it. For on-premises deployment, a company needs to know how much it would pay monthly. What is the operational cost? What is the engineering cost? I think the conversation will center on cost. But I feel it is important, because it could handle things that people are not able to handle today because of regulations or laws in certain countries and sensitive data.</p>
+<p>EL · Eleven A lot of engineering workflows are already running on the cloud. How much more room is there? Do workloads involving sensitive data generally represent a small or a large part of the total?</p>
+<p>EX · Expert · Executive From an engineering perspective, I'd say sensitive data represents a smaller subset of day-to-day workflows, because much development and automation already runs in cloud environments. However, sensitive workloads are important because they involve customer data, and there is little room for error where security and production infrastructure are involved. I see on-premises AI as potentially unlocking specific restricted use cases, rather than moving all existing workflows from the cloud.</p>
+<p>EL · Eleven I may be wrong, but I think if you access Anthropic through AWS Bedrock, AWS promises that none of the enterprise data will be shared with Anthropic.</p>
+<p>EX · Expert · Executive I have read about that as well. That is one of the key advantages of Amazon Bedrock, and it is really important. AWS states that customer prompts and outputs are not shared, which makes Bedrock attractive for enterprises with strict data and privacy requirements. However, companies still need to consider data retention, access control, and encryption, because there are overall compliance rules and requirements. So it is not that simple at the same time.</p>
+<p>EL · Eleven So for handling sensitive data, the options could be considered in the order of an on-premises data center, then Bedrock, and then using Anthropic's services directly.</p>
+<p>EX · Expert · Executive I feel that is a reasonable way to think about the options. However, for highly sensitive workloads, on-premises deployment may offer the best infrastructure in terms of control. Bedrock provides a managed AWS environment with strong data encryption and data protection. Using Anthropic directly would typically involve its own security and compliance assessment.</p>
+<p>To be honest, I cannot say that one is inherently better than another or that one should replace the other. The choice depends on data classification and the security policies aligned with it. I expect all three to coexist. Using Anthropic directly saves engineering time, and Bedrock offers similar benefits. Trust in any newer service also takes time to build.</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

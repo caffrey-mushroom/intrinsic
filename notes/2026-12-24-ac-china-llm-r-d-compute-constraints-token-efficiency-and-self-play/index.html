@@ -1,0 +1,238 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.24 | AC | China AI | China LLM R&amp;D: Compute Constraints, Token Efficiency and Self-Play</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.24 | AC | China AI | China LLM R&amp;D: Compute Constraints, Token Efficiency and Self-Play</h1>
+<p class="orig">原标题：国内大模型调研：算力受限致K4推迟，各家在通用基准上趋同，后续研发侧重提升Token效率与长程推理能力 – DeepSeek_Minimax_智谱</p>
+<p class="tags">#china-ai #llm #agents #inference #gpu</p>
+<p class="meta">AceCamp · 2026-12-24 · article 70570788</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>K3.5预计于2027年春节发布，后训练规模扩至10万亿Tokens级并聚焦自蒸馏与长程一致性，而参数量近K3两倍的K4因算力受限尚处早期，最早延至2027年6至7月推出。</li>
+<li>受高端算力卡短缺与高端人才断层双重制约，国内外大模型差距已从半年拉大至1.5至2年，海外6.3版本通过前缀缓存复用、自研Triton内核与Harness上下文优化在Agent及代码赛道大幅降本。</li>
+<li>算力采购仍优先争取NVIDIA Rubin（NVL72整柜训练性能较GB300提升4至5倍起步、推理提升6至8倍以上），华为昇腾作备选保障，实测昇腾950 PR在FP8适配下可达H200约80%、天数智芯推理约H200的70%。</li>
+<li>行业通用基准趋同且单纯扩参边际收益递减，当前多数算力已消耗于Post-training阶段；海外模型接口封禁致黑盒蒸馏性价比极低，研发全面转向内部Self-play与自蒸馏。</li>
+<li>Kimi Dev推理侧双角色Self-play（最多生成40个补丁候选）将SWE-bench Verified成功率从48%提升至60%，训练侧Self-play轨迹在后训练数据中占比约30%，K3.5拟提升至接近40%。</li>
+<li>Loop Transformer通过复用同一组模块在隐空间完成思考而不增加存储参数，在数学与多步推理中有效，但存在分布漂移、解码延时拉高及对事实检索无效的局限，尚难成通用范式。</li>
+<li>未来研发重押Coding与芯片辅助设计，目前基于开源EDA闭环已能在48小时内完成小型芯片设计与验证，但芯片设计大模型预计仍需两到三年才能成熟商用。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>本文核心要点包括：1，算力格局：英伟达GPU仍为训练主力，受限于算力卡租赁受阻。2，技术演进：行业能力在通用基准上趋同，边际收益递减。研发重心转向Self-play（自博弈）与Loop Transformer（隐式循环），旨在提升Token效率与长程推理能力。3，中美差距：受算力制约与人才断层影响，国内外模型差距从半年拉大至1.5-2年。海外6.3版本通过激进降价与Rubin架构部署，在Agent与代码赛道建立成本优势。</p>
+<p>以下为专家观点：</p>
+<p><b>1，针对K3.5及后续K4大模型的发布节奏等目前的规划与进展如何？</b></p>
+<p>K3.5预计将于2027年春节发布，该模型重心不再单纯追求基座规模的扩张，而是聚焦于后训练与自蒸馏技术。在算力配置方面，英伟达GPU仍为训练主力，国产算力占比正逐步提升。</p>
+<p>K4原本规划的总参数量约为K3的近两倍，但目前该项目进展尚处初期，预计将于2027年年中（6至7月左右）推出，存在较大不确定性。主要瓶颈在于算力受限。</p>
+<p><b>2，在后续K4等模型的训练中，是否会考虑使用国产算力，目前对国产GPU的评估表现如何？</b></p>
+<p>目前正在考虑在K4训练中使用国产卡。若英伟达Rubin芯片逐步出货后仍无法获取，将考虑转用国产卡进行训练。</p>
+<p>在国产卡性能评估方面，华为昇腾相对较好，天数智芯勉强达标，其余品牌表现较为一般。国产算力在软件栈、MoE跨机通信、HBM带宽以及算子稳定性方面，与英伟达Blackwell架构确实存在客观差距。具体对标英伟达H200的性能表现如下：</p>
+<p>在昇腾950（昇腾950 PR）方面，FP16/BF16精度下的性能约为H200的50%以下；而在FP8精度及深度适配场景下，可达到H200的80%左右。</p>
+<p>在天数智芯（真五）方面，推理性能约为H200的70%左右，训练场景下性能相对更低。</p>
+<p>海光、寒武纪等其他品牌表现较弱。</p>
+<p><b>3，当前在大模型训练与技术研发层面，主要面临哪些算力硬件、数据及算法维度的瓶颈与挑战？</b></p>
+<p>核心瓶颈主要集中在以下三个维度：</p>
+<p>第一，算力与通信架构瓶颈。算力短缺为最核心问题。在896专家规模的MoE架构下，路由存在不均衡现象，跨节点通信存在延迟与显存碎片问题，目前正通过研发MoE-P缓解专家负载不均；长上下文导致的KV Cache过大亦带来较大压力；国产卡的软件栈适配需迁移CUDA生态，投入成本高昂。</p>
+<p>第二，高质量数据供给瓶颈。代码、科研等高质量原始自然语言数据增速放缓；合规与版权数据逐渐缩减且成本攀升；高质量多模态标注视频及CAD、工业设计等领域数据严重匮乏。目前正逐步提升课程数据以及Agent自生成数据的占比。</p>
+<p>第三，算法演进瓶颈。预训练MoE层面，稀疏路由稳定性与专家负载均衡是长期难题，尽管采用了量化与均衡路由手段，但在极端稀疏场景下依然存在专家欠激活导致的能力塌陷，长序列信息流衰减严重，目前依靠KDA与Attention的残差补偿方案进行弥补，但Scaling Law的边际回报已逐步放缓，单纯扩大参数规模的收益在下滑；思维链层面，显式长思维链推演带来高昂的推理Token成本且容易产生路径错误与信息冗余幻觉，而隐式长思考链路在对齐人类偏好上难度较高；自博弈（Self-Play）与自校正层面，容易陷入自我强化错误输出的闭环，样本验证成本高企，复杂任务的难度分布易发生漂移，导致奖励模型（Reward Model）噪声较大，特别是芯片Coding等复杂技术任务的奖励标注成本极高。</p>
+<p><b>4，目前行业在模型蒸馏方面的进展如何，为何未能通过蒸馏海外前沿模型或仅获取输入与最终答案的方式来实现快速迭代？</b></p>
+<p>目前蒸馏海外模型的技术路径已全面受阻，外部相关接口与资源均已被封禁，包括DeepSeek在内的团队均无法通过该方式进行蒸馏，当前主要依赖内部自蒸馏。即便海外某些厂商（如谷歌）存在可操作空间，但考虑到策略随时可能调整、接口封禁属于必然趋势，继续投入该路径意义有限。</p>
+<p>针对“隐藏思维链、仅获取输入与最终答案”进行黑盒蒸馏的方案，其核心问题在于投入产出比极低且稳定性差：</p>
+<p>第一，信号严重缺失与保真度大幅下降。当教师模型的内部Token对外不可见时，监督信号仅剩下单一的最终答案，导致中间的决策分支、校验和回退等关键梯度信号全部丢失。即便进行蒸馏，也只能学到最终答案的概率分布，无法习得底层推理逻辑。</p>
+<p>第二，提示词工程与风控适配成本过高。不同题型、风控阈值以及模型版本在面对相同提示词时，输出有效信号的差异极大，部分甚至完全无效，需要耗费大量资源测试提示词与调整格式；若模型输出虚假轨迹，学生模型会学到伪推理，对基准测试的实际提升非常有限。</p>
+<p>第三，长程复杂任务的样本采集成本巨大。对于长程Agent任务，为了弥补信息损失以覆盖相应能力，必须投入海量样本进行补偿，导致单位算力投入成本过高。因此，通过该方式尝试反推其决策与思维链在工程性价比上不可行。</p>
+<p><b>5，如何看待当前大模型行业的竞争格局与技术能力收敛的现象？</b></p>
+<p>行业所谓的能力收敛并非指各家模型完全一致，而是在Coding、长上下文以及多模态等主流通用基准指标上，头部梯队的分差正在显著收窄，已很难再出现某一家厂商跨代际大幅领先的局面。以MiniMax M4等模型为例，其在代码榜单上的快速追赶并适配国产算力，体现了整体技术演进的同质化趋势。造成这种收敛的核心因素包括：</p>
+<p>第一，基础技术方案全面趋同与开源工具箱成熟。头部模型基本采用大参数量MoE稀疏架构、长上下文注意力优化、KV Cache多级卸载、量化技术以及后训练强化学习。目前关于MoE规模化和稳定路由的基础解法已形成通用行业方案，加之开源生态活跃，新团队可直接在成熟方案上做增量优化，大幅降低了重复试错成本。</p>
+<p>第二，算力底座与工程调度方案普及。华为、平头哥等国产芯片的软件栈持续迭代，已具备可用性，打破了以往仅少数头部玩家具备集群训练能力的壁垒；配合SSD卸载KV Cache（如MiniMax的MFlashKV）等异构调度方案，大幅拉低了低成本长上下文的实现门槛。</p>
+<p>第三，数据与后训练管线标准化。高质量代码与多模态数据渠道相对固定，行业普遍依赖合成数据、RL、Self-Play以及COT对齐等标准后训练流程。伴随行业内技术人才的高频流动，核心工程经验已成为通用认知。</p>
+<p>在此背景下，单纯堆叠算力与参数所带来的性能跃迁已明显减少，边际收益递减显著。当前能力的边际提升主要依赖精细化数据的优化，例如奖励模型（Reward Model）调优及Agent工作流构建。</p>
+<p><b>6，结合自身技术优势，后续研发与应用落地的核心重心主要分布在哪些方向？</b></p>
+<p>后续核心研发与应用重心主要聚焦于两大方向：</p>
+<p>第一，以长上下文能力为基础，深耕Coding赛道。鉴于核心优势在于长上下文处理，该能力将重点应用于超大代码库理解、多步工程协同以及终端工具调用等复杂场景。在内部应用方面，重点用于加速自身基础设施建设，包括算子研发与推理引擎的工程优化。</p>
+<p>第二，芯片设计与辅助研发场景。目前验证案例的完整度较高，例如基于48小时自主流程，结合开源EDA工具链与工艺库，已能完成小型芯片的设计、优化与验证。该方向定位为科研示范与内部研发提效工具，主要辅助架构探索、RTL代码编写及仿真检验，并非替代专业芯片工程师或追求商业化落地。</p>
+<p><b>7，相比上一代模型，K3.5主要在哪些技术维度进行了迭代，预期效果如何？</b></p>
+<p>K3.5延续了长上下文的特色优势，并对基座参数规模进行了扩充。后训练阶段是最大的增长点，参数规模将提升至10万亿Tokens级别，重点强化长程一致性检测，包括代码闭环、多步验证及自校正（self-play），相比K3.1 Pro旨在进一步解决Token消耗偏高引发的思考冗余问题，以及长任务执行中途跑偏的情况。此外，模型将引入思维护栏以优化思考范式，提升思维链推理质量。在智能体方向，延续K3路线，优化大代码仓库理解，支持多文件跨模块调试和终端连续运行，对标Terminal Bench等长程Agent基准，并联动视觉与屏幕截图能力；在推理效率方面，主要通过KV调度和量化策略优化推理成本。至于Computer Use方向，在K3.5中并未投入过多精力。对于远期的K4，大方向依然保持不变。</p>
+<p><b>8，模型在推理侧和训练侧的Self-play具体技术方案与落地效果如何，目前面临哪些局限？</b></p>
+<p>Self-play分为推理侧和训练侧两套机制：</p>
+<p>在推理侧增强方面，在Kimi Dev中构建了包含Bug Fixer与Test Writer的双角色闭环系统，两者基于同一模型运行。一个分支生成修复补丁，另一个分支编写单元测试。针对每个问题最多生成40个补丁候选，首个补丁采用贪心采样以确保基础正确性，其余39个补丁通过提高采样温度获取多样性。测试端先过滤无效用例，随后在沙盒中进行配对校验并挑选最优补丁。该推理侧强化方案在SWE-bench Verified基准上将成功率从单轮的48%提升至60%。</p>
+<p>在训练侧强化方面，模型自主生成任务、求解并完成校验打分，从而降低对人工标注的依赖。该机制优先应用于代码、数学、工具调用及Computer Use等具备自动验证能力的场景，较少用于缺乏可靠自动奖励的主观文本任务。数据闭环通过单轮Rollout生成轨迹并经由执行器提供奖励，将优质轨迹回流至SFT进行多轮迭代，自动生成难度递增的课程任务。在资源倾斜上，代码方向分配的Self-play资源最高，其次为长程Agent与桌面操作，推理与科学任务仅有少量配套，AIDD与机器人方向则不运行该闭环。当前后训练数据中Self-play轨迹占比约30%，K3.5预计将提升至接近40%，并配合隐藏COT对齐以削减冗余思考Token。</p>
+<p>当前主要局限在于系统存在自欺犯错风险，若校验器本身能力偏弱，模型会收敛至虚假的解题方式并形成错误闭环；此外，每条样本均需经历Rollout与执行校验，算力消耗与成本相对较高，且适用范围仅限于代码、数学及具备沙盒环境、可自动判定对错的客观任务，难以在纯主观问答中稳定应用。针对未来的K4，计划进一步放大Self-play在Computer Use和终端长流程中的应用，并将沙箱环境作为核心校验信号。</p>
+<p><b>9，公司的3.5版本与4.0版本模型为何模型规模持续扩大，持续做大模型能带来哪些具体增益？</b></p>
+<p>模型规模持续扩大主要遵循管理层的规划方向，前提是算力能够到位。持续做大模型的收益主要体现在以下几个方面：</p>
+<p>首先，虽然模型规模存在边际效应递减，但在MOE（混合专家）稀疏模型架构下，更大的专家池能容纳更多知识容量、长流程范式及冷门工具。尤其在代码生成与芯片设计等专业领域，庞大的知识储备能有效避免遗忘并加深模型理解，以此应对激烈的外部竞争。</p>
+<p>其次，任务泛化与迁移能力得以加强。专家数量增加使得分工更精细，部分专家专攻代码，部分聚焦数学推理，其余处理多模态。面对未知任务时更容易匹配到合适专家，从而提升泛化能力。</p>
+<p>第三，长程推理与复杂规划能力提升，赋能Agent和类似Computer Use等长链路任务。此类任务需要记忆中间状态并进行多次校验回退，庞大的参数空间能够承载更复杂的推理模式；结合自博弈（Self-play）和思维链训练，有助于模型学习多步决策逻辑。</p>
+<p>第四，为自蒸馏提供更充足的打磨空间，能够在不快速过拟合的情况下生成更多高质量的合成轨迹并提升模型能力。目前对于4.0版本之后的更大规模模型尚未进行规划，4.0已属于较为长期的规划。</p>
+<p><b>10，公司目前对英伟达Rubin架构芯片的采购意向及实际性能提升预期是怎样的？</b></p>
+<p>管理层正在积极争取获取英伟达Rubin芯片（包括NVL72整柜方案）。在性能对比方面，相较于Blackwell GB300，Rubin架构在训练端的性能提升预计基本在4至5倍起步；推理端性能更为突出，在常规未深度优化状态下可达6至8倍，若经过深度优化，推理端性能实现7至8倍甚至10倍的提升均有可能。</p>
+<p><b>11，针对明年（2027年）的华为昇腾算力采购，目前的下单规模与采购策略如何？面对算力租赁价格上涨，成本控制是如何考量的？</b></p>
+<p>目前正在盘点具体数量，但最终数量尚未完全敲定。即便下单量较大，供应商也不一定能完全足额供货。因此整体采购策略始终是能采用英伟达算力就优先采用英伟达，华为昇腾算力主要作为备选保障。关于算力租赁成本，由于资金储备较为充裕，对B300等芯片的涨价并不十分敏感，当前面临的核心瓶颈在于算力卡本身的供应短缺而非资金限制。</p>
+<p><b>12，近期业内关注的Loop Transformer技术在提升Token效率方面的实际表现、技术优缺点及适用场景如何？</b></p>
+<p>提升Token效率的方法有很多，Loop Transformer只是其中一种。该技术的核心逻辑并非新增独立的网络层，而是复用同一组Transformer Block反复迭代计算多轮，在不增加模型存储参数量的前提下，扩展有效计算深度。其优势在于将内部思考过程放在隐空间完成（Latent Thought），避免输出冗长显式的思维链（Chain of Thought, CoT）Token，从而提升Token效率。该技术在数学多跳推理、代码及Agent任务上收益显著。例如某大模型5.4版本在750B基座上将中间28层循环两轮，声称在参数量不变的情况下能对标两三万亿参数，这种极端提升通常仅存在于特定测评场景。</p>
+<p>该技术也存在明显的工程门槛与局限性：直接回传隐藏状态极易出现分布漂移和激活量剧增，对稳定性要求极高，通常需要引入门控、残差修正及独立的KV Cache方案；若采用普通串行循环且不设并行或提前退出机制，单Token的解码延时会被大幅拉高。因此，这类效率提升大多是在固定参数量下对比得出的，若在相同FLOPs算力基准下对比，其实际增益会有所缩水。对于纯记忆类和事实检索类任务，其性能提升非常有限，主要收益仍集中于多步推导与迭代校验类任务，目前尚不能称之为所有企业模型的通用标准范式。</p>
+<p><b>13，如何评价当前国内主要大模型厂商的竞争格局与各自的技术路线侧重？</b></p>
+<p>目前国内大模型厂商并未谋求打造统一且极强的通用底座，而是各自走向了擅长的差异化路径，彼此在技术上相互借鉴与学习，例如在MoE、Self-Play、动态循环KV优化等技术论文方面保持频繁交流。各家厂商的痛点、算力成本、常见幻觉及循环无效等问题在业内相对透明，具体呈现以下特点：</p>
+<p>DeepSeek走高性价比与Flash轻量化路线，其训练工程能力及国产卡适配在业内表现突出。但随着近期迭代速度放缓，其在高负载长上下文稳定性以及高价旗舰版本的边际收益上面临性价比挑战。</p>
+<p>阿里拥有深厚的生态与广泛的企业落地场景，小模型分发能力较强，属于国内最普及的开源底座之一，整体均衡稳健，但在单项SOTA表现上仍显一般。</p>
+<p>智谱通过Loop Transformer技术实现了突破，显著提升了推理吞吐效率，引发了业内对隐式循环能否规模化落地的探讨。</p>
+<p>百度已不再与海外大厂进行通用底座层面的底层军备竞赛，而是转向多模态产品等完全偏应用的场景，主要聚焦于政企项目，在C端或普通B端市场的新动态相对较少。</p>
+<p><b>14，除硬件算力提升外，海外大模型在模型训练与推理效率提升方面采用了哪些具体的优化方案？</b></p>
+<p>效率的提升并非仅依赖刚刚开始出货的Rubin硬件，更核心的在于训练阶段针对单任务Token效率的直接优化。早期模型版本优先拉高推理能力，并未严格限制思考Token的长度；而自5.6版本开始，训练过程便兼顾任务成功率与输出效率。到了6.3版本，模型能够学习到更为直接的求解路径，减少了冗余的显式CoT（思维链）。其实现路径并非依赖Loop架构等隐式循环机制，而是通过后训练（Post-training）、Self-Play以及针对性的奖励对齐策略，直接引导模型减少无效输出、实现一步到位的求解。</p>
+<p><b>15，某头部大模型产品在Agent场景下的成本控制与性能表现大幅提升，其背后的技术优化路径是什么？</b></p>
+<p>该产品前序版本（如6.2）存在输出冗长、偏向防御式编程等问题，导致使用率受限。最新版本（如6.3）实现显著突破，核心在于全链路的精细化工程优化。在Agent循环中引入前缀缓存机制，对重复的系统提示（System Prompt）、工具定义及固定上下文进行复用，避免反复计算KV Cache。针对早期缓存命中率偏低的问题，通过调整Agent交互格式保持前缀固定，保障了缓存命中的稳定性，在代码编写及终端循环调用中实现了显著的成本下降。利用模型自身编写Triton内核，结合负载均衡策略，进一步提升了GPU硬件利用率。针对Agent容易出现的上下文膨胀与历史堆积问题，采用了Harness框架优化，引入延迟加载工具、增量更新上下文以及固定工具顺延机制，仅在需要时按需加载能力；同时配套采用持久化模式（Persistent Model），在长任务中稳定复用状态，减少全量历史数据的重复传输，有效抑制了算力消耗。</p>
+<p><b>16，OpenAI在研发策略上从早期的粗放式军备竞赛转向深度工程优化，其背后的驱动因素是什么？</b></p>
+<p>早期阶段由于受到Claude等竞品的激烈竞争压力，内部目标是不惜一切代价追赶，研发重点完全聚焦于模型基础能力上限的突破，包括预训练、基础推理以及多模态基准目标，对Token消耗量、推理成本以及Agent长流程开销基本不予限制，即使输出大段冗余思考也能维持客户续费与资本市场支持。当前基础能力已达到较高水平，研发重心逐步转向细化阶段与全链路优化，算力压缩与成本控制成为重点。硬件层面上，如未来Rubin等新架构计算设备的引入，也将进一步提升推理与系统效率。</p>
+<p><b>17，公司在明年的资本开支（算力采购预算）及现金流储备情况如何？</b></p>
+<p>在硬件算力采购方面，管理层策略明确，只要能够获取NVIDIA相关芯片资源即可推进采购，未对资金设定严格限制。公司账上现金储备充足且重视人才激励，期权与薪资水平在行业内具备极强竞争力，整体薪资待遇除字节跳动外位列行业第一梯队，高于阿里巴巴等大厂。</p>
+<p><b>18，公司未来的核心重点研发方向是什么，芯片设计方向预计何时能够落地商用？</b></p>
+<p>公司未来最重点的研发方向聚焦于代码生成与芯片设计两大领域。在芯片设计应用落地方面，目前大模型在硬件工程领域的能力尚处早期，即使设计普通的PCB电路板仍存在较大难度，即便海外顶尖团队在该领域同样不够成熟。因此芯片设计大模型预计在明年（2027年）无法实现成熟商用，预计需要两到三年之后，芯片企业才能真正将其有效应用于实际业务中。</p>
+<p>在当前的训练算力消耗结构中，大部分算力产能已被分配并消耗在后训练（Post-training）阶段，后训练在整体训练算力中的占比已处于主导地位。</p>
+<p><b>19，在后训练阶段使用如Rubin等高性能计算芯片的意义体现在哪些环节，不同环节对硬件能力的需求有何差异？</b></p>
+<p>针对后训练环节，在梯度更新环节采用高性能芯片的收益非常直接，因为该环节看重高算力和高互联带宽，与预训练需求高度相似。类似Rubin、Blackwell等高性能卡单卡吞吐更高、集群通讯延迟更低，在相同时间内可以支持更大批次和更多轮次的训练，非常契合SFT以及部分RL微调任务。而在Self-play以及RLVR的Rollout等生成环节，本质仍是推理任务，高端芯片的优势在于单批吞吐高，能够承载长上下文KV Cache，适合批量处理大量AI检测、代码及多步推理轨迹；但Rollout对互联带宽的要求远低于训练梯度同步，核心在于承载上下文长度，国产芯片在满足上下文需求的情况下亦可使用。此外，对于校验打分的Reward等批量短任务，并不建议使用高端芯片，采用成本更低的芯片（如H100）即可满足需求。</p>
+<p><b>20，国内大模型与海外前沿水平差距拉大的具体体现是什么，基模智能化水平与后端工程应用层面的差距主要由哪些因素造成？</b></p>
+<p>国内外差距的拉大是全方位的，尤其在前沿Agent、长程软件工程以及端到端闭环能力上，差距正在显著扩大。在基模智能化水平方面，差距虽然未呈现如上述领域般剧烈的拉大，但同样未出现缩小的趋势。造成后端工程与产品化落地差距拉大的核心原因，既包括底层算力芯片的短缺，也涵盖技术打磨的欠缺，本质上是面临硬件算力受限与高端人才断层的双重制约。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

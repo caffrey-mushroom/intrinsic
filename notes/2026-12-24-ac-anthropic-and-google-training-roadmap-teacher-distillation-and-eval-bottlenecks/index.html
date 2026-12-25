@@ -1,0 +1,200 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.24 | AC | LLM | Anthropic and Google Training Roadmap: Teacher Distillation and Eval Bottlenecks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.24 | AC | LLM | Anthropic and Google Training Roadmap: Teacher Distillation and Eval Bottlenecks</h1>
+<p class="orig">原标题：Anthropic与Google训练路线调研总结_ 直训小模型与母模型蒸馏取舍, 2027训练与洗数据耗卡规模, 百T大模型迭代的真实卡点</p>
+<p class="tags">#llm #anthropic #tpu #data #ai-demand</p>
+<p class="meta">AceCamp · 2026-12-24 · article 70570781</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>头部模型厂商已形成“先训最强母模型、再单源蒸馏日常模型”的路线共识，Google近期已将原Flash团队重组为蒸馏团队，因过去12个月实践证明直接训练1T至2T小模型的效果显著劣于母模型蒸馏（如Anthropic用Fable蒸馏Opus）。</li>
+<li>多管线并行的母模型策略驱动2027年底训练运算量预计同比增长约4倍（Google同时在训11个模型，2027年计划扩展至17条管线），加速卡规模预计从约70万张增至100万张并通过换装更高阶芯片补足算力增幅。</li>
+<li>当前数据清洗与重构消耗的算力已超过训练本身（超21万张训练卡体量），多在夜间执行、白天让渡给推理；同时2027年焦点在于加速发布而非盲目扩参至200T至300T，最大母模型维持约100T。</li>
+<li>算力争夺进入三至四年长周期锁卡阶段，OpenAI已向Google订购约1,200万颗自研TPU用于训练（推理用自研芯片），量产交付推迟至2028年Q4启动并于2029年大批量交付。</li>
+<li>商业化用量高度集中在中档模型上，Claude Sonnet占企业Token用量的55%至75%，而母模型Fable因费率极高极少直接对外出售（Amazon Kiro内部仅刚开放审批）；日常蒸馏模型维持在2T至3T规模且短期难以进一步缩参至1T而不掉效果。</li>
+<li>行业最大进度瓶颈已从缺数据转向评估失灵与超大模型收敛耗时，Google 10万员工每日交互分摊至十余条管线后每模型仅分得约4条，且近期人工评估打平率高达约90%难以区分版本优劣；约100T模型仍未完全收敛，主力已发布母模型仍处5.5T至12T量级。</li>
+<li>为弥补评估与迭代速度，头部实验室正大规模部署并行Agent修缺陷（最大集群同时运行9,000个Agent协同修补、写测试与回流训练数据），后续需重点跟踪在训管线数量、中档模型缩参突破及自动化评估新方法。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<ol><li>母模型单源蒸馏路线共识、多管线并行与夜间洗数据耗卡规模及远期跨厂锁卡排期</li><li>大厂内部母模型额度管控实况、中档主力模型Token消耗结构与缩参降本性能底线</li><li>在训管线扩容下的人工评估打平卡点、超大母模型收敛耗时与大规模Agent并行修缺陷机制</li></ol>
+<p>本报告回答三个问题：行业现在怎样训模型，这条路线要多少算力，下一步卡在哪里。</p>
+<p>#</p>
+<p><b>一、核心判断</b></p>
+<p><b>头部厂商大多改走“先训最强的母模型，再蒸馏出日常模型”的路线，训练算力预计还将继续增长，瓶颈转到了评估。</b></p>
+<p>母模型是只管把能力做到最强的大模型。蒸馏是让小模型学母模型，得到便宜的日常模型。例如 Anthropic 的 Opus，就是用母模型 Fable 蒸馏出来的。全文的逻辑是四步，后面一章讲一步。</p>
+<ol><li>头部厂商大多改走母模型加蒸馏，因为实践下来，直接训小模型的效果不如蒸馏。</li><li>这条路线下同时在训的母模型越来越多，所以训练算力的需求预计一年增长约 4 倍。</li><li>用量集中在中档模型上，它的参数规模决定算力需求和 token 价格，而它现在还缩不小。</li><li>现在卡住进度的是评估和训练时间：人工评估越来越分不出模型的高下，大的母模型还没训够时间，数据并不缺。</li></ol>
+<p>#</p>
+<p><b>二、头部厂商大多改走母模型加蒸馏</b></p>
+<p><b>这条路线是 Anthropic 先走通的，Google 近期才跟上。</b>笔者的调研显示，Anthropic 很早就定下这套做法。它先不计成本训一个能力极强的母模型，再用它蒸馏。专家认为，这套做法已经被验证是对的。但 Google 近期才调整，把原来的 Flash 团队改成了蒸馏团队。行业现在基本认可了这条路线。</p>
+<p><b>只做小模型走不通，因为好的小模型要靠好的母模型来教。</b>行业早期有过另一种想法：跳过母模型，直接训练高性价比的模型。过去 12 个月的实践否定了它：母模型加蒸馏明显好于让三个团队分别做最强模型、性价比模型和免费模型。模型公司管理层的共识是：只做1-2 T 的小模型不可行。总结来看，在现有的算力、数据和算法水平下，好的小模型只能靠好的母模型来教。</p>
+<p><b>Google 现在的做法是母模型够好了才蒸馏，而且倾向只从一个母模型蒸馏。</b>根据笔者的调研，Google 调整了策略：母模型足够好之后才训小模型，不再给每个母模型都配小模型。这样做大幅提高了算力的利用效率。Google 每条训练管线训一个母模型，此前只从表现明显占优的一条管线蒸馏。近期多条管线的表现都不错，将来可能分别蒸馏再比较。管理层目前仍倾向选定一条，让母模型和小模型同出一源。</p>
+<p><b>三、同时在训的母模型越来越多，训练算力预计还要持续增长</b></p>
+<p><b>训练算力的需求预计一年增长约 4 倍。专家估计，</b>按运算量算，2027 年底的算力需求比 2026 年底增长约 4 倍。加速卡预计从约 70 万张增加到约 100 万张，同时清理低端卡。卡数只增四成多，运算量却要增长约 4 倍，笔者的理解是差额主要靠低端卡换成更强的卡来补。专家把算力增加的核心原因，归结为这条路线。</p>
+<p><b>算力涨在母模型更多，母模型并没有变得更大。</b>Google 现在同时在训 11 个模型，2027 年计划用 17 条管线训 17 个。2027 年没有训 200T 或 300T 的计划，最大的母模型维持在约 100T，新模型从 1T 出头到 20 多 T 不等。专家认为，即使沿用现有架构，训更大的模型仍有探索空间。但 2027 年的重点是加快模型发布，不是把参数做大。不再做大的原因有两个：算力不够，模型也评不过来。</p>
+<p><b>多训的原因是事先不知道哪个母模型最好。</b>笔者的调研显示，在训的十几个母模型，规模、架构和训练方法都不一样。事先无法知道哪一个最后表现最好，所以要同时保持多条管线。训练效率提高后省下的算力，也用来训更多的母模型。提高效率的办法之一是让模型自己改参数，在效果不变的前提下少用加速卡。</p>
+<p><b>另一块算力花在数据清洗上，量已经超过训练本身。</b>笔者的调研显示，早期的数据清洗主要靠人工和工具。例如 YouTube 视频和机器人动作数据靠人工或工具来切分，音视频对齐靠传统算法，准确度有限。厂商现在用大模型清洗数据、重做数据处理流程，质量明显更高，但极耗算力。数据清洗用的算力，已经超过训练用的 21 万张加速卡。这类任务可以放在夜间跑，白天把算力让给推理。</p>
+<p><b>所以竞争变成拼谁能持续投算力，而算力要提前几年去锁。</b>整体来看，各家在技术方向和数据上没有明显代差，关键是谁能持续投入算力。专家认为 OpenAI在算力、数据和人才都不比别家差，所以技术上追赶并不难。笔者的供应链调研显示，头部实验室要提前三到四年锁定算力，才能不落后于 Anthropic。OpenAI 已向 Google 订购约 1,200 万颗 Google 自研的 TPU 芯片，打算全部用于训练，推理用 OpenAI 自己的芯片。OpenAI 原想 2027 年开始交付，现在要到 2028 年四季度才开始生产，大部分 2029 年交付。</p>
+<p><b>Anthropic 一侧则认为光有算力不够。</b>笔者的 Anthropic 工程落地调研显示，训练数据的质量、强化学习和评测方法同样关键，对手追上执行质量需要时间。</p>
+<p><b>四、用量集中在中档模型上，而它现在还缩不小</b></p>
+<p><b>母模型自己很少直接卖。</b>笔者的调研显示，母模型可能因为成本太高而不发布，或者发布后使用率低，Anthropic 的 Fable 就是例子。买方一侧看到的也是这样：Amazon 给员工配的编程平台 Kiro 按额度计费，每人每月 1 万个credit额度。调用 Fable 会很快耗尽额度，Opus 次之。Fable 的费率极贵，Amazon 内部变相不鼓励使用，用量极低，最新的 Fable 5.2 在调研时才刚开放内部额度审批。软件开发团队的主流是 Opus 最新版。</p>
+<p><b>中档模型的参数规模决定算力需求和 token 价格。</b>目前看来，中档模型是市场最主力的产品。笔者的 Anthropic 商业化调研显示，Claude 的中档模型 Sonnet 占企业 token 用量的 55%–75%。笔者的理解是，用量大半在它身上，它处理每个 token 要多少算力，整体的算力需求和价格就大致定了。Google 调研提到，蒸馏出来的日常模型在 2T 到 3T，甚至更小。</p>
+<p><b>中档模型现在还缩不小，笔者据此推断，靠缩小模型降成本的路短期走不通。</b>Google 的蒸馏团队在推进这件事，但行业还没有找到更小又保持同等表现的模型。模型做小能降成本，但评测分和用起来的效果都会变差。现有的蒸馏模型已经有短板：做简单任务可以，管几十个子代理时会出严重的上下文错误。如果将来能把参数缩到 1T 而性能不掉，算力消耗会大幅下降。</p>
+<p><b>五、现在卡住进度的是评估和训练时间</b></p>
+<p><b>评估跟不上模型的数量。</b>笔者的调研显示，Google 的评估要靠约 10 万名员工的日常使用。每人每天约 40 多次交互，分给十几个在训的模型，每个模型只分到约 4 条。各条管线都在不间断地喂数据、取中间版本来评估，每周产出的模型很多。2027 年在训的模型更多，每个模型分到的数据更少，很难有效评估。</p>
+<p><b>人也很难分出哪个模型更好。</b>人工在训练流程里的核心作用是评估，也就是比较两个版本哪个更好。但人已经常常分不出来，例子是一款近期准备发布的大模型。它的训练和跑分问题都能靠修缺陷解决，最难的是评估，约 90% 的评估员给出的结果是打平。Google 的办法是做外部灰度测试，看评分的理由是否合理，并请更专业的人来评估。专家表示，目前还没有高效的彻底办法。</p>
+<p><b>大的母模型还没训出效果，原因是时间不够。</b>各种规格的模型用同一批数据来训，小模型先喂饱，大模型要更久才喂饱。Google 表现最好的已发布模型，母模型是内部 Carbon 管线里 5.5T 的版本，Opus 的母模型也是这个量级。一个 10T 出头的模型已训练近三个月，调研时说可能在一两周内发布。约 100T 的模型还没成熟，评分未必最高，专家表示可能和训练方法、收敛时间有关，管理层仍倾向继续投算力训它。可能接替 Carbon 的新母模型还没定，如果发更大的版本，规模约 12T。</p>
+<p><b>数据并不缺。</b>缺陷报告和员工的使用数据持续回流。每天新增的缺陷数据仍有数万条，没有下降。</p>
+<p><b>除了多训母模型，提速还靠让模型自己修缺陷。</b>修缺陷现在由代理并行来做，目前最大的集群能同时跑 9,000 个代理。代理之间能互相通报：一个缺陷修好后，其他代理不再重复修，还会补上补丁、测试代码和训练数据。专家预计 2027 年的整体进展比 2026 年更快，具体倍数难估。</p>
+<p>#</p>
+<p><b>六、验证信号</b></p>
+<p>下面五个信号会改变判断。</p>
+<div class="tbl"><table class="t wrap"><thead><tr><th><b>信号</b></th><th><b>优先观察的指标</b></th><th><b>改变什么判断</b></th></tr></thead><tbody><tr><td>母模型的数量</td><td>同时在训的模型数是否按计划增加</td><td>数量不增，就下调训练算力的增幅</td></tr><tr><td>训练算力</td><td>头部厂商的加速卡数量和算力采购</td><td>增幅明显低于预计，就下调判断</td></tr><tr><td>模型的参数规模</td><td>是否出现更小又同等表现的中档模型</td><td>出现，就上调对推理成本下降的预期</td></tr><tr><td>评估</td><td>厂商是否找到人工评估之外的办法</td><td>找到，就上调模型发布的速度</td></tr><tr><td>路线</td><td>是否有头部厂商不训母模型也做出好的小模型</td><td>出现，核心判断就不成立</td></tr></tbody></table></div>
+<p><b>七、结语</b></p>
+<p><b>笔者的判断是，训练路线趋同之后，各家比的是算力和评估的速度。</b>接下来最值得跟踪两件事：在训的母模型是否按计划增加，评估有没有新办法。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

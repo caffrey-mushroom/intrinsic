@@ -1,0 +1,547 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.25 | 9K | LLM | LLM Inference Optimization, Agent Token Demand, and Compute Deflation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.25 | 9K | LLM | LLM Inference Optimization, Agent Token Demand, and Compute Deflation</h1>
+<p class="orig">原标题：Merit 海外模型跟踪- token optimization及算力通缩(2026-12-25 10:00:00)</p>
+<p class="tags">#llm #inference #agents #ai-demand #gpu</p>
+<p class="meta">Meritco 久谦 · 2026-12-25</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>受访Together AI系统研究员指出，开源与闭源模型仍处于交替追赶状态（关键看落后周期是3个月还是半年以上），在Agent Workflow与Agent Swarm普及下，无论开源（DeepSeek及Flash类模型领先）还是闭源模型的Token调用量均持续扩张。</li>
+<li>多层嵌套的Agent Swarm（单个重度用户可日运行上百个Agent）显著放大Token消耗，公司内部约300-400人中普通工程师月度模型消耗为6000-1.5万美元，而从事研究型工作（约80% Token用于算法与系统探索）的20-30名重度用户月度消耗可达5万-6万美元，预计2027年采用Agent的员工比例有望提升至约一半。</li>
+<li>推理侧Token Optimization正从单节点算子与量化（FP8至INT4/3-bit/2-bit）转向集群级基础设施优化，核心是应对单请求10万-20万Token长上下文的Global/Distributed KV Cache与MoE模型的Expert Parallelism（如DeepInfer的Distributed KV Cache与DeepEP）。</li>
+<li>推理优化目标是在保证TPS的前提下最大化output TPM，例如单GPU每分钟处理能力可从200万-250万Token提升至400万-500万Token，Together实测在4.1 Flash上达到每小时50多美元收益；专家判断2027年上半年同等硬件Token吞吐翻倍具备可行性，但对实验性4.6倍数据持谨慎态度，认为生产环境达到2-3倍更合理。</li>
+<li>推理云平台（如Together、Fireworks）面临OpenRouter透明比价与直接价格竞争，倾向通过降价换取流量与GPU利用率，而模型厂商降价相对谨慎（MiniMax M4大幅降价引发推理平台利润考量）；同时Kimi、MiniMax等会将部分推理流量外包给第三方，Together曾承接Kimi约14%的流量。</li>
+<li>专家认为5-7月长程执行能力释放是Agent重度使用的拐点，未来广义RSI的核心是构建树状分层Evaluation与Verifier系统，大型企业软件开发类R&amp;D岗位长期可能有至少60%的削减空间，仅顶尖1%-10%架构与验证人才更具竞争力。</li>
+<li>算力硬件将向异构多芯片演进，AMD芯片在推理场景效率接近NVIDIA且成本低约30%（但训练精度调试较难），AWS Trainium、Google TPU及ASIC也将逐步获得份额；Token Factory竞争壁垒主要在集群级工程积累而非独占技术，Nebius收购团队后较Together与Fireworks仍落后约3-6个月。</li>
+<li>面向2027年，前沿开源模型将优先部署在新一代B系列GPU以获取低精度计算与单位经济性优势，而长尾模型虽占模型数量的70%-80%却仅贡献约20%调用量，因此H100/H200将更多用于实验性训练与结构验证，租赁价格和利用率面临压力。</li>
+</ol></section>
+<div class="body">
+<h2>音频信息</h2>
+<p>音频标题: 261225 - Merit 海外模型跟踪- token optimization及算力通缩</p>
+<p>相关标的：undefined</p>
+<p>议题：</p>
+<p>完整音频链接：http://mw-meeting.oss-cn-shanghai.aliyuncs.com/audio/1798168025398-261225%2520-%2520Merit%2520%25E6%25B5%25B7%25E5%25A4%2596%25E6%25A8%25A1%25E5%259E%258B%25E8%25B7%259F%25E8%25B8%25AA-%2520token%2520optimization%25E5%258F%258A%25E7%25AE%2597%25E5%258A%259B%25E9%2580%259A%25E7%25BC%25A9_20261225_110647.mp3</p>
+<h2>音频纪要总结</h2>
+<h2>专家访谈纪要</h2>
+<h2>1. 专家背景与模型市场总体趋势</h2>
+<h3>a) 专家的工作背景及主要研究方向是什么？</h3>
+<ul><li>专家目前在 Together AI 担任系统研究员，主要负责大语言模型全栈推理优化及线上推理服务交付。</li><li>具体工作覆盖：</li></ul>
+<ol><li>基础算子优化；</li><li>模型权重及 KV Cache 量化；</li><li>Speculative Decoding；</li><li>集群级分布式 KV 存储与路由；</li><li>各类开源模型的线上推理服务优化。</li></ol>
+<h3>b) 开源模型与闭源模型的竞争格局如何变化？</h3>
+<ul><li>Together AI 主要服务开源模型，无法直接观察 Claude、GPT、Gemini 等闭源模型的具体调用量及份额变化。</li><li>开源和闭源模型仍处于交替追赶状态，核心观察指标是开源模型相对闭源模型的落后周期：</li></ul>
+<ol><li>如果仅落后约3个月，开源模型竞争力较强；</li><li>如果落后半年以上，闭源模型的领先优势会更明显。</li></ol>
+<ul><li>从整体调用量看，开源模型的 Token 用量仍在持续上升，主要原因包括：</li></ul>
+<ol><li>模型能力提升后，开始渗透至更多行业；</li><li>越来越多企业开始搭建 Agent Workflow；</li><li>API 和模型接入市场仍有较大增量空间；</li><li>Agent Team、Agent Swarm 等模式显著放大单个用户的调用量。</li></ol>
+<ul><li>OpenRouter 等公开平台显示，无论开源还是闭源模型，整体调用量都在增长，表现较好的模型包括 DeepSeek 系列、Gemini Flash 系列等。</li><li>因此，短期模型份额会持续变化，但更确定的趋势是整个 Token 市场仍在扩张。</li></ul>
+<h3>c) 为什么Agent会使单个用户的Token消耗呈指数级增长？</h3>
+<ul><li>2023年可以视为 Agent 元年，Agent 的使用方式已经从 AutoGPT 逐步演进至 Agent Team、Agent Swarm。</li><li>过去用户可能每天只操作约10个 Agent，目前重度用户每天可以运行上百个 Agent。</li><li>Agent 控制 Agent、子智能体多层嵌套后，一个任务可以同时向多个方向展开搜索，从而显著放大调用量。</li><li>专家个人日常使用 GPT-4 等模型时：</li></ul>
+<ol><li>低强度月份也会消耗数百美元；</li><li>高强度研究月份可达到5万至6万美元；</li><li>单个研究项目一个月可能消耗约6万美元，但也可以在一个月内完成质量较高的研究成果。</li></ol>
+<ul><li>专家判断，这一趋势尚未结束，未来 Agent 使用者数量和单个用户的调用强度都将继续提升。</li></ul>
+<h2>2. 企业内部Token使用结构与重度用户画像</h2>
+<h3>a) 公司内部员工每月模型使用成本大致处于什么水平？</h3>
+<ul><li>公司人员以工程师和研究员为主，相关岗位占比约80%。</li><li>Claude Enterprise 等订阅的单人月度限额约为1.5万美元，但部分员工经常超额。</li><li>普通工程师或研究员的月度模型消耗通常为：</li></ul>
+<ol><li>约6000至1万美元；</li><li>较高者可达到1万至1.5万美元。</li></ol>
+<ul><li>专家本人属于重度使用者，通过搭建 Swarm 协作系统进行算法及系统研究，月度消耗可达到5万至6万美元。</li></ul>
+<h3>b) 公司内部重度用户占比大约是多少？</h3>
+<ul><li>访谈中公司总人数口径约为300至400人。</li><li>大部分员工月度消耗处于5000至1.5万美元区间。</li><li>月度消耗达到5万至6万美元的重度用户约有20至30人，约占公司人数的1/10以内。</li><li>这类重度用户通常从事研究型工作，而不是路径明确的日常生产优化。</li></ul>
+<h3>c) 研究型工作与生产型工作的Token消耗有何区别？</h3>
+<ul><li>生产型工作通常来自客户需求或明确的优化目标，路径相对清晰：</li></ul>
+<ol><li>优化方向较明确；</li><li>Benchmark 可以预先设计；</li><li>初级工程师通常也能判断下一步应测试什么；</li><li>月度消耗1万至2万美元一般可以满足需求。</li></ol>
+<ul><li>研究型工作具有较大的搜索空间，Token 消耗难以预估：</li></ul>
+<ol><li>可以同时启动10个 Agent Team 探索10个方向；</li><li>每个方向再配置多个 Sub-agent；</li><li>最终并发 Agent 数量可能达到100个；</li><li>大量 Token 被用于试错、验证及搜索新算法。</li></ol>
+<ul><li>专家估计，其重度使用场景中约80%的 Token 都用于探索新算法或开展研究。</li></ul>
+<h3>d) 如何估算北美重度Token用户的潜在人群？</h3>
+<ul><li>核心应观察北美从事系统研究、算法研究、训练、后训练及推理优化的人数。</li><li>这类用户是否成为重度用户，还取决于所在机构能否提供足够的 GPU 和 Token 预算。</li><li>高校 PhD 即使有较强研究需求，也可能受制于算力和资金，无法形成同等规模的调用量。</li><li>Training 和 Post-training 研究人员的资源消耗可能高于推理研究人员，因为其不仅消耗 Token，还需要大量 GPU 进行搜索和实验。</li></ul>
+<h2>3. 企业模型选择、模型分工与Router策略</h2>
+<h3>a) 工程任务目前主要使用哪些模型？</h3>
+<ul><li>公司内部目前仍以 Claude 为主，尤其是在系统工程、推理和软件开发场景。</li><li>Claude 在工程任务上的表现较稳定，但在系统设计、产品设计等任务上，通常会引入 GPT、Gemini 等其他模型进行交叉 Review。</li><li>近期 GPT 和 Gemini 的使用量较此前有所增加，但 Claude 仍是主要模型。</li><li>其他初创公司常使用 Cursor，主要原因包括：</li></ul>
+<ol><li>Agent Harness 能力较强；</li><li>可灵活切换 Claude、GPT、Gemini 等不同模型；</li><li>更适合开发和训练相关工作流。</li></ol>
+<h3>b) 企业如何通过不同模型分工降低成本？</h3>
+<ul><li>常见方式是让能力较强、价格较高的旗舰模型担任“架构师”：</li></ul>
+<ol><li>负责系统设计；</li><li>拆分复杂任务；</li><li>制定执行路径；</li><li>对结果进行 Review。</li></ol>
+<ul><li>再让价格较低的头部模型负责具体执行，例如 DeepSeek 或 Flash 类模型。</li><li>这种“高端模型规划、低成本模型执行”的方式，可以在保证任务质量的同时降低总体 Token 成本。</li><li>Router 和 Harness 的价值在于，根据任务复杂度、准确率要求和价格自动选择最合适的模型。</li></ul>
+<h3>c) 当前开源模型中哪些模型更具竞争力？</h3>
+<ul><li>从 OpenRouter 及 Together 内部调用情况看，DeepSeek 系列和 Flash 类模型的通用使用量处于领先位置。</li><li>主要原因包括：</li></ul>
+<ol><li>价格较低；</li><li>能力已经足以完成大部分日常及编程任务；</li><li>用户并非所有任务都需要调用最强旗舰模型；</li><li>在 Agent 执行层，大量任务更看重性价比和吞吐量。</li></ol>
+<ul><li>MiniMax M4 上线后的表现尚可，但整体需求仍不及主流 Flash 类模型，核心仍取决于模型能力与成本之间的平衡。</li></ul>
+<h3>d) 非工程师的Token用量增速是否会超过工程师？</h3>
+<ul><li>从绝对消耗量看，非工程师较难超过工程师，因为工程任务更容易形成高频、长链条和大规模并行调用。</li><li>从百分比增速看，非工程岗位存在超过工程师的可能性，原因是当前基数较低，Agent 渗透率仍不高。</li><li>非工程岗位使用 Agent 的主要限制是结果验证难度：</li></ul>
+<ol><li>代码及推理优化结果可通过 Benchmark 自动验证；</li><li>Marketing、Recruiting、People Ops 等工作仍需大量人工核验；</li><li>即使 Agent 完成99%，最后1%仍需人工处理，整体迭代速度仍受限。</li></ol>
+<ul><li>因此，非工程场景增长空间较大，但短期较难达到工程和研究场景的绝对用量。</li></ul>
+<h2>4. Token Optimization与“算力通缩”</h2>
+<h3>a) Token Optimization主要包括哪两个层面？</h3>
+<ul><li>第一个层面是调用侧优化：</li></ul>
+<ol><li>通过 Router、Harness 进行模型分级；</li><li>将复杂任务交给高端模型；</li><li>将执行任务交给低成本模型；</li><li>降低企业整体模型账单。</li></ol>
+<ul><li>第二个层面是推理基础设施优化：</li></ul>
+<ol><li>在不增加机器的情况下提升 Token 产出；</li><li>通过算子、量化、KV Cache、路由和集群调度提高吞吐；</li><li>提升单卡或单位集群的 Token Per Minute。</li></ol>
+<ul><li>Together AI 当前重点聚焦第二类，即从推理技术栈和集群基础设施层面提升 Token 产能。</li></ul>
+<h3>b) 推理优化为何正从单节点转向集群级优化？</h3>
+<ul><li>传统优化主要聚焦单个 Worker 或单个节点，包括：</li></ul>
+<ol><li>Attention Layer 和 MoE Layer 算子优化；</li><li>单次 Forward Pass 开销优化；</li><li>模型权重由 FP8 量化至 INT4；</li><li>进一步尝试3比特、2比特量化。</li></ol>
+<ul><li>单节点优化空间逐步收窄后，行业开始转向集群级基础设施优化。</li><li>集群级优化能够统一调用全部资源，搜索空间和收益空间显著高于单卡优化。</li><li>当前重点方向包括：</li></ul>
+<ol><li>Global/Distributed KV Cache；</li><li>Expert Parallelism；</li><li>集群级 Routing；</li><li>Prefill与Decode调度；</li><li>基于真实Workload的动态资源分配。</li></ol>
+<h3>c) Global KV Cache为什么对Agent场景特别重要？</h3>
+<ul><li>Agent Workload 的典型特征是输入上下文很长，单个 Request 可能达到10万至20万 Token。</li><li>长输入会带来较高的 Prefill 成本，并生成大量 KV Cache。</li><li>如果各 Worker 的 KV Cache 相互独立，请求转移至其他 Worker 时可能需要重复 Prefill。</li><li>建立 Global KV Cache 存储层后：</li></ul>
+<ol><li>不同 Worker 的 KV Cache 可统一存储；</li><li>任意 Worker 都可以承接已有上下文的请求；</li><li>提高缓存命中率；</li><li>减少重复计算；</li><li>改善长上下文及 Agent 多轮任务的整体吞吐。</li></ol>
+<h3>d) Expert Parallelism如何提升MoE模型的资源效率？</h3>
+<ul><li>MoE 模型可能包含数百个 Expert，如果集中在少量 GPU 上，每张 GPU 需要承载大量 Expert。</li><li>在更大规模的 GPU 集群中，可以将 Expert 分散到更多节点，每张 GPU 只承担少量 Expert。</li><li>由此释放出的显存可以用于：</li></ul>
+<ol><li>承载更多 KV Cache；</li><li>提高并发量；</li><li>改善调度空间；</li><li>提升单卡有效产出。</li></ol>
+<ul><li>专家认为，Distributed KV Cache 与 Expert Parallelism 是当前集群级推理架构中最关键的两个创新方向。</li></ul>
+<h3>e) Token Factory应关注哪些核心技术指标？</h3>
+<ul><li>TPS，即每个用户每秒输出的 Token 数，主要衡量用户体验。</li><li>TPM，即每分钟处理的 Token 数，主要衡量平台吞吐和商业效率。</li><li>优化目标是在保证一定 TPS 的前提下，尽可能提升 TPM。</li><li>例如：</li></ul>
+<ol><li>优化前，单 GPU 每分钟可能处理约200万至250万 Token；</li><li>优化后，可能提升至400万至500万 Token；</li><li>在硬件数量不变的情况下，吞吐可接近翻倍；</li><li>由于最终销售的是输出 Token，平台收入和GPU利用率也可能相应提升。</li></ol>
+<h3>f) 当前软件优化能否使相同机器的Token产出翻倍？</h3>
+<ul><li>专家认为具备较强可行性，当前推理基础设施仍有明显优化空间。</li><li>如果 KV Cache、Expert Parallelism 和集群调度优化到较好水平，提升约1倍可能只需要1至3个月。</li><li>但具体提升幅度取决于所选 Baseline：</li></ul>
+<ol><li>如果以原生 vLLM 为基线，提升可能达到2至3倍；</li><li>如果以已经深度优化的 Production 系统为基线，增幅会相对较低。</li></ol>
+<ul><li>专家判断，到2027年上半年，同等硬件 Token 吞吐实现翻倍是合理预期。</li></ul>
+<h3>g) 实验中4.6倍的效率提升是否可以在生产环境复现？</h3>
+<ul><li>优化方向合理，但4.6倍的具体数值仍需谨慎看待。</li><li>相关 Benchmark 存在以下限制：</li></ul>
+<ol><li>输入和输出 Token 可能是随机生成，并非真实业务数据；</li><li>测试重点是在固定高 TPS 下提高并发量；</li><li>Benchmark Workload 与真实 Agent 业务存在差异；</li><li>具体优化内容并未完全开源；</li><li>其基线系统可能不是经过深度优化的生产系统。</li></ol>
+<ul><li>从公开数据推测，提升可能主要来自 KV Cache 优化及更高的 Cache 命中率。</li><li>生产环境达到2至3倍较为合理；如果针对特定 Workload 进行极限优化，达到4倍也并非完全不可能。</li></ul>
+<h2>5. Token价格、商业化与推理平台盈利逻辑</h2>
+<h3>a) 推理效率翻倍后，平台能否获得全部新增收益？</h3>
+<ul><li>如果 API 对外标价不变，而同样机器能够多服务一倍 Token，新增收益原则上可以由推理平台获得。</li><li>具体体现为：</li></ul>
+<ol><li>同时服务更多客户；</li><li>提高 GPU 利用率；</li><li>增加 Output TPM；</li><li>摊薄单位 Token 成本；</li><li>改善毛利率。</li></ol>
+<ul><li>但实际收益能否全部保留，还取决于行业价格竞争及模型厂商官方 API 的定价变化。</li></ul>
+<h3>b) 推理效率提升是否会推动API价格下降？</h3>
+<ul><li>推理云厂商有较强降价动力，因为 OpenRouter 等平台会直接比较不同 Provider 的价格、质量和可用性。</li><li>如果一家平台通过技术优化形成成本优势，可能会通过降价：</li></ul>
+<ol><li>获取更多流量；</li><li>提高市场份额；</li><li>消化闲置算力；</li><li>建立规模优势。</li></ol>
+<ul><li>因此，效率提升带来的收益不一定全部转化为利润，也可能部分让渡给客户。</li></ul>
+<h3>c) 模型厂商与推理云厂商的定价逻辑有何不同？</h3>
+<ul><li>推理云厂商直接面对同业竞争，价格调整通常更加灵活。</li><li>模型厂商定价相对谨慎，原因包括：</li></ul>
+<ol><li>希望通过 Token 销售获得收入；</li><li>自身推理技术栈不一定足够高效；</li><li>降价后可能导致自营 API 亏损；</li><li>价格过低会使第三方推理平台缺乏接入动力；</li><li>可能影响整个模型生态的覆盖和接受度。</li></ol>
+<ul><li>MiniMax M4 等模型大幅降价后，推理平台会重新评估服务该模型是否仍有利润。</li></ul>
+<h3>d) 模型厂商与Token Factory之间是什么关系？</h3>
+<ul><li>国内开源模型厂商在海外往往缺乏高端算力，有限算力可能优先用于 Training。</li><li>推理部分则可能交由 Together、Fireworks 等第三方平台。</li><li>MiniMax、Kimi 等模型厂商同时也是推理平台客户。</li><li>例如，Together 曾承接 Kimi 约14%的流量，由模型厂商获取第一手请求后，再将部分推理流量转移给第三方平台。</li><li>因此，模型厂商与推理平台既存在价格和生态博弈，也存在直接的商业合作。</li></ul>
+<h3>e) 2027年Token价格和用量将如何变化？</h3>
+<ul><li>专家未给出明确降价比例，但认为 Token 价格仍有下降空间，前提是降价后服务商仍可盈利。</li><li>与此同时，Token 使用量可能以更快速度增长，原因包括：</li></ul>
+<ol><li>Agent 用户数量增加；</li><li>重度用户占比提升；</li><li>Agent Swarm 产品逐渐成熟；</li><li>Best of 3、Best of 10 等多路并行调用普及；</li><li>单个任务会由多个 Agent 同时执行，再选择最佳结果。</li></ol>
+<ul><li>价格下降将进一步刺激调用量，形成“成本下降—需求增加—规模扩大—继续降价”的循环。</li><li>专家预计，到2027年，公司内部采用 Agent 的人数可能从当前20至30人提升至约一半员工。</li></ul>
+<h2>6. Agent能力拐点、RSI与应用场景</h2>
+<h3>a) 重度Agent使用的能力拐点发生在什么时候？</h3>
+<ul><li>专家个人的 Token 消耗从每月1万至2万美元提升至5万至6万美元，主要发生在5月至7月左右。</li><li>这一变化不完全来自单一模型，而是来自使用观念和工作流的转变：</li></ul>
+<ol><li>从普通 Agent 转向 Sub-agent；</li><li>从多开 Agent 转向 Agent Swarm；</li><li>将工作流从头到尾完全自动化；</li><li>形成 Agent 控制 Agent 的多层嵌套系统。</li></ol>
+<ul><li>模型能力方面，关键变化是长程任务执行能力明显提高：</li></ul>
+<ol><li>模型可以独立工作数小时甚至一整天；</li><li>不再需要用户频繁干预、打断或指导；</li><li>Flash 类模型的 Post-training 能力也快速跟进。</li></ol>
+<ul><li>用户只需负责最上层目标设定和最终验证，不再需要关注每一步具体实现。</li></ul>
+<h3>b) 2027年Agent市场增长的核心驱动力是什么？</h3>
+<ul><li>子智能体用户数量可能出现爆发式增长。</li><li>当前限制主要不是模型能力，而是 Agent Swarm 和 Swarm Harness 产品仍不够成熟。</li><li>随着工具门槛下降，更多普通工程师和企业用户可能成为重度 Agent 用户。</li><li>专家判断，未来 Agent 可能承担绝大部分具体工作，人类主要负责目标设定、验证与最终决策。</li></ul>
+<h3>c) 除编程外，哪些领域可能带来大量Token增长？</h3>
+<ul><li>专家认为，其他行业的天然 Token 用量可能低于编程和科研。</li><li>Marketing、法律、客服、PPT制作等工作存在以下限制：</li></ul>
+<ol><li>迭代频率较低；</li><li>组织和人工审批构成瓶颈；</li><li>最终结果难以完全自动验证；</li><li>即使生成100个版本，也只需选择其中一个，无法持续高频迭代。</li></ol>
+<ul><li>科研属性较强、搜索空间较大的领域更可能产生高 Token 用量，包括：</li></ul>
+<ol><li>生物；</li><li>医疗；</li><li>航空航天；</li><li>算法研究；</li><li>系统研究。</li></ol>
+<ul><li>只要任务涉及探索、搜索和大量试错，Token 消耗就可能显著提升；确定性较强的文书类工作则存在天然上限。</li></ul>
+<h3>d) RSI的核心是什么，目前发展到什么阶段？</h3>
+<ul><li>专家所说的 RSI 是较广义的递归式自我改进，不仅包括模型设计模型，也包括 Agent 自主优化软件、推理系统和研发流程。</li><li>据专家转述，Gemini 的 RSI 可能已有一定进展，但该信息属于非正式行业传闻，不能作为确定事实。</li><li>在推理领域，人工参与空间已经明显缩小，未来大量优化工作可能完全交由 Agent。</li><li>RSI 的核心并不是让 Agent 随意修改代码，而是构建高效、动态、分层的验证系统。</li></ul>
+<h3>e) 为什么Evaluation和Verifier将成为未来工程师的核心工作？</h3>
+<ul><li>每次代码修改都运行一套完整 Benchmark，可能耗费数小时甚至一天，效率过低。</li><li>验证体系需要形成层级结构：</li></ul>
+<ol><li>明确每次修改的最小验证单元；</li><li>先进行局部验证；</li><li>再逐级扩大测试范围；</li><li>最终运行完整 Benchmark；</li><li>形成树状 Evaluation 和 Verifier 系统。</li></ol>
+<ul><li>一旦验证系统成熟，具体实现过程将不再重要，只要最终 Benchmark 改善即可上线。</li><li>未来工程师的主要职责可能从“亲自编写代码、指导优化”转变为“构建 Evaluation 和 Verifier System”。</li><li>专家判断，这一变化距离现实并不远，可能在未来一年左右明显发生。</li></ul>
+<h2>7. AI对研发岗位及企业成本结构的影响</h2>
+<h3>a) AI费用应被视为新增成本，还是对原有R&amp;D费用的替代？</h3>
+<ul><li>专家认为，AI费用长期将逐步替代原有软件研发人力成本，而不是永久作为纯增量支出。</li><li>在软件开发领域，传统编程模式已经面临较强替代压力。</li><li>一个优秀架构师带领一个 Agent 或完整 Agent Team，可能即可完成过去需要多人团队完成的开发、迭代和运维工作。</li><li>对大型企业而言，软件开发类 R&amp;D 岗位未来可能有至少60%的削减空间。</li></ul>
+<h3>b) 哪类研发人员更可能被保留？</h3>
+<ul><li>行业内最顶尖的架构师、研究员和工程师仍会保留。</li><li>专家判断，只有进入行业前1%至10%的人员，才更有可能在新组织结构中保持较强竞争力。</li><li>其余大量执行型开发工作将逐步由 Agent 完成。</li><li>人类岗位将更多集中在：</li></ul>
+<ol><li>顶层架构；</li><li>目标定义；</li><li>Evaluation设计；</li><li>Verifier构建；</li><li>最终业务判断。</li></ol>
+<h3>c) 为什么长期机器成本会显著低于人工成本？</h3>
+<ul><li>Token 单价仍会持续下降。</li><li>推理软件优化可以在相同机器上产出更多 Token。</li><li>新芯片和新硬件将进一步降低单位成本。</li><li>模型能力会逐步蒸馏至更小的模型：</li></ul>
+<ol><li>当前旗舰模型可能拥有1万亿至2万亿级参数；</li><li>未来100B至200B模型有机会达到当前旗舰模型效果；</li><li>更小模型将显著降低推理成本。</li></ol>
+<ul><li>即使 Transformer 基础能力停留在当前水平，仅依靠组织方式和 Agent Workflow 的改进，也足以带来较大的人力替代。</li></ul>
+<h2>8. 异构芯片、Token Factory竞争与基础设施护城河</h2>
+<h3>a) Together未来是否会引入NVIDIA之外的芯片？</h3>
+<ul><li>Together 的战略方向是采用多种芯片，而不是仅依赖 NVIDIA。</li><li>AMD 芯片在推理场景中的效率可接近 NVIDIA，成本可能低约30%，因此具备较强采用价值。</li><li>对推理客户而言，其购买的是 TPM 和服务能力，而不是特定数量的 GPU，因此底层芯片品牌并不重要。</li><li>AMD 在训练场景中的难度相对较高，主要问题不是效率，而是精度和调试：</li></ul>
+<ol><li>训练中出现轻微精度偏差后较难定位；</li><li>研究团队通常不愿额外承担硬件适配成本。</li></ol>
+<h3>b) TPU、Trainium和ASIC是否会获得市场份额？</h3>
+<ul><li>AWS Trainium、Google TPU 以及其他 ASIC 都是合理的推理硬件选择。</li><li>当前这些芯片的通用性仍不如 GPU，因此扩大市场份额需要时间。</li><li>专家判断，未来一定会形成多芯片、异构硬件并存的格局。</li><li>NVIDIA 当前仍处于领先位置，但不太可能永久保持绝对垄断，后续将出现更多竞争者。</li></ul>
+<h3>c) Nebius的Token Factory能力如何？</h3>
+<ul><li>Nebius 通过收购相关 AI 推理团队进入 Token Factory 业务。</li><li>与6个月前相比，其软件能力、Availability 等指标已有明显改善。</li><li>但与 Together、Fireworks 等积累时间更长的平台相比，仍落后约3至6个月。</li><li>主要差距不在于能否运行单个模型，而在于集群级基础设施，包括：</li></ul>
+<ol><li>Global KV Cache；</li><li>Expert Parallelism；</li><li>集群级 Routing；</li><li>Workload自适应优化；</li><li>完整分布式系统建设。</li></ol>
+<ul><li>使用 vLLM 可以较快运行单节点服务，但搭建成熟的集群级推理基础设施仍需要时间。</li><li>专家认为，Nebius 最终追上是大概率事件，Token Factory 业务本身并不存在极强、不可逾越的护城河。</li></ul>
+<h3>d) Token Factory的核心壁垒是什么？</h3>
+<ul><li>当前核心壁垒主要是时间积累和基础设施工程能力，而非独占技术。</li><li>领先平台的优势包括：</li></ul>
+<ol><li>更成熟的集群架构；</li><li>更高的缓存命中率；</li><li>更稳定的服务可用性；</li><li>更好的模型适配能力；</li><li>针对真实 Workload 的持续优化。</li></ol>
+<ul><li>但随着开源技术扩散、人才流动和竞争者加大投入，领先优势可能逐步收窄。</li></ul>
+<h2>9. H100/H200的未来需求与模型部署结构</h2>
+<h3>a) 到2027年，H100/H200的需求会提升还是减弱？</h3>
+<ul><li>推理总需求仍会增长，因此 H 系列 GPU 不会立刻失去需求。</li><li>但其在前沿模型推理中的竞争力可能逐渐下降，主要原因是新一代 B 系列 GPU 在低精度计算和架构上具有结构性优势。</li><li>前沿开源模型通常需要部署在新一代 GPU 上，才能获得足够好的单位经济性。</li><li>H100/H200 更适合：</li></ul>
+<ol><li>长尾模型推理；</li><li>实验性训练；</li><li>新模型结构验证；</li><li>Transformer 架构调整；</li><li>不要求使用最新硬件的研究任务。</li></ol>
+<h3>b) H卡能否依靠大量长尾模型支撑Token Factory业务？</h3>
+<ul><li>长尾模型可能占全部模型数量的70%至80%，但其调用量可能仅占约20%。</li><li>主流前沿模型仍占据大部分流量。</li><li>因此，仅依靠长尾模型较难形成足够大的推理业务规模，也难以充分消化大量 H100/H200 产能。</li><li>大型云厂商仍可将 H 卡用于实验性训练和验证性工作，但其租赁价格和利用率可能面临压力。</li></ul>
+<h3>c) 大模型公司的H卡主要用于什么？</h3>
+<ul><li>专家推测，前沿模型的正式线上服务通常会优先部署在新一代 B 系列 GPU 上。</li><li>H 卡更可能用于实验性训练、模型结构验证及其他非最前沿任务。</li><li>该判断属于专家推测，并非基于模型厂商内部数据。</li></ul>
+<h2>10. 模型上架、厂商合作与流量表现</h2>
+<h3>a) 新模型发布前，推理平台能否提前获得权重进行适配？</h3>
+<ul><li>是否能够提前适配，取决于基础设施提供商与模型厂商的合作深度。</li><li>当前模型厂商通常不会提前向 Token Factory 开放完整权重。</li><li>即使存在合作关系，发布后的最初两周至一个月内，也未必会向第三方基础设施平台开放权重。</li><li>模型厂商可能优先向部分开源社区开放，以获得 Day Zero 支持，但不会普遍向推理云厂商提前开放。</li><li>访谈时点上，JM 5.4刚开源，5.5尚未进入明确的适配流程。</li></ul>
+<h3>b) Together、Fireworks与模型厂商之间是否存在排他性关系？</h3>
+<ul><li>Together 与 Kimi、MiniMax 等模型厂商均有合作。</li><li>据专家了解，Kimi、MiniMax 同时也可能是 Fireworks 的客户。</li><li>这类合作本质上是商业关系，不代表某一家推理平台与某一模型厂商存在明显排他性绑定。</li><li>模型厂商有推理需求、平台有算力和服务能力时，双方就可能开展合作。</li></ul>
+<h3>c) MiniMax M4发布后的需求表现如何？</h3>
+<ul><li>M4 上线后的市场表现尚可，但仍不及主流 Flash 类模型。</li><li>用户最终选择主要取决于：</li></ul>
+<ol><li>模型能力；</li><li>Token 价格；</li><li>延迟和吞吐；</li><li>Provider可用性；</li><li>综合性价比。</li></ol>
+<h2>结构化总结表格</h2>
+<div class="tbl"><table class="t wrap"><thead><tr><th>维度</th><th>核心指标/现状</th><th>发展趋势</th><th>关键判断</th></tr></thead><tbody><tr><td><b>Token市场</b></td><td>开源、闭源模型调用量均增长</td><td>Agent Team与Swarm进一步放大需求</td><td>模型份额会变化，但总市场持续扩张</td></tr><tr><td><b>普通工程师用量</b></td><td>月度约6000至1万美元，较高可达1.5万美元</td><td>随Agent渗透持续增长</td><td>生产型工作路径清晰，用量相对可控</td></tr><tr><td><b>重度研究用户</b></td><td>月度可达5万至6万美元</td><td>用户数量可能在2027年明显增加</td><td>搜索空间和并行Agent数量决定消耗</td></tr><tr><td><b>公司重度用户占比</b></td><td>约20至30人，公司人数口径约300至400人</td><td>2027年可能有约一半员工使用Agent</td><td>当前限制主要是Swarm工具尚未成熟</td></tr><tr><td><b>模型选择</b></td><td>工程任务以Claude为主，GPT、Gemini用于补充Review</td><td>多模型组合和动态切换成为常态</td><td>高端模型规划、低成本模型执行</td></tr><tr><td><b>开源模型格局</b></td><td>DeepSeek及Flash类模型调用量领先</td><td>性价比模型将承接大部分执行任务</td><td>大多数任务不需要最旗舰模型</td></tr><tr><td><b>推理优化方向</b></td><td>Global KV Cache、Expert Parallelism、Routing</td><td>从单节点优化转向集群级优化</td><td>集群级基础设施是当前最大增量空间</td></tr><tr><td><b>吞吐优化目标</b></td><td>保证TPS的同时提升TPM</td><td>同等硬件吞吐有望翻倍</td><td>2027年上半年实现翻倍具备可行性</td></tr><tr><td><b>软件优化幅度</b></td><td>相对原生基线可能提升2至3倍</td><td>特定Workload极限优化可能更高</td><td>4.6倍实验结果不宜直接外推至生产</td></tr><tr><td><b>商业化收益</b></td><td>API标价不变时，效率提升可改善收入和毛利</td><td>部分收益可能通过降价让渡给客户</td><td>推理云厂商价格竞争强于模型厂商</td></tr><tr><td><b>Token价格</b></td><td>仍有下降空间</td><td>价格下降将进一步刺激调用量</td><td>总支出可能因用量增长而继续上升</td></tr><tr><td><b>RSI进展</b></td><td>推理优化已开始探索Agent自主迭代</td><td>工程师转向构建Evaluation与Verifier</td><td>RSI核心是高效、分层、可验证的反馈系统</td></tr><tr><td><b>研发岗位影响</b></td><td>软件开发面临较强替代压力</td><td>大型企业软件R&amp;D岗位或有60%削减空间</td><td>架构、验证和顶层决策岗位更有价值</td></tr><tr><td><b>异构芯片</b></td><td>AMD推理效率接近NVIDIA，成本低约30%</td><td>TPU、Trainium、ASIC逐步获得份额</td><td>未来将形成多芯片、异构硬件格局</td></tr><tr><td><b>Nebius竞争力</b></td><td>较Together、Fireworks落后约3至6个月</td><td>有望逐步追赶</td><td>Token Factory护城河主要来自工程积累</td></tr><tr><td><b>H100/H200定位</b></td><td>更适合长尾模型、实验训练和结构验证</td><td>前沿推理逐渐向新一代GPU迁移</td><td>长尾模型数量多，但流量占比仅约20%</td></tr><tr><td><b>模型厂商合作</b></td><td>Kimi、MiniMax等会将部分推理流量交给第三方</td><td>模型厂商与Token Factory协作加深</td><td>合作以商业需求为主，排他性较弱</td></tr></tbody></table></div>
+<h2>新版prompt提炼之后的转译</h2>
+<p><b>提问者：您知道保密信息的定义，并同意不会在访谈中透露任何此类信息或其他保密信息吗？</b></p>
+<p>回　答　者：我同意，不会透露任何此类信息或其他保密信息。</p>
+<p><b>提问者：请您用0.5分钟简单介绍一下个人背景，以便我们开展后续访谈。</b></p>
+<p>回　答　者：我目前在Together AI担任系统研究员，主要从事大语言模型全栈推理优化，涵盖基础算子层、模型权重及KV cache量化、speculative decoding，以及集群级分布式KV存储和路由。我们团队主要负责这一技术体系的整体优化，以及各类模型的线上推理服务交付。</p>
+<p><b>提问者：今天主要讨论token optimization和近期热议的“算力通缩”概念，即能否在物理层面不增加机器的情况下产出更多token。此外，我们也想讨论12月模型竞争格局的变化。Llama 3和谷歌Gemini推出后，从公开数据来看，token的混合单价似乎有所上升。其原因可能是部分用量回流至中端或中高端模型，包括Gemini。您如何看待12月模型份额的变化？整体blended模型价格发生了怎样的变化？这一变化是由大型闭源模型自身迭代带来的，还是因为Gemini、Opus等模型能力提升，使其能够处理过去中等模型无法完成的任务，从而有更多用量转向Gemini、Opus这一级别的模型？</b></p>
+<p>回　答　者：Together AI主要服务开源模型，因此我们无法了解闭源模型的具体用量。至于Gemini、Llama 3等模型的推出对开源模型产生了多大影响，我认为开源模型与闭源模型仍处于交替追赶的状态。关键在于开源模型能够在多大程度上追上闭源模型，其落后周期是3个月还是0.5年，可以用这一尺度衡量。</p>
+<p>从整体调用量来看，开源模型的调用量一定在上升，原因来自多个方面。首先，当模型能力足够强时，就会渗透到更多行业，包括各种正在构建agent workflow的企业。</p>
+<p>回　答　者：API及各种模型接入仍有增量市场空间。第2个最大的区别在于，调用模型的方式相比过去发生了很大变化。原来可能采用agent harness，我认为2023年是agent元年，从AutoGPT开始，后来逐渐演变为agent team，甚至agent swarm。</p>
+<p>以我个人开发为例，日常调用GPT-4的费用最低也有几百美元，多的时候1个月可能达到6万美元。现在我1天可能会运行上百个agents，但这些情况在6个月以前比较难发生，当时我1天可能只操作10个agents。会使用agent的个人和企业，整体调用量相比过去呈指数级上升，而且这一趋势尚未停止，未来还会继续增长。</p>
+<p>因此，无论是开源模型还是闭源模型，整个token市场都在增长。从公开数据来看，例如OpenRouter上的开源模型调用量，整体上所有模型的调用量都在增长。其中表现较好的可能包括DeepSeek V2、Gemini 1.5 Flash等模型。具体份额是另一个话题，但整体市场仍在增长。</p>
+<p><b>提问者：您刚刚提到，如果现在很多人可以操纵sub-agent，采用agent加sub-agent的方式，单个人的用量可能会呈指数级上升。能否以Scale AI内部为例，介绍一下平均每人每月在token上的花费？如果可能，能否进一步拆分工程师和非工程师职能的月度花费？与6个月前相比发生了怎样的变化？您认为27年又会发生怎样的变化？</b></p>
+<p>回　答　者：Scale AI基本上80%都是工程师或researcher，主要从事开发工作。Claude Pro的enterprise订阅，每人每月限额为15000，但也经常出现超额情况。我周围同事每个月的正常用量基本在6000到1万之间。</p>
+<p>我个人属于使用量较大的情况，因为自己搭建了很多workflow，包括swarm协作系统，用于研究性工作。例如研究RLHF或一些新算法时，会消耗大量token。如果使用强度较高，我个人1个月使用5万至6万美元也比较容易。</p>
+<p><b>提问者：你们公司目前总共有多少人？像您这样1个月可以使用5万至6万美元的人，您认为有多少？</b></p>
+<p>回　答　者：我们公司总体大约有400多人。</p>
+<p>回　答　者：约300，即300来个人。大部分人的消耗处于正常区间，每月5000到1万美元，或者1万5千美元以内。像我这样消耗较多的，估计占1/10，差不多有20来号人，可能有2、30号人达到这一消耗水平。</p>
+<p><b>提问者：您认为在整个北美，应该如何推算像您这样消耗量较大、每月可以轻松消耗5、6万美元的人数？</b></p>
+<p>回　答　者：我认为，这取决于对agent使用方式的理解，包括如何搭建完全自动化的工作流，以及如何开展更进一步的research。之所以消耗这么多token，很大一部分，可能80%的token，都是用于探索新型算法或研究。</p>
+<p>例如，我们前段时间发布了一项关于混合状态模型KV cache管理的工作。单个项目1个月可能就消耗了6万美元，但推进速度也很快，1个月就能完成一项很不错的工作。</p>
+<p>因此，可以研究一下北美像我们这样从事研究型system研究或算法研究的人大概有多少，以及其所在公司能够提供多大支持。一些PhD在学校里可能想做相关工作，但受限于资源，可能没有卡，也可能没有token。</p>
+<p>另一类是我的日常同事，他们大部分从事production中的日常工作。这类工作每月消耗1、2万美元基本就足够了，因为production工作大多来自客户需求，或者是需要进行optimization，相对而言路径比较明确。</p>
+<p>二者最大的区别在于，对于路径明确的优化类工作，即使是初级工程师，也大概知道优化路径是什么、需要向哪个方向探索，以及需要运行哪些benchmark，这些都是可预估的。无法预估的是research，因为它可能涉及很大的搜索空间，需要反复探索。我可能会同时安排10个agent team探索10个方向，每个方向下面再配置10个sub-agent team，加起来可能就有100个，消耗量会迅速增加。</p>
+<p>我认为这一趋势只会愈演愈烈。现在北美硅谷都在讨论RSI。如果要做RSI in different fields，我们从事的是inference，而从事training或post-training的人可能消耗得更快，并且消耗的不仅是token，GPU算力的消耗也会非常大，因为搜索空间很大。</p>
+<p><b>提问者：你们内部选择模型时，是否仍以Claude为主？对于engineering工作，目前企业通常如何选择模型？</b></p>
+<p>回　答　者：我们目前还是使用Claude居多，因为相对而言，Together AI主要……</p>
+<p>回　答　者：我们主要做 inference，这部分涉及较多 system 和 engineering，因此受到的影响没有那么大，例如 Claude 投毒或限制模型发展等方面。近期 GPT 和 Google Gemini 的使用量确实比之前有所增加。根据我们的实际体验，Claude 用于工程任务的表现尚可，但在设计、系统设计、产品设计等方面，可能需要使用不同的模型进行 review。整体而言，我们使用 Claude 仍然较多，Together 的情况也是如此。</p>
+<p>据我了解，其他初创公司如果涉及一些 training 工作，最直接的订阅方式可能是使用 Cursor。首先，Cursor 本身的 agent harness 表现尚可；其次，它可以较为灵活地切换不同模型，无论是 GPT 还是 Gemini，切换都比较方便。因此，Cursor 的使用也比较多。</p>
+<p><b>提问者：对于贵公司非 engineer 职位的 token spending，您认为过去和未来的增速会如何？有一种观点认为，随着更多工具或 harness 出现，此前不懂编程的人员也可以使用这些工具，因此到 27 年，非工程师的用量增速可能会超过工程师。您如何看待这一假设？</b></p>
+<p>回　答　者：我个人认为，其增速很难超过工程师。以我们每 1 个月消耗几万的使用方式为例，使用者首先需要对系统有一定了解。它并不是简单增加并发量，例如同时开启 10 个 agent，它们就能立即协同工作，彼此之间仍然需要协调和安排。</p>
+<p><b>提问者：我的意思是百分比增速，而不是绝对值。</b></p>
+<p>回　答　者：如果是百分比增速，我认为存在这种可能性。主要原因是，根据我的观察，目前非 engineering 团队对 agent 的使用程度还不算特别高。他们会优先关注准确度和交付质量。agent 可能完成 80% 的工作，但剩余 20% 仍然需要人工调整，因此，大部分工作并不能完全自动化。</p>
+<p>我们判断一项工作能否交由 agent 完全自主完成，关键在于其结果是否容易验证。代码以及 agent、大语言模型 serving 优化等工作，相对而言比较容易验证。其他团队，例如 marketing、recruiting 和 people ops，使用速度相对会慢一些，因为最终仍然需要人工核验。即使 agent 完成了 99%，最后 1% 仍需人工完成，整体迭代速度就会受到限制，因此很难达到非常大的量级。不过，与原来相比，其增长空间肯定更大。</p>
+<p><b>提问者：开源模型方面，您是否观察到12月或近期哪些模型的竞争力更强？由于你们主要托管开源模型，能否介绍一下海外主要模型分别更适合哪些应用场景，以及用户通常更倾向于使用哪些模型？</b></p>
+<p>回　答　者：可以参考OpenRouter网站的数据。DeepSeek V3、4.1 Flash在开源模型中的通用使用量确实遥遥领先，原因有很多，最主要的是价格较低。此外，目前模型能力已经达到了一定边界，很多任务并不需要使用最好的模型完成。</p>
+<p>正如您在提纲中提到的旗舰模型与头部模型的区别，4.1 Flash属于头部模型，但不算旗舰模型。不过，大部分编程任务及日常工作使用这类头部模型已经足够。</p>
+<p>例如，很多用户会使用Claude充当架构师，负责设计和拆分任务，再由DeepSeek 4.1 Flash或者5.3 Flash这类模型执行任务，从而尽量降低成本。目前我们观察到，Together内部的模型调用量与OpenRouter上的数据基本一致。</p>
+<p><b>提问者：接下来想讨论Token Optimization与算力通缩。Token Optimization包含2个概念：第1个是企业内部通过Router等方式控制整体成本；第2个与算力通缩相关，即硬件和推理层面能否从相同机器上产出更多Token。机器本身可能从GB300到VR持续提升，现有机器也可能通过Kernel优化或其他软件层面的优化产出更多Token。我们能否从这2个方面展开？首先，您是否观察到企业内部在控制模型账单方面的趋势？例如，在较低等级模型能够完成相同任务的情况下，企业是否会切换到较低等级的模型？可以结合你们的客户或公司内部情况进行说明。</b></p>
+<p>回　答　者：可以。从企业作为模型调用方和客户端的角度看，成本优化取决于具体的调用方式，例如通过Harness或Router进行调度。正如刚才提到的，可以让价格较高的模型充当架构师，再由价格较低的模型执行任务。</p>
+<p>不过，Together无法直接了解客户具体的调用逻辑，也无法看到客户如何设计Harness等更细节的内容。</p>
+<p><b>提问者：token optimization 的主要工作方向和发展趋势是什么？</b></p>
+<p>回　答　者：从产线来看，我们的主要工作是通过 harness 调用和 agent 的 traffic pattern，优化整个推理技术栈。这就是刚才提到的第2点，即 token optimization。其中涉及的内容较多，也是我们目前重点关注的方向。</p>
+<p>这一领域正在逐步从原来的单个 worker 或单个节点优化，转向集群级别的整体 infra 优化。两者的区别在于，算子优化通常针对单独的硬件，例如优化 attention layer 或 MOE layer，分析1个 forward pass 中1次调用的开销；也包括模型权重从 FP8 量化至 INT4，甚至量化至3比特、2比特。这些基本都可以归类为单个 worker、单个节点的优化。</p>
+<p>推理领域逐渐转向集群级别的优化，这一层级能够带来更大的收益。首先，可以调用整个集群的全部资源进行统一优化。与单个节点相比，其优化空间和搜索空间更大。</p>
+<p>以我最近重点开展的分布式 KV cache 为例，agent workload 的典型特点是输入特别长。输入1个 request 时，长度可能达到100K甚至200K。进行 prefill 时，如果建立1个 global KV cache 存储层，将不同 worker 的所有 KV cache 全部存入该层，任何 worker 都可以承接相应请求。</p>
+<p>最直接的例子是 DeepSeek 的开源框架 DeepInfer。其架构最核心的创新主要有2点。第1点是 distributed KV cache，即充分利用集群资源。第2点是 DeepEP。由于目前普遍采用 MOE 专家模型，因此可以将专家模型拆分至更多节点。</p>
+<p>例如，DeepSeek 原来可能有800、800多个 expert。如果放在1台机器上并除以8，每个 GPU 可能需要承载100多个 expert；但如果使用 NV72，即 GB300 NV72，每个 rank、每个 GPU 上可能只有十几个 expert。由此节省出的 GPU 空间，可以更多地分配给 KV cache 和调度资源。DeepSeek 的 DeepInfer 架构最终能够有效运行，最重要的创新就是 distributed KV cache 和 DeepEP 这2点。</p>
+<p>回　答　者：DPEP 和 global KV cache 这2项技术可以提升每个 GPU 的收益。具体的 baseline 是多少我不清楚，但据说最终收益达到了80多美金。我们实测发现，Together 目前在4.1 Flash模型上也达到了每小时50多美金，效果确实比较明显。</p>
+<p><b>提问者：应该如何理解这几十美金的收益？是否有相应比例，可以说明实际效率提升了多少？</b></p>
+<p>回　答　者：计算每个 GPU 的收益，首先要依据 TPM，也就是 token per minute。其中，TPM 最主要的部分是 output，因为 output 比 input 更贵。</p>
+<p>以4.1 Flash模型的最新价格为例，output 的价格是每个 million 0.3美金。基于这个价格，可以计算每个 GPU 每小时能够处理几个 million 或几十个 million token，并进一步计算其整体收益。</p>
+<p><b>提问者：也就是说，用您提到的几十美金除以 output 的单价，就可以计算出新增产出了多少 token，对吗？</b></p>
+<p>回　答　者：对。我们的技术指标是在保证一定 TPS，也就是保证每个 user 每秒输出 token 数量的情况下，尽量优化 TPM，即 token per minute，这是我们的主要优化目标。</p>
+<p>假设每个 GPU 原来 serving 4.1 Flash模型时，每分钟只能处理2个 million或2.5个 million token；采用 global KV cache、DPEP 等技术后，每分钟可以处理4个 million，甚至5个 million token。在硬件数量不变的情况下，软件优化可以使性能翻倍，最终收益基本也可以翻倍，因为最后销售的就是 output TPM。</p>
+<p><b>提问者：这实际上是在软件层面进行优化。此前 OpenAI 发布过一篇文章，提到 Triton 可以重新设计一套软件以替代英伟达 CUDA 系统，并将 token 产出效率大幅提升至3倍到4倍。您认为这种效果是可复现的，还是仅限于实验、难以复制？如果可以复现，后续硬件算力通缩的逻辑就很成立。您如何看待这一方向？</b></p>
+<p>回　答　者：首先直接给出结论，我认为是没……</p>
+<p>回　答　者：是可以往这个方向走的。当然，实际数据的效用有多大，以及在Production环境中能否达到4.6倍，我记得是4.6倍左右，这一点仍然存疑。</p>
+<p>他们运行的是AgentX。第1个问题是，其Benchmark中的输入Token和输出Token均为Random，即Garbage Outputs，并非真实Token。第2个问题是，使用AgentX的开源工具调整Performance和Concurrency，主要目标是在保证500 TPS的情况下尽可能Serve更多用户，从而提高吞吐量。但实际业务场景与AgentX仍会存在一些差异，这是Benchmark层面的问题。</p>
+<p>另一个层面是，他们没有将相关内容开源。我记得他们并不是要替代vLLM，而是针对Kimi K3 Pro模型优化Serving效果，提交了一个PR，并在几十张GB300上进行了测试，但没有说明具体优化了哪些内容。从外部数据来看，大概率可以推测，他们可能优化了KV Cache，因为其Cache命中率明显高于作为基线的vLLM。</p>
+<p>总体而言，我认为这个方向是合理的，这一点不会变化。只是实际数值不一定能达到4.6倍，可能是2倍或3倍，这些都有可能。未来如果继续根据实际Workload进行极限优化，提升到4倍也完全有可能。</p>
+<p><b>提问者：明白了。虽然他们目前可能没有公开具体的优化方式，但像你们这样的Token Factory本质上也在做相关优化。虽然他们没有公开具体路径，但您也了解大致方向，你们可能也会沿着这个方向推进。您认为还需要多长时间，才能复现他们的效果，或者达到他们所称的在GB300上将Output提升2、3倍的水平？</b></p>
+<p>回　答　者：如果KV Cache能够优化到非常好的程度，提升1倍可能是1、2个月或2、3个月的事情。当然，首先要明确他们的基线是什么，即他们是基于哪个Baseline达到4点几倍的。</p>
+<p>这一点我确实还没有仔细研究。我们目前Production环境中的模型在Serving方面，相比他们公开的vLLM Baseline大约是几倍，我还没有仔细看，也有可能已经达到2、3倍。</p>
+<p><b>提问者：明白了。是否可以推断，如果你们在27年上半年或27年1季度也能跟上，那么同样机器的Token吞吐量可能实现翻倍？可以这样理解吗？</b></p>
+<p>回　答　者：我认为可以这样理解，没有太大问题，因为实际上确实还有空间。哪怕以今天的DeepSeek 4.1 Flash模型为例，我们内部优化到……</p>
+<p>回　答　者：如果已经达到每 GPU hour 50刀，再往下降1倍，我认为给到3个月的时间也完全有机会，没有太大问题。</p>
+<p><b>提问者：关于商业化，假设效率提升了1倍，大用户调用 API 的标价不会变化，只是在相同机器配置下可以服务更多客户，是否可以这样理解？</b></p>
+<p>回　答　者：对，可以这样理解。</p>
+<p><b>提问者：在这种情况下，是否可以理解为全部收益都由你们获得？客户仍按原来的标价调用，但你们可以多服务1倍的 token，理论上你们可以完全获得这部分收益。</b></p>
+<p>回　答　者：可以这样理解。我们的优化目标是在保证一定 TPS 的情况下，尽量优化 TPM 和吞吐。TPS 是用户的 token per seconds，是衡量用户体验的指标。吞吐越大，能够同时服务的用户越多，GPU 利用率也就越高，最终收益也越多。</p>
+<p><b>提问者：你们的推理平台为不同开源模型提供 API，其定价是否会锚定官方 API 的定价？如果通过 token optimization，使相同机器的用量提升2倍，理论上模型厂商如果拥有算力，也可以提升产量。这样一来，它们是否有动力降低 API 定价？当然，国产模型厂商在海外可能缺少算力，因此没有动力降价，但在国内可能会降价。我想了解其定价会如何变化。假设2000年它们的 API 定价都不变，推理平台效率提升所产生的收益理论上都会由你们获得；但官方 API 定价是否可能下降，进而促使你们也降价，最终无法获得全部收益？</b></p>
+<p>回　答　者：这是一个非常好的问题。以 MiniMax M4 为例，这个模型的价格确实降低了很多，导致许多推理厂商需要考虑，服务这个模型是否有利润。如果没有利润，就没有必要服务它，确实会存在这样的顾虑。</p>
+<p>这里需要考虑很多因素。国内开源模型厂商在海外非常缺乏高端算力，其有限的高端算力资源可能都会用于 training，以保持领先地位。对于推理部分，它们可能会寻找我们这样的 inference provider 提供服务。例如，MiniMax 和 Kimi 也是我们的客户。此前我们与 Kimi 签订订单时，承接了 Kimi 14%的流量，即由它们接入第1手流量，再将一部分 inference 流量转移到我们这里进行服务。相当于我们是它们的成本，它们是我们的客户。</p>
+<p>回　答　者：与客户之间会有这样一层关系。再回到您关于推理定价的问题，模型厂商在定价方面相对没有那么灵活，推理云厂商反而会稍微灵活一些。因为我们与其他推理云厂商存在直接竞争关系，模型定价在一定程度上会直接影响在 OpenRouter 上获得的流量。OpenRouter 的其中一个功能，就是帮助用户直接找到价格最低且质量最好的 provider。</p>
+<p>如果我们通过性能优化形成了一定优势，自然会产生进一步降价的驱动力，以吸引更多用户，并充分利用闲置算力。因此，推理云厂商之间存在价格竞争，这也是我们调低定价的逻辑。</p>
+<p>但模型厂商调低定价时，考虑可能有所不同。一方面，他们希望继续通过销售 token 的方式盈利；另一方面，也取决于模型本身的推理技术栈能够优化到什么程度。如果无法达到相应程度，调低定价后可能会亏损，也会使其他 inference provider 对是否接入该模型产生顾虑，从而影响整个模型生态的接受度。因此，模型厂商会比我们更加谨慎。</p>
+<p><b>提问者：目前主流的优化方向，是从 EP 或 Global KV cache 入手吗？另外，大家非常关注 token 价格在 27 年会下降多少。这个问题包括 blended 价格会下降多少，以及 Claude、GPT 等最旗舰模型是否可能降价。您如何看待这些问题？这可能与贵公司的业务关系不大，更多是模型层面的问题。</b></p>
+<p>回　答　者：我认为确实还有继续降价的空间，因为降价有一个大前提，即降价后仍然能够盈利。</p>
+<p><b>提问者：降价是共识，但大家希望了解具体幅度。</b></p>
+<p>回　答　者：我仍然认为，token 的使用量会继续上涨，甚至增幅会更大。以当前模型的能力，完全可以支持更多或更 heavy 的应用场景。例如，目前我们公司有 400人，可能只有 20至30人像我这样使用 agents；但到 27 年，可能会有 1/2 的人使用 agents，我认为这完全有可能。目前的问题只是，市面上用于 agents swarm 以及 swarm harness 的产品和开源项目还不够多。</p>
+<p>回　答　者：RSI才刚刚开始。未来，可能99.99%的工作都会交给agent。到那时，token使用量一定会爆炸式增长。当token使用量增长到一定程度后，模型厂商会获得更多收入，也会更有动力继续降低价格，通过薄利多销扩大市场。价格下降后，其他调用者也会更有动力增加使用量，例如直接采用best of 3，甚至best of 10。对于1个任务，可以同时安排10个agent执行。我经常这样做，比如画1张图时，可能会生成10份，再从中挑选1个最好的。这样一来，调用量自然会增长。这套逻辑也适用于开发、marketing、法律等各个行业，我认为都是合理的。</p>
+<p><b>提问者：您是什么时候从平常只花1万、2万，突然跃升到5万、6万的spending？在哪个节点上，模型能力得到了提升？主要想了解具体是哪个模型。</b></p>
+<p>回　答　者：我认为，这可能更多是观念上的转变。大概在5、6月份，5、6月份时，我还在使用一些普通的agent以及sub-agent，最多只是多开一些sub-agent。后来开始逐渐接触swarm以及完全自动化的工作流，把整个流程从头到尾连接起来。</p>
+<p>打通这1套体系后，就会发现agent控制agent、1层1层嵌套的方式非常高效。你只需要做最上层的指挥者，不需要关心下面具体如何实现，只需要确保最终结果能够work。经过各种流量或benchmark验证后，就可以直接上线，具体实现方式并不重要。</p>
+<p>我感觉，这种变化基本是从6、7月份左右开始的。如果讨论当时的模型与此前模型之间最大的区别，从个人体验来看，可能还是Cloud Ops 5.0。从那时开始，agent执行长程工作的能力已经完全释放出来。随后，4.1 Flash和5.3 Flash也很快跟进了这种能力，post-training也具备了相应能力。</p>
+<p>最大的区别在于，模型可以独立完成几个小时，甚至整整1天的工作，不需要频繁参与、干预、打断或指导。我认为，这一变化大致发生在5、6月份、6、7月份左右。</p>
+<p><b>提问者：是否可以理解为，您的主要判断是，27年会有更多人接受这套体系，并在workflow automation中使用更多agent？</b></p>
+<p>回　答　者：子智能体的用户数量可能会出现爆发式增长，用户规模会有较大提升。</p>
+<p><b>提问者：增长后，他们会成为像您这样的重度用户，对吗？</b></p>
+<p>回　答　者：对。</p>
+<p><b>提问者：明白。关于明年整个AI模型市场的增长，可能存在几种逻辑：一种是出现大量重度用户，其支出较高，这部分增长可以带动整个AI市场增长；另一种是拓展不同的应用场景。传统应用主要集中在工程领域，现在可能会拓展至其他场景，例如客服、办公自动化等。从这个维度来看，您是否观察到哪些应用场景可能出现爆发式增长？或者，您认为有哪些潜在场景可能涌现？除编程以外，其他场景是否可能出现杀手级应用，或带来大量Token增长？</b></p>
+<p>回　答　者：我对其他行业的了解不是特别深入。个人认为，其他行业天然的Token使用量可能没有那么大。</p>
+<p>1年前甚至2年前，我们曾认为AI已经非常强大，编程都能做得这么好，进入其他行业应该很容易，应用广度会迅速扩大。但经过2年，其他行业的进展似乎没有预期中那么快，反而是编程领域持续快速发展。现在我们可能只能担任架构师，而不再直接编写代码。</p>
+<p>我后来仔细思考过，其他行业可能不具备长期或频繁迭代的需求。例如，无论是营销、法律还是客服，制作1套PPT，可能1周只需要1版。即使在最极端的情况下，使用100个智能体输出100个版本，总会有1版可以使用。此类工作的迭代周期受到组织效率和人工效率的限制，而不是由智能体自身的开发迭代效率决定。</p>
+<p>因此，其他行业的Token使用量可能天然存在一定限制。不过，一些科研属性较强的行业或许仍有机会，例如生物、医疗、航空航天等相关研发领域，这些领域需要进行探索。只要涉及探索和搜索空间，Token使用量就可能提升。相反，确定性较高的工作，尤其是文书类工作，其Token使用量可能不会太大，一定会维持在某个范围内。</p>
+<p><b>提问者：明白。关于您提到的这些RSI，您在北美是否观察到一些相关情况可以分享？</b></p>
+<p><b>提问者：关于现在的 RSI，我之前理解 RSI 更多是让模型自行设计模型。您刚才所讲的是否是更广义的 RSI？目前的进展如何？</b></p>
+<p>回　答　者：我认为进展已经很快了。据我所知，也有一定程度的道听途说，Gemini 的 RSI 据说已经跑通了，所以其模型发布速度很快，并开始使用元素周期表命名模型。如果使用 123456 命名，数字可能很快就不够用了，因此改用元素周期表命名。</p>
+<p>从我们自身的体感来看，至少在 inference 方面，剩余的人工参与空间可能已经不多了，后续应该会逐渐完全交给 agent。我们公司内部或者个人也在探索 inference RSI。</p>
+<p>我认为，RSI 本质上是在构建一个验证系统，或者说一个动态变化的验证系统。关键在于，如何在不同的模型架构和优化方案之间找到不变量，使其具备可验证性，同时保证验证系统的效率。</p>
+<p>例如，在开发过程中，不可能每修改一次 code，就运行一套完整的 benchmark，并耗费一天时间。验证体系需要具备层级结构：修改一个内容后，应明确最小验证单位是什么，再逐级向上验证，最终可能形成树形结构。</p>
+<p>这样的验证系统完成后，具体如何实现并不重要，只要最终的 benchmark 结果良好并有所提升，就可以上线。未来所有工程师真正需要做的，可能是构建 evaluation 和 verifier system，而不是像现在这样指导 agent 具体优化某一个部分。我认为未来会呈现这样的趋势，而且这一目标不会太远，明年可能就差不多了。</p>
+<p><b>提问者：这又引出了另一个问题。大家在推测模型厂商 AI 的发展情况时，有一种算法认为，它实际上会替代企业的 R&amp;D，主要可能是 R&amp;D，后续也可能逐步替代部分 sales 和 marketing。对此，在测算时，是将财报中的 R&amp;D 费用提取出来，再估算替代比例；还是将其视为新增费用，即在保留原有费用的情况下形成增量？抑或是认为它会逐步替代原有的 R&amp;D 费用？因为原有 R&amp;D 费用可能更多是工程师或研究员的工资。您如何看待这个问题？</b></p>
+<p>回　答　者：我认为这个逻辑是合理的，也是迟早会发生的事情。至少在我们这个行业，纯软件开发已经站在悬崖边上了。可能 2 年前，我还认为最多只是前端开发比较危险，但现在看来，很多工作都不再需要人工完成，也不需要手工编写代码，传统编程方式已经难以持续。</p>
+<p>因此，在 500 强企业中，至少软件开发类的 R&amp;D 岗位，我认为至少有 60% 可以被削减，未来不再需要那么多人，60% 都可以被替代。</p>
+<p>回　答　者：有一个优秀的架构师带着1个智能体或1个完整的智能体团队，负责软件的操作、迭代和开发，就足够了。因此，只有逆流而上，不进则退。只有成为行业内顶尖的1%或10%，才能留下来，其他大部分人都会被淘汰。</p>
+<p>至于雇用智能体与雇人的开销，我并不太担心，因为Token成本一定会越来越低，模型能力也会不断得到优化。现在讨论Token优化时，有一个大前提，即仍然基于Transformer迭代新模型。即使模型的基础能力停留在当前水平，不再进化，组织变革效率的提升和对人的替代依然会发生。</p>
+<p>在此基础上，xAI及各种前沿实验室还在将模型能力蒸馏到更小的模型上，或采用更优化、更高效的模型架构缩小模型。目前的模型可能是2点几个T或1点几个T，未来完全有机会让100B甚至200B的模型达到当前旗舰模型的效果。在我看来，这件事必然会发生。因此，长远来看，人的成本一定会比机器高很多。</p>
+<p><b>提问者：更何况，未来可能还会出现各种新硬件和芯片，因此成本一定会越来越低。能否进一步介绍一下，你们目前提供的算力架构，以及除NVIDIA卡外，是否会引入专用ASIC卡？如果不方便，可以不提供具体数据。</b></p>
+<p>回　答　者：从Together的战略来看，肯定需要引入多种芯片。我们之前可能也尝试过AMD芯片，其推理效率基本可以与NVIDIA齐平，完全没有问题，成本还低30%，因此肯定会采用。很多客户购买的是TPM，而不是购买多少个GPU，所以这种选择完全合理。</p>
+<p>不过，据我们了解，使用AMD芯片进行训练的难度可能仍然较大，主要是精度问题，而不是效率问题。一旦模型精度出现一点偏差，调试会非常困难，没有精力处理硬件调试问题。</p>
+<p>至于硅谷的各种新芯片，包括AWS的Trainium、Google的TPU以及一些ASIC，我认为都是合理的选择。只不过相对而言，它们目前还没有GPU那么通用。它们逐渐发展起来或占据一定市场份额，需要一定时间。</p>
+<p>我个人认为，其他芯片公司一定会逐渐占据一部分市场。NVIDIA目前仍处于顶峰状态，但任何事物都遵循一定的发展规律。</p>
+<p>回　答　者：它不会一直处于领先地位，一定会有起落，后续也会出现竞争者。因此，我认为未来一定会形成 multi-city，甚至异构硬件并存的状态，这些都有可能。</p>
+<p><b>提问者：关于新云，我理解北美的 Cohere 可能已经跟 SBIR、Meta 推出去了。Nebius 也在尝试做或已经在做 Token Factory，这方面可能是你们当前的竞争对手。你们如何评价 Nebius 目前在推理平台上的能力？理论上，相较于 GPU 租赁，这项业务的盈利能力和毛利可能更高，也可能受益于推理效率的提升。您如何评价它在这方面的能力及业务前景？</b></p>
+<p>回　答　者：我们对 Nebius 有一些了解，也接触过部分相关合作者。他们主要收购了 Egan AI，也就是 MIT 韩松老师的学生创业成立的公司，并在收购该团队后开始做 Token Factory。</p>
+<p>软件方面，相较于 6个月前，他们肯定做得更好。6个月前，从 OpenRouter 上的数据来看，其 availability 等各项指标表现都比较差，现在已经逐渐有所改善。但与 Together、Fireworks 这类积累时间较长的公司相比，他们仍需要一些时间。我们大概领先 3到6个月。</p>
+<p>主要区别在于基础设施和分布式系统层面仍然存在差距。服务一个开源模型时，基本可以直接使用 vLLM 或其他开源推理引擎运行，但这些工具仍然是单节点、单个 worker 的形态。正如我刚才提到的，global KV cache、DPP、各种 routing，以及根据 workload 进行优化的能力，都属于基础设施层面的能力，不是短时间内借助 agent 等工具就能完成的，而是需要时间搭建完整的基础设施。因此，在这个维度上，我们大约领先 3到6个月。</p>
+<p>不过，我认为他们赶上来也是迟早的事情。坦率地说，这项业务本质上没有特别强的护城河。</p>
+<p><b>提问者：我关注他们这项业务，主要是担心 Nebius 和 Core 仍然拥有大量 H100、H200。随着显卡迭代，有一种观点认为，这些显卡逐渐变得 obsolete 后，租赁价格可能会下降。但在 2026年，H系列显卡的租赁价格仍然较高，每次迭代都能把价格提上去。从需求端看，如果部分大型租户不再租用 H100、H200，企业级小客户是否仍有推理需求？即使这些显卡无法对外出租，也可以用于自己的 Token Factory 业务。因此，我有 2个问题：考虑到你们可能也持有 H系列显卡，您认为到 2027年，市场对这些 H系列显卡的需求会减弱，还是会提升？</b></p>
+<p>回　答　者：推理需求增长以后，仍有很长的需求。我个人认为，H卡的使用难度仍然比较大，主要有2个方面的原因。</p>
+<p>第1，前沿模型的调用量始终占据大部分。前沿开源模型基本上只有部署在B卡上，才能获得足够大的收益。这是先天的结构性差异，因为H卡不支持IP form，最多只能量化到IP8，TNV也不支持IPP，这是技术上最大的差距。</p>
+<p>第2，基于第1点，H卡只能用于服务一些相对不那么主流的长尾模型，例如Qwen 3.5和Mistral。Mistral最近也发布了新模型。这些长尾模型的数量可能占70%至80%，但调用量只占全部模型的20%，因此很难支撑起足够的业务量。</p>
+<p>目前，大部分人使用H100或H200进行实验性训练或验证性工作，这与卡的类别没有太大关系。例如验证新的模型结构，或者对Transformer进行调整并采用另一种方法构建模型，再观察训练效果，这类工作可能不需要使用最新的卡，H卡就足够了。</p>
+<p><b>提问者：此前在11月份，Anthropic似乎没有与SpexS续约几万张H卡。我之前以为这些H卡用于训练，实际上并不是吗？Anthropic使用SpexS的H卡，也是用于您所说的实验性训练吗？</b></p>
+<p>回　答　者：我估计应该是。最前沿的模型肯定会部署在B卡上提供服务，这一点毫无疑问。</p>
+<p><b>提问者：也就是说，H卡只能用于服务一些相对不那么主流的模型吗？</b></p>
+<p>回　答　者：是的。</p>
+<p><b>提问者：最后1个问题，JM 5.5可能很快就会发布。一般情况下，模型上架前可能会先与推理平台进行适配。您是否看到5.5已经进入这一流程？</b></p>
+<p>回　答　者：5.4才刚刚开源，目前还没有。这个问题实际上取决于基础设施提供商与模型厂商的合作关系，即双方的关系紧密到什么程度。</p>
+<p>我们与JM肯定有合作，但模型厂商现在基本不会开放权重。至少在模型发布后的第1个月或最初2周内，不会向基础设施提供商开放权重。他们可能会向部分开源社区开放权重，以便提前进行适配，并提供day zero支持，但不会向我们这种token factory开放。</p>
+<p><b>提问者：此前听说你们与TV的关系比较好，是这样吗？</b></p>
+<p><b>提问者：Fireworks 与 MiniMax 的关系比较好吗？可以这样理解吗？</b></p>
+<p>回　答　者：其实没有差别。我们与 MiniMax 的关系也不错，Kimi 和 MiniMax 都是我们的客户，据我所知，它们也都是 Fireworks 的客户。这本质上是商业合作关系，不存在哪一方关系更好或不好，有需求就会产生合作关系。</p>
+<p><b>提问者：M4 发布后，市场需求表现如何？</b></p>
+<p>回　答　者：M4 发布后的表现还可以，但仍然比不上 4.1 Flash。这可能主要取决于成本与模型能力之间的平衡，最终还是由用户的实际选择决定。</p>
+<h2>原文转译</h2>
+<p>专家你好，感谢参加本次访谈。在我们开始今天的访谈前，请您就以下陈述表明我同意或我不同意。您知道保密信息的定义，并同意不会在访谈中透露任何此类信息或任何其他的保密信息。</p>
+<p>嗯，不会。</p>
+<p>嗯，就您您同意是吧？嗯。</p>
+<p>啊同意同意，嗯。</p>
+<p>对，OK，OK，好，那我们今天正式开始吧。专家就是您您的话可能简单半分钟介绍下您的背景吧，就是因为后面就是我们方便后面的这个这个访谈，嗯。</p>
+<p>对对，啊对，我现在是在这个Together AI做这个系统研究员，我们主要的工作就是做这种大语言大语言模型的这个全栈的这种推理的优化，从这个基础的算子层，然后到模型的这个权重以及KV cache的量化，然后再到这个，我们叫这个speculative decoding，以及到这种集群级别的分布式这个KV的存储和路由，就是基本上我们team是负责技术这一块的整个的这个优化以及各类模型的这个线上推理的这个服务交付吧。</p>
+<p>嗯嗯嗯，明白明白，了解了解。对，那咱们今天其实主要围绕的就是，第一个是那个token token token optimization，第二个呢就是最近也是比较比较就是讨论火的这个算力通缩这个概念，对吧，就是物理层面能不能不加机器出更多的token出来。另外的话就是我们也可以稍微去聊一聊就是12月一些模型的竞争的变化吧，对。因为像Llama 3出来或者是那个那个谷歌Gemini出来以后，其实很我们感觉到就是说从公开数据看了就是说token的这个单价，就是混合的这个单价好像变高了，那更多原因可能是因为有一些用量是回流到了，到了这种比较中端的或者中高端的这种这种模型吧，包括这个Gemini，所以我想就是那咱们就是先从这个12月的这个模型的这个份额的一些变化情况来看吧。就是说您看到的话，首先整体的这个blended的这些模型的这个价格是怎么去去变化的，然后这个变化原因是因为一些这个这个比较比较大的这个闭源的模型他们自己的一个模型迭代带来的，还是说真的因为说现在这个像Gemini啊像像像那个Opus这种它的能力提升以后，导致说以前有很多这个中等模型做不了的事情可以做了，所以说有更多的用量是花在了这种像Gemini这种级别Opus这种级别的这个模型上了。</p>
+<p>嗯，对，首先是这样的，就是Together AI我们这边呢，它主要serve的都是这个开源的模型。所以闭源，对对对，所以闭源模型他们的这个用量到底有多大，这个其实我们是具体的情况是没有办法知道的，对吧。那对，但是就您说的这个点，比方说Gemini也好，或者说这个Llama 3，Llama 3之类的这些，这个出来对于开源模型的影响有多大，我觉得这个它还是在一个就是交替追赶，就是你你你区别是在于说你开源模型能够有多大程度上追得上这个闭源模型，对吧，你你落后是三个月还是说半年，这个我们用可能是用这种尺度去衡量它的。但至于说就是开源模型整体的调用量，这个一定是整体上升的。对，就是这个有很多方面的原因，就是市场上。第一个的话呢是这个本身模型能力够强的话呢，你会它会去渗透到更多的这个行业，包括各种各样的这个企业，他们是在做这种agent workflow。 API也好或者是这个各种模型的这种接入对吧，这个还是有一个增量市场的空间，然后第二个的话呢就是我个人觉得区别最大的就在于说你调用模型的方式相比于原来有很大的区别。原来的话呢可能是说agent harness，2023年算是这个agent的元年吧我理解，对吧，从这个AutoGPT开始，那你到后面就已经逐渐演变成了这种agent team，甚至是agent swarm。我一个人后面可能操纵的是，比方说就我个人开发而言，我日常可能一天的这个调用量就GPT-4的话可能最低都是几百美金，多的时候一个月可能是6万刀，這樣子。那我后面可能一天运行的是上百个agents，但这些事情在六个月以前是比较难发生的，六个月以前我可能一天也就操作十个agents。所以你懂我意思吗？就是说你会用agent的人以及你会用agent的企业，你的这个整体的调用量相比原来可以说是指数级的上升，而且我觉得这个趋势还没有停下来，它会继续涨。所以呢，所以所以从这个角度来讲，你不论是开源也好，闭源也好，你的这个市场，整个token的这个市场它还是在涨的。以及这一点我觉得你从比方说你从公开的数据集，就看这个比方说OpenRouter对吧，OpenRouter上的这个开源模型的调用量，你也是能够看到它的这个数据是整体的这个所有模型的调用量都是在涨的。当然比较最最最好的可能就还是比如说DeepSeek V2了，Gemini 1.5 Flash了或者是对这些这些开源模型，这个具体的份额那个那个又是另外一个topic，但是整体的市场是在涨的，对。</p>
+<p>嗯嗯嗯，明白明白。您刚刚也提到了一个很有趣的事情就是说如果现在很多人可以操纵这个sub-agent，agent加sub-agent的话，其实单个人的人的用量可能会是这个这个指数级的上升啊。就是我我就是能不能给我一些这个example，就是说比方说你们Scale AI你们内部的，就是说实际上平均的一个单人的话这种每个月在token上的这个花费是多少钱，然后如果可能的话，是可以能不能帮我去拆一拆就是工程师这块是多少，然后非工程师的这些职能是多少月花费吧，然后跟六个月前去比的话，它的一个变化是什么样的？因为你提到的是有个剧烈，就是您这边的话是有个剧烈变化嘛，就是能不能就是说具体看看六个月前跟六个月前的变化是什么样的，然后预测一下就是27年的变化又会是什么样的？</p>
+<p>对，我我我们现在首先是这样，Scale AI基本上80%都是工程师或者是researcher吧，所以我们都是在这个做开发的。然后的话呢，Claude Pro我们enterprise那个订阅每个人限额一个月是1万5，当然有的时候会经常有超的这个情况。对，然后我感觉我周围的同事每个月的正常的用量基本上是6000到1万之间，大概是这么一个区间。当然我个人可能属于用的比较猛的那种，就是我自己搭了很多这种workflow，然后包括说swarm的这种协作系统，去做这种，因为有一些研究性的工作嘛，你研究什么RLHF啊或者是这个一些新的算法呀之类的，它是非常烧token的，然后我个人一个月要是猛用的话，用个五六万刀左右的样子是比较比较轻松的情况吧属于是。对，然后这个东西相比于，对，您说。</p>
+<p>对，就是那你们现在公司总体有，因为我想有个整体概念，大概总体有多少人啊？然后像您这种轻松可以烧到五六万刀的人，你觉得会有多少啊？</p>
+<p>我们公司总体大概400来号人吧，工程师可能 300，300来个人差不多。</p>
+<p>嗯。</p>
+<p>然后，当然大部分人肯定还是说在一个正常的区间，对吧，5000到1万，或者1万5以内，这样子。然后像我这种烧的比较多的，可能我估计，十分之一吧，差不多可能20来号人，2、30号人可能能这么烧。对对对。</p>
+<p>嗯嗯嗯嗯，明白明白。然后这个我也很感兴趣，就是说，您觉得就是整个北美里面，就是我怎么去去去去推算说，有多少像您这样就是说可能会烧很多，就是轻松烧五六万刀一个月的人，就是应该怎么去想这个问题？</p>
+<p>我觉得，我觉得这个问题取决于说你你对agent这个使用的理解，就是说，你怎么样去搭建自己的这种完全自动化的这个工作流，以及你怎么样去做更进一步的这个research，对吧。因为之所以烧这么多token，其实很大一部分可能80%的token都是烧在这种新型的这个算法或者说研究上的这种探索。举个例子，比方说我们前段时间发了一个工作是那个关于那个混合状态模型的一个KV cache的管理。那一个项目一个月可能就是6万刀就烧出去了。当然做得也很快，真的一个月就能做一篇很不错的这个工作出来。对。所以的话呢，我觉得你可以考虑比方说去研究一下，看一下北美这个像我们这种研究研究型的这种system研究或者是算法研究，这种人大概有多少，以及他能够他所在的公司能够提供多大的这种支持。因为确实比方说有一些PhD对吧，在学校里面，那时候他可能就他想做他做不来，或者说他没有资源做，要么没卡，要么就是没有token。对，然后然后这然后另外一类的话呢，就比方说我日常同事这种他们大部分做一些这种production里面的日常类型的工作，那这种工作呢基本上我觉得可能确实你一个月一两万刀基本上也就够了。因为你你你production的这种活大部分也无非就是说来自于客户，客户有需求，或者说我们要这种这个optimization。那这种东西相对来讲它是一个路径明确的事情。对我觉得区别很大的区别在于说，一个是路径明确这种优化类型的工作，你即使你即使作为初级工程师，你也大概知道说我的这个优化路径是什么，我需要去往哪个方向去探索，我跑哪些benchmark。那这些东西它都是有数的。没数的东西是什么？没数的就是我们做research可能它是一个很大的一个搜索空间，对吧，那这个搜索空间里面你就需要需要反复的去探索。我可能同时我派10个这个agent team去探索，同时探索10个方向，然后呢每一个方向下面再配10个这个这个sub agent team，那一加起来可能就100个，一下就出去了。所以呢就是这种烧法呢它确实就会比较比较那个什么。对，但我是觉得这个趋势它只会愈演愈烈，因为反正现在北美这边硅谷我们这边都在讲这个RSI嘛。那你如果要做这个RSI in different fields，对吧，我们是做inference，那他们像他们做training的，或者说做post training的，那那种可能烧得更猛，而且它烧的就不仅仅是token了，它GPU算力烧得也会非常厉害。对，因为它的搜索空间很大。</p>
+<p>嗯嗯嗯，明白明白。然后你们内部这个模型选择是不是主要还是用Claude吗？就是也想了解一下就是像你们这种企业目前对于对于这种engineering的话，对于这种模型怎么去选？</p>
+<p>对，我，我们目前还是用Claude居多，因为相对来讲Together AI主要 先做inference，这一块呢属于是system以及engineering比较多，所以呢，它不会，它没有受到那么大的影响，就是Claude投毒啊或者限制你做这个模型发展啊这个这个层面上的事情。对，相对来讲还好。那另外一个的话呢就是确实用这个最近用GPT以及这个Google Gemini的这个这个用量比之前是要多了一些。对，因为确实这个Claude我们自己感觉下来是你拿它去做工程还可以，但是呢有一些地方就是设计啊，系统设计啊，产品设计啊之类的这些可能你需要不同的模型去review一下。对，但是整体主体还是Claude比较多，Together是这样。然后其他的公司，我了解到的，比方说他们稍微涉及到一点关于这个training的东西，初创公司，那他们可能就是最直接的订阅方法是直接走Cursor。对，因为Cursor它首先本身的agent harness还可以，对吧，那其次呢就是你可以比较灵活的切换到不同的模型，这样的话呢，你你想用GPT也好，想用那个Gemini也好，那都是比较方便去切的。所以就是，对，Cursor，Cursor也比较多。对。</p>
+<p>嗯嗯嗯嗯，明白明白了解。然后还有一个问题就是，像你们公司这种非engineer的这种职位，他们的这个token的一个spending，您觉得增速会是什么样的，或者过往增速是什么样的，未来，因为有个理论就是说随着就是说有更多的这个工具或者harness以后给他们去去用的话，因为以前他们不懂编程嘛，那现在就是说有更多，通过各种工具给他们去用，他们的增速可能会在27年可能会比这个工程师的用量上面可能会增速更快一点，就是您您您怎么看这个这个假设啊？</p>
+<p>我个人觉得它的增速很难快过工程师。对，因为首先你自己，比方说像我们这种用法，这种一个月烧几万的这种用法，首先你自己得对这个系统还比较了解，因为他不是说你并发一下堆上去的，我说开十个agent他立马就能互相就work起来了，他之间还是有一个协调跟安排的，对吧。那对于这种就是，对，这种</p>
+<p>对，我，对，我的意思，对，我的意思就是说百分比的一个增速，它并不是说那个绝对值，I see, I see。</p>
+<p>百分比的增速的话，我觉得是有可能的，就是，就是主要是在于说非engineering这些team的话，他们现在对于agent的使用，我自己观察到的，还不是一个特别重的这么一个情况。就他会优先在意你的这个准确度以及就是这个叫什么，交付的这种质量。那agent它能做的东西它可能能完成80%，你剩下20%还是需要人手动去调一调的。所以它并不是一个完全大部分能自动化的一种工作。我们判断这个东西的，就是什么东西能够交给agent去完全就是自主的全部完成，区别在于说这个东西它是不是比较好去验证的。那代码这个东西，包括agent，包括这个大语言模型serving的这种优化的这种工作，它其实是比较好去验证的，相对来讲啊。所以呢，其他team，marketing，recruiting，然后什么这个people ops什么之类的，这种，他们相对来讲还是速度会比较慢一点，原因是在于它最终都是需要有人去核验的。哪怕agent完成了99%，你人中间，最后那个1%需要人去完成，它这个迭代速度就卡住，它就不可能说到一个非常大的一个一个量级，我觉得。但是空间肯定比原来要更大的。</p>
+<p>对对对，明白明白，make sense。嗯。 了解。然后就是开源模型这一块，您有没有看到就是一些，因为你们主要host这种开源模型嘛，就是比如说12月啊或者说近期吧，就是谁可能谁竞争力更强一点啊，就是，然后或者说您可不可以就可以介绍一下海外这主要的这几家可能分别在什么场景下就是大家是会比较喜欢用。</p>
+<p>对，这个，对，这个我可以给您发一个这个OpenRouter的这个网站，对，您可以...</p>
+<p>对对，那个我...</p>
+<p>对，这个您也看过是吧？</p>
+<p>对对对，我知道，对。</p>
+<p>就是DeepSeek V3、4.1 Flash确实是遥遥领先，这个通用使用量在开源模型上确实是遥遥领先。因为这个很多方面的原因吧，我觉得最主要还是说这个比较便宜，以及就是说现在的模型能力已经到了到了一个这个边界了，就是你可能很多的这种任务它并不需要用最好的模型去完成。就是就像你那个提纲里面说到的旗舰模型和这个叫什么头部模型的这个区别。那4.1 Flash属于是头部模型，它不算旗舰，对吧？但是大部分的这种编程任务以及日常的工作，你可能用这种头部模型就足够了。对，那我我知道了比方说有很多人的这种用法，它属于什么呢？就是用这个Claude去当这个架构师，对吧，做设计，然后设计任务，然后呢DeepSeek 4.1 Flash或者5.3 Flash，要加5.3 Flash，这种模型它去做这些执行，尽量地去把这个成本给它压下来。对，然后我们目前观察到的基本上Together内部的这个模型调用量跟OpenRouter上你能看到的这个数据其实基本上是差不多一致的。对。</p>
+<p>嗯，嗯嗯嗯，明白，明白，好。OK，那我们觉得这个话题我们就聊到这吧，然后后面可能就是我们就切入到那个token optimization跟算力通缩。我觉得这个token optimization其实有两个概念，一个其实是企业内部的，就是说它可能去做一些router之类的，对，或者是somehow去做一些工作，就是让它就是控制好它的整个一个成本的问题。第二个呢其实也是跟那个算力通缩相关的，就是说硬件或者就是咱们推理层面看能不能就是说从同一个机器上面可以榨取出，本身机器它其实有从GB300到VR对吧，它可能机器也在这个提升，同时呢现有的同样的机器的话可能通过一些kernel上的优化或者什么样软件层面的优化呢也可以榨取出更多的一个token出来。就是您看我们从两个，就是从这两个方面去聊可以吗？就是第一个就是您有没有观察到企业内部的话，他们目前是一个什么样的一个趋势，比方说你们的客户啊或者什么，我不知道你们能看到你们客户，就是说他们对于一些这个模型账单的控制啊，或者说有没有说在这个同样任务他觉得这个所谓的低等模型也可以做的情况下，他会往低等模型去切。我觉得可以从您观察到你们客户那去讲，或者说你们公司内部是个什么样的情况都可以去聊一聊。</p>
+<p>对对对，对，就是您说的这两个方面，一方面其实就是说企业本身作为这个模型的调用方，对吧，作为客户端，你怎么去优化，那这里面可能比方说harness，或者说你做router，像我刚刚举那个例子，贵的这个架构师你就用贵的模型，然后呢执行者这个你就用便宜的模型，对吧，这些都是都是你取决于你怎么去调用。然后Together我们这边其实是不太能直接去看这个用户客户本身他这个调用逻辑是什么样的，或者说他那个对，他那边harness怎么具体太细节怎么去设计的，这个我们是没有... 产线就看到，我们我们做的主要的工作是说，你通过你的这个harness调用，以及这个agent的这种traffic pattern去优化我们整个的这个推理的技术栈。这个就是你你说的那个第二点，token optimization。这个里面其实东西确实还还挺多的，也是我们就是主要的这个focus的这个方向吧。对，然后像这一块的话，我现在是觉得说，我首先先讲一个趋势啊，就是这一块的趋势它慢慢的从原来的单个的这个worker，或者说单个节点的优化，转向这种集群级别的整个的这个infra的优化。这个这个这个区别在哪呢？区别在于说，比方说你刚刚提到这个算子的优化，对吧，针对单独的一个硬件，我就优化这个比方说attention layer或者MOE layer，这一个forward pass里面这一次的这个调用它大概要多少，以及包括说这个模型权重，我从FP8量化到INT4，甚至是量化到这个三比特两比特，对吧，这些这些基本上我们都把它可以归类为这个叫什么，就是单个worker，单个节点的优化。那逐渐的一个趋势，推理这一块逐渐的一个趋势就是说集群级别的优化。这个这个level其实它带来的这个收益会更大。为什么呢？就是首先你是可以尝试，你可以leverage，就是调用起整个集群的所有的资源去做一个统一的这个优化。你比单个节点的这个就是叫什么，优化的这个这个空间，它的搜索空间自然就更大了。举个例子，我最近做的我觉得比较重的一个东西就是这个分布式的这个KV cache，对吧，你的这个比方说agent的这个workload，它很典型的一个特点是输入特别长，对不对，你输入一个一个request，一上来可能100K甚至200K，这么长，你去做这种prefill的时候呢，如果说你能够把KV cache有一个我们叫global的一个一个这个KV cache的存储层，你不同的worker，所有的这种KV cache全部都存到这个层里面，然后这样的话，你任何一个worker都可以去承接这个就是这个这个请求。对，我不知道这个会不会太太technical，但但我就就说回对，举个那个最最直接的例子就是那个DeepSeek的那个开源框架，DeepInfer，对吧，这个我不知道你们了解过没有。他们那个里面其实做的最核心的一个这个最核心的两个点吧，一个的话就是我刚刚讲的这个distributed KV cache，就是说你可以把集群的资源给利用起来。第二点的话呢就是这个Deep，我们叫DeepEP，就是把这个因为你现在全都是MOE这种专家模型嘛，那你把这种专家模型把它给拆到更多的节点上，比方说一个DeepSeek它可能原来是800，800多个expert，你如果放在一台机器上就是除以8，然后你每一个这个GPU就是可能100多个这个expert，但如果说你上那个NV72，那个GB300 NV72的话，那你的这个每一个expert，每一个每一个rank，每一个GPU的这个expert可能就十几个，然后你省出来的这个GPU的空间，你就可以更多的给到KV cache以及就是这种调度的这种资源。对，这个其实DeepSeek，DeepInfer这个这个架构他们最重要的创新或者说最后work的其实就是这两点，我给你打一下啊，DeepEP，不好意思，DeepEP和 和这个 global KV cache，对，就这两个，他们就把每个 GPU 的那个成本，收益从多少到 baseline 是多少我不知道，但反正他们这个据说最后的收益是到了 80 多美金，我们实测下来 together 现在在 4.1 flash 这个模型上也干到了 50 多美金吧，每个小时，所以确实是...</p>
+<p>对，这个几十美金怎么，我怎么去理解这个事情，就是说有个没有个比例，就是说它实际上就等于效率提升了多少之类的？</p>
+<p>呃，对，就是，就是首先的话，呃，我们算每一个这个 GPU 的这个收益，首先你是根据那个 TPM 来算的嘛，就是说你 token per minute，对吧？</p>
+<p>嗯。</p>
+<p>然后呢，这个里面 token per minute 最重的其实主要是这个 output，对，因为你 output 比那个 input 要贵，对不对？</p>
+<p>嗯。</p>
+<p>那这样的话，你就可以，我比方说找一下，滴，4.1 最新的价格是多少？呃，最新的价格现在是 output 0.3，对，0.3 美金每个，每个 million，OK，那，呃，那你其实基本上就可以算，就是说，呃，你每一个 GPU 现在能够，比方说，到，呃，几，几个 mi，或者是几十个 million，你的这个，呃，token 每小时就能，它的，它的整个的这个，这个收益是多少，对，就是说，呃，对，我不知道，我不知道这样解释清楚了没有，对。</p>
+<p>呃，没事，反正就是您说的那个几十美金金额，然后我再去除以它的那个 output 的这个单价，是不是说能，就是多产出了多少这个 token？</p>
+<p>呃，对，就是我，我们，我们比方说技术指标，技术指标是我们在保证一定的 TPS 的情况下，就是每个 user 的这个 token 的每秒输出的 token 情况下，尽量去优化这个 TPM，也就是这个，呃，token per minute，对吧？</p>
+<p>Token per minute，嗯。</p>
+<p>对，token per minute，这是我们的这个主要的优化目标，那每一个 GPU 原来如果说，呃，假设 serve 4.1 flash 这个模型，原来可能是，呃，一小时我们只能做到，呃，等等，我们 TPM 按 minute，每分钟可能我们只能 serve 到两个 million，或者是 2.5 个 million，那你上了比方说我刚刚讲的 global KV cache，DPEP 这些，呃，技术以后，它可以 serve 到四个 mi，甚至是五个 mi，呃，那这样的话你的整个的这个，就是，呃，你的，你的性能，就是说你的硬件数量没有变化，但是呢软件优化能够让你的这个性能翻倍，那最后你的收益基本上也是可以翻倍的，因为你最后卖的就是你的这个 output TPM，对吧？</p>
+<p>嗯，嗯，嗯，嗯，对，哎，这，这其实就是在软件上去做优化，就是之前其实 OpenAI 它不是发了篇文章说 Triton 可以去重新去设计一套软件去，去，去替代英伟达 CUDA 系统，然后说可以去，这个把这个，这个，这个产出 token 的效率大幅提升，到三倍到四倍，就是这个概念我还是挺难去理解，就是能，能不能从您的角度去看看说，这个事情是可复现还是不可复现的，因为如果是可复现的话，那，那后面其实硬件这个算力通缩，哎，这个逻辑就很，很成立啊，但是我不知道说它只是做了一个实验，其实不太能复制的，还是说实际上就是说可以往这个方向去走的？</p>
+<p>我觉得，我觉得首先直接给结论就是我觉得是没... 是可以往这个方向走的。对，当然就是他那个数据实际的那个效用有多大，以及到production里面能不能到，我记得4.6倍吧还是多少。能不能到4.6倍，这个这个是存疑的，因为他跑的是那个什么，他跑的是那个AgentX。那个benchmark的话，首先他的benchmark的那个token，输入的token和输出的token它都是random的那些，叫garbage outputs，它不是一个真实的那个token。这是第一个，然后第二个的话呢就是AgentX的那个，你用就是用他那个开源的工具去调那个performance，去调那个concurrency，对吧，他他主要的点是在于说，我他在保证500TPS的这个情况下，能够去尽量serve更多的用户，所以说呢他的吞吐提高了，对不对？那但这个东西的话就是，你你实际的那个业务场景跟他的AgentX那个那个东西还是还是会有一些区别的。对，这是这是benchmark维度的，然后另外一个维度呢就是说，他们没有把这个东西开源出来，我记得他也不是说替代vLLM，他其实主要是说拿那个Kimi K3 Pro那个模型去优化了一下这个serving的效果，然后开了一个PR，然后在，我记得是在几十张那个GB300上去跑了一下，但是具体他优化了哪些东西，他没有讲出来。对，当然就是你看数据，看外部的数据，大概率能猜出来，他是可能优化了一些这个KV cache的东西，因为他那个cache的那个命中率明显是比他那个基线的vLLM是要高很多的。对，所以就是，anyways，就总体上，还是我觉得方向是make sense的，就是这这一点不会变化，只是说实际的数值，它不一定能到4.6倍，它可能两倍或者三倍，这个我觉得都是完全有可能的，甚至以后你再再继续极限优化，根据workload，根据你实际的workload去做极限的优化，提到四倍我觉得也完全没，也完全没问题。</p>
+<p>嗯，明白了明白了。但这个时间点上，您觉得就首先他可能没有去公开这些事情，但是我理解就是像一些token，像你们这种token factory的话，其实也会去做团的优化，就像您本质就在做这些事情嘛。但是我我其实想了解就是说，虽然他是没有公开他怎么去做路径，但是您也知道大概的方向是这样的，你们可能也会往这个方向去做。那你觉得就是还需要多少时间，就是说你们可能可以去复现他这样，或者说已经达到他这样说比现在这个在GB300上就可以去提升两三两三倍output这种这种情况呢？</p>
+<p>我估计，你如果KV cache优化到特别好的一个程度的话，提升一倍可能也就是一两个月两三个月的事情。当然就是还是那个还是那句话，就是你首先要看清楚他的基线是什么，对吧？他的baseline，他是基于哪个baseline到达的四点几倍。就是我我这个我确实还没仔细看，就是我们现在production里面，那个模型在serving相比于那个他们公开的那个vLLM的baseline我们大概是几倍，这个我还这个我还没有仔细看，也有可能已经有两三倍了。对。</p>
+<p>嗯，嗯嗯，明白明白。那我可不可以推断说，比方说27年上半年或者27年的一季度，你们如果也能跟上的话，就是你们同样的这机器的这个token吞吐量可能可以翻个倍？这可可以这么理解吗？还是不能这么理解？</p>
+<p>我觉得可以这么理解，我觉得这这样理解没什么太大的问题，因为实际上确实还有空间。对，这个我觉得没什么问题，哪怕说比方说今天DeepSeek，就DeepSeek 4.1 Flash这个模型，我们内部优化到 已经到50刀每GPU hour的话，你再往下再翻个倍，我觉得给到三个月的时间也是完全有机会的。对，这个这个没有什么太大的问题。</p>
+<p>嗯嗯嗯，明白明白了解。对，那那其实另外就是这个商业化的问题，就是我不知道您了不了解，就是假设我们这个效率提升了一倍，我们是就是说我们的标价其实是就是就是大用户调用那些API的标价是不会变的，只是说我们在同样的机器情况下，就可以去serve更多的客户了是吧，可以这么理解吗？</p>
+<p>对，对，可以这么理解，exactly，就这个意思。</p>
+<p>OK，OK，了解。那这种情况下，我是不是可以理解为整个收益其实都是被你们去吃掉的，因为客户可能调用的还是这个这个标价的这个价格，然后呢因为你可以serve更一倍的token，那那理论上对于你们来说就是你完全吃掉了这一块的收益。</p>
+<p>可以这么理解，对。</p>
+<p>哦，OK。</p>
+<p>对，所以这就是我刚刚说的，这就是我刚刚说的那个优化目标嘛，就是说你在保证一定TPS的情况下，TPS是user的那个token per seconds，这是一个用户体验的一个指标对吧，去尽量的优化你的TPM，优化这个吞吐。我吞吐越大，我能够同时serve的这个user越多，那我的这个GPU利用率也就越高，以及我的这个收益也就最后赚的钱也就越多。</p>
+<p>嗯嗯嗯，明白明白。那另外一个问题就是我也很想了解，就是说你们这个自己就是inference的平台去提供不同开源模型的API的这个定价，其实某种意义上你们是会去锚定官方提供的这些API的定价吗？还是说因为我在想啊，就是说你们如果可以去这个通过这个这个这个token optimization就是说把一个机器同样就是提升两倍的用量，理论上这个这些这些模型厂商他如果有算力的话，他也可以去这个提升他的这个产量，那somehow他会不会有动力去降低他的API的定价？当然可能是因为这种国产模型他在海外可能也没什么算力啊，他可能没有动力去去降这个事情，他在国内他可能有可能去降的嘛。我就想了解一下这个他们定价的动态会是什么样，就假设如果说2000年这个他们的API定价都不动，那理论上你这个像推理平台的效率你这个效率提升的话，那理论上这个收益全都被你吃掉了是吧？那会不会出现就是说官方的API定价会往下走，然后你们也要往下走，然后最后其实你并没有吃到一个全部的收益。</p>
+<p>对，这个这个是一个非常好的问题，就是举一个很现成的例子，就是那个MiniMax M4。对，这个模型就是典型的你说的这个意思，就是它确实便宜了很多，然后呢让很多推理厂商可能，比方说我们就会考虑我serve这个模型有没有钱赚，那没有钱赚我干嘛要serve它。对，就是确实会有这样的concern。</p>
+<p>然后我觉得，当然这个里面你需要考虑的因素很多，因为就像你说的，国内的开源模型厂商他在海外，他首先这种高端算力他是非常紧缺的，他有限的一些高端算力资源他可能都拿去做training了，因为他要保持一个领先的地位，对吧。然后呢，至于说推理这一部分，他可能就会去找到我们这样的这个inference provider去给他们serve。比方说MiniMax和这个Kimi其实就是，其实也是我们的客户之一。我记得之前我们在那个Kimi签的那个订单的话，我们是差不多占了Kimi 14%的流量，就是他们那边去接这个第一手的流量，然后呢把一部分这种inference的流量转移转到我们这边来去serve，相当于我们是他们的成本，他们是我们的客户。 客户，对，会有会有这样的一层关系在。对，然后再说到，再说回到你你的那个就是关于推理定价的这个问题。就模型厂商，他怎么去定价，相对来讲他们可能没有那么没有那么灵活，但反而是推理云厂商会稍微灵活一点。为什么呢？因为我们我们我们其实跟那个其他的推理云厂商它是一个有点竞争的关系，直接竞争的一个关系。就是说你的这个模型的定价一定程度上可以直接影响到你在OpenRouter上获得多少流量。因为OpenRouter它有一个其中一个功能就是说会帮用户直接去找到最便宜而且那个质量最好的这种provider，对吧。那我们如果说性能优化出来了一定的优势，那很自然的一个驱动力就是说，OK，那我不如再降点价，我吸引更多的用户进来，然后把这个闲置的这种算力我都给它用起来，对吧。所以就会有这种价格竞争的一个关系。这个是我们去比如说调低定价的一个一个逻辑。但是呢，模型厂商调低定价，他们那边的concern我觉得可能会有点不太一样。就是我觉得一方面他们也是说希望继续用这个东西，用这个卖token的这个方式去赚钱，对吧。但另外一方面也是说，就是取决于说你自己这个模型本身的这个推理的技术栈能够优化到一个什么样的程度。如果说没法到那个程度的话，他去调低定价，其实算盘可能也亏钱了。对。也会也会让就是也会也会让就是说你其他的这种inference provider有concern说我要不要去接这个模型，那这样的话对你整个模型的这个生态，接受度这个生态也会有一些影响。对，所以他们会比我们更谨慎。</p>
+<p>嗯嗯嗯，明白，挺合理的，对。了解。OK，明白了。然后其实我整体上就是说，目前是不是主流的一些这个方向就是从EP或者Global KV cache上面去做这个优化是吧。然后我我我其实因为大家很关注一个问题，就是当然是比较宽泛的问题，就是token的这个价格27年会降幅会会降多少？就是因为这个问题可能是一个，一个是这种blended的这个价格会降多少对吧，第二个有可能是大家会关注说像Claude像这个GPT它最旗舰的模型可能降价这些，就是您怎么看去看这些问题啊？这可能跟你们的业务不太相关，就是更多是模型的一个一个问题，对。</p>
+<p>我觉得，我觉得确实还是有还是有空间继续降的，因为降价，我觉得首先有一个大前提就是说即使降价他还能赚钱。</p>
+<p>对，降价是共识，但是幅度是多少，大家想了解。</p>
+<p>对对对对对。对，以及以及就是说，就是说这个我还是那个观点，就是token的使用量还在继续上涨，甚至会就是涨得更多。因为就是以现在模型的能力，它完全可以就是有更多的或者说更heavy的这种应用场景。比方说今天我们公司里面400号人可能只有二三十号人像我这样用agents，但是未来比方说27年，它可能就会有一半的人都是这么用agents。我觉得这个是完全有可能的。这个只是说就是现在市面上就是你做这个agents swarm以及说这种swarm harness的这种产品和开源的项目它还不够多， 以及 RSI 这件事情它才刚刚开始，所以呢，你到后面的话，就是可能这个就 99.99% 的这种工作你全部都交给 agent。那你到那一天的那个场景下的话，我会觉得 token 使用量它一定是爆炸式增长。以及就是说，当你价格，当你 token 使用量涨到一定程度的时候，你模型的这个就是优化的那个，叫什么，或者说你做一个任务的你的那个就是……等等，我想一下。就是当你 token 使用量涨上去的时候，模型厂商有了更多的钱赚。那有了更多钱赚的话呢，他就肯定也有动力继续把这个价格往上压一点，薄利多销嘛相当于。然后价格压下来以后呢，那其他的这种调用者他就越也更有动力说，我那都这么便宜了，那我不如敞开用一用嘛。就是我直接那个 best of three，甚至 best of ten，对吧？我一个任务我直接派十个 agent 下去同时做，我经常就这么干。我画一个图，我可能画一张图我画十份，我在里面挑一个最好的，我都是这么干的。所以呢，对，所以就是你这样的话，你调用量自然就上来了。这个逻辑我觉得可以放到各种就是开发或者是 marketing，或者说其他的法律什么各种各样的行业，我觉得都是 make sense。 嗯嗯嗯。哎，对，我其实也想问一下，就是您是什么时候那个从可能说平常只花一两万，突然跃升到这个五六万的这个 spending？就是是在哪个节点上，它的模型能力提升了？就是对，主要是关注一下模型是什么……我觉得可能其实还是观念上的一个转变吧，就是原来那个…… 可能大概比方说五六月份，五六月份那个时候还是在用一些这种普通的 agent，以及 sub-agent，最多就是 sub-agent，对吧，自己多开一点。后面开始慢慢地去接触到这种 swarm，以及就是说完全自动化的这种工作流，对吧？你把它完全从头到尾给它接起来。等你把这一套打通以后，你就发现，我去，这个 agent 控制 agent 一层一层套娃，这个感觉实在是太爽。你只要做最上层的这个指挥者就行，下面的东西怎么实现的我不 care，我只要你这个东西 work，对吧？然后经过验证了，比方说各种流量或者 benchmark 都跑过了，那我就直接上线。所以说里面怎么实现的我根本不管，我不 care。所以就是这个，我感觉基本上变化是来自于大概差不多从六七月份左右开始的。但你要说那个时候的那个模型，相比于之前的模型，区别最大，我个人感觉体感，我觉得区别最大的可能还是那个 cloud ops 5.0。对，从那个时候开始，基本上你的这个 agent 的这种长程次数工作的能力已经完全释放出来了。然后同样后面 4.1 Flash 和那个 5.3 Flash，也就很快地就跟进了这种能力吧，post-training 跟进上了这种能力。那这样的话，基本上就是区别在于说，你模型是可以自己独立地去完成几个小时，甚至一整天的工作，你是不需要频繁地进去参与、干预或者打断或者指导什么之类的。对，我觉得这个差不多就是五六月份、六七月份左右那个时候。明白，明白，了解。那我是不是可以理解为，就是您主要的推断就是说，觉得二七年会有更多的人去接受这一套体系，就是说会变…… 就是它的 workflow automation 上面，就是会用更多这种 agent。 sub agents，然後就是說這些人可能是他的用量可能會有一個爆發性的增長，就是這個人數上面會會有比較大的增長。</p>
+<p>增長成就像您這樣一個比較heavy的user，OK。</p>
+<p>對。</p>
+<p>OK，明白。</p>
+<p>了解。那那還挺make sense的。然後，呃，就這個是就是因為拆這個明年這個整個模型的這個AI就是有幾種邏輯嘛，一種就是說有很多heavy user，他可以有個很heavy的這個spending，然後這一塊長了其實就可以帶動整個AI增長。另外一種就是說去分不同的use cases，就是說傳統就是說engineering，有可能現在就是往別的一些這個use cases上，比方說客服啊，這隨便說就是或者說一些這個這個辦公的這些自動化裡面，就是也，就是我我想理解的是，嗯，從這個維度來看的話，你有沒有看到說哪些use cases會有一些爆發性的增長呢？</p>
+<p>呃。</p>
+<p>或者有些潛在的，就是說你覺得有可能會冒出來的，這這這我們探討一下。</p>
+<p>就是你說除了coding以外的其他場景，有沒有可能會出現一些這種殺手級應用或者是大量的token增長，I see，I see。呃，我個人覺得 我個人覺得我我主要是對其他行業我了解不是那麼深入啊，我個人覺得其他的這種行業它相對來講天然的token使用量就沒有那麼大可能。就之前我確實也有,比方說我們一年前或者甚至是兩年前,那個時候會覺得啊現在這個AI已經這麼牛了對吧,coding都已經可以做得這麼好了,那打入其他這個行業那不是分分鐘的事情,就是對吧,這個增長會非常快,而且非常迅猛。呃,我是說它的寬度啊,它的它的這個廣度。但結果沒想到過了兩年以後,其他的這個行業它其實好像沒有速度進展沒有那麼快,反而是coding這個一路一路狂奔,這個幹的我感覺是已經對吧,我們這個只能當架構師了,不可能去寫代碼了。對,就是這個這個東西我後來也仔細思考了一下,就是我覺得可能是在於說其他行業它不具備那種長期或者說頻繁迭代的需求。就是比方說你做marketing也好,你做這個法律也好,或者做客服也好,你比方說做一套PPT,那你這一套PPT你是一周你需要一版可能就夠了。那你這一版你無非你你最壞情況我上100個agent我給你輸出100個版本,你總有一版能用吧,對吧?那那這樣的東西的話,相對來講,它的這個迭代週期它是受到了組織效率以及人工效率的一個限制。它不是受到了說你的這個agent開發迭代的本身的這個這個這個效率。對。呃,所以我會覺得說其他的這些行業它可能天然的它的這個token的使用量它就是有這麼一個一個限制在這裡。或者說這個對,我覺得反倒是有一些行業也許還有一些機會,比如說科研比較重的這種行業,比如生物啊,醫療啊,或者是什麼可能航空航天啊一些一些相關的這種開發,它是需要一些探索的。你只要涉及到探索,涉及到搜索空間這件事情,那這個那這個那這個token使用量它可能就上去了。那反而是確定性高比較高的工作,文書類的這種工作,這種它可能就是相對來講它的token量我覺得不會太大。對,它一定是在一個範圍以內。</p>
+<p>嗯，嗯嗯，明白明白，了解了解。呃，然後您提到這些RSI的話，就是您在北美的話有沒有看到一些這種有什麼可以分享的嗎？ 我不知道说现在这个RSI，因为我之前理解就是说RSI可能更多的还是模型给自己去设计模型这方面啊，就是您刚才讲的是不是还是更广义一些的，就是这个进度会是什么样？</p>
+<p>我觉得，我觉得已经快了，已经就是这个，反正据我所知，也一定程度上道听途说啊，就是Gemini听说他RSI已经跑通了，所以说呢，他们这个模型发得很快，以及就是用这个元素周期表去命名这个模型，因为你如果用123456的话，它这个数字可能很快就不够了，对，所以他们就用这个元素周期表。对，但我们自己体感是说至少inference这一块可能剩余的这个人力空间也已经不太多了，后面应该慢慢的都会交给这个完全交给agent去做。对，包括我们公司内部也在，或者说个人吧，也在探索inference RSI这一块的东西。当然我觉得我们自己的评价标准是在于说，你做RSI本质上其实是在做一个验证系统，就是说或者说一个动态变化的验证系统，你怎么样在不同的模型架构以及不同的优化方案之间找到那个不变量，然后并且让它是可验证的，以及这个验证的这个系统它是一个有效率的。比方说你做一个开发对吧，你不可能说每一次你都去跑一个完整的，你改一次code你跑一个完整的benchmark跑一天，那是不可能的事情，它肯定是要有一个层级的，你改一个东西可能最小的验证单位是什么，然后逐级的往上，它可能是一个树形的结构。那你如果说这样的验证系统做完以后，那其实我实话实说，下面怎么实现的，nobody cares，你只要最后的benchmark结果是好的，提升了就可以了，那就能上线。就是，是这么一个逻辑，我甚至会觉得说未来的这个所有的工程师，就是你其实需要做的事情是做这个evaluation以及verifier的这种这种system，而不是说再去作这个像现在这样去指导agent去操作，就是优化里面具体的哪一个部分。对，我会觉得我会觉得是是这样的一个未来会是这样的一个趋势吧，而且这个这个目标肯定不会太远。对，明年我感觉也差不多了。</p>
+<p>明白明白，那那这里面就是又又引出一个也不能叫悖论吧，就是大家去推测这个模型厂商AI的情况，就是有种另外一种算法就是说它其实在替代企业的这个R&amp;D或者说是有一些这个，主要是可能主要是R&amp;D这一块吧，后面可能慢慢的逐步有一些sales marketing去替代。那那就是说，我想理解就是您感觉这个逻辑上是说我现在把财报外墙的这个R&amp;D都拉出来对吧，我去拍一个这个替代的比例，还是说它其实是可以说我是新增了这一块的费用，就新增了这块的费用，就是说我在保留原来情况下是一个增量，还是说去测算的时候是说其实是会逐步去替代这个原来的R&amp;D费用，因为原来R&amp;D可能更多是这种工程师的这个或者研究员的一些这个工资嘛，对，您怎么看这个问题？</p>
+<p>我觉得这个make sense啊，我觉得迟早的事，就是至少我们这个行业纯软件开发其实已经站在悬崖边上了，可能两年前我还觉得啊，哎呀这最多也就是做前端的比较危险了，结果现在觉得这做什么都不存在了，就是不需要做了，不需要你去手敲代码了对吧，古法编程不可能了已经是。对，所以就是我觉得大部分的那种，你说500强里面的这种至少软件开发的这种R&amp;D，我觉得百分之，60%吧至少，60%都可以都可以干掉了，以后不需要那么多人了。就是请个比较这个 有一个outstanding的这种架构师，带着一个agent或者一整个agent team去，呃，去操作这个，去迭代这个软件，去开发就，就足够了。所以呢，就是，呃，我，我个人是觉得就是，这个叫什么，呃，逆流而上，不进则退，对，肯定是这样的。你，你只有成为那顶尖的百分之，百分之一或者百分之十，你才能在这个行业留下来，其他大部分人都会被淘汰。呃，但至于说，最后这个，就是，你雇agents的这个开销，呃，更多，还是说，你这个雇人的开销</p>
+<p>雇人雇人的开销，对，对。</p>
+<p>对，对，这个，这个问题我，我倒觉得不太担心，因为我觉得token成本一定会越来越低。呃，以及模型的这个能力它会被，呃，优化的越来越好。就是，现在我们，就是，我们在去讨论这个token optimization的时候有一个大前提是说，我们还是在基于transformer去做这个，呃，做这种新的模型的迭代。那假设到今天为，到今天我们这个模型基础能力，对吧，我就停在这，我不进化了，我就不变了。这个，这个，这个，呃，组织变更的这个效率，替代人的这件事情它依然会发生。那在这个基础上，你再去想一想，呃，xAI以及各种这种frontier labs，他们在做的另外一件事情就是说，把这些模型的能力蒸馏到更小的模型上。或者说我用一种更优化的，更efficient的这种模型的架构，去，呃，把这个模型变得更小。现在可能是两，两点几个T或者是一点几个T，对吧。未来可能我觉得完全有机会做到就是，呃，一百B甚至两百B的模型达到今天的这种，呃，旗舰模型的效果。这件事情在我看来是必然会发生的。对，所以呢，我会觉得你如果长远看，人的这个，就是，成本一定是比机器要高很多的。对。</p>
+<p>嗯，嗯，明白，明白。更何况，更何况可能还有，还有硬件，各种各样的这种新的这个，呃，芯片出来呀之类的，所以成本一定是会越来越低的。对。</p>
+<p>嗯，嗯，嗯。哎，能不能就是也顺带了解一下，就是你们提供，你们现在算力的这种，呃，架构或者，或者说就是其实，呃，Nvidia卡和有没有说会也会去引入一些专用的ASIC卡，就是说你们是怎么想这个问题的吧，就如果不方便提供具体数据的话。</p>
+<p>对，呃，卡作为，作为，就Together的这种战略来讲的话呢，你肯定是需要去引入multi-silicon的。对吧，就我们之前可能也尝试过AMD的这种，AMD的话呢，它其实基本上效率可以跟NV齐平，在推理上是完全没有什么问题的，然后成本还低百分之三十。那why not，对吧，那肯定用嘛。因为很多客户他进来他买的是TPM，他不是，他不是你买多少个GPU，对不对。所以这个是，这个是完全make sense的。只不过就是说，呃，我们所知道的，就是，呃，那个AMD你拿去做这种训练的话，呃，可能难度还是比较大，主要是一个精度的问题。不是效率的问题。模型这个精度一旦说偏差一点，这个debug起来那要命了，对吧。你没，没那功夫去跟你debug硬件的这种问题。对，然后，所以说其他的这种，比方说，呃，硅谷的各种这种，叫什么，新的芯片，这AWS的Trainium，然后什么这个，呃，Google的TPU，等等等等这些，或者是甚至一些ASIC，对吧。这些我觉得其实都是，都是make sense的，只不过相对来讲，它没有，还是，目前还是没有说GPU那么，那么general。它慢慢的起来，或者说占掉一定的这个市场份额，它需要一定的时间。当然我个人是觉得这个市场一定会被逐渐的被其他的这种芯片公司给吃掉一部分。因为NV的话属于是，我觉得现在还，还属于是一个顶峰的状态。你任何的这种事物它都是遵循一个发展规律的。 它不会一直站在顶，它一定是有起落，然后后面有竞争者，所以我是觉得，对，后面一定是 multi-city，甚至是异构硬件的这么一种状态。对，这个都是有可能。明白，明白。对，还有几个就是新云相关的问题啊，就是我理解就是北美可能像 Cohere 它可能跟 SBIR Meta 就出出去了，然后像那个 Nebius 的话，它其实也在尝试做这个，或者已经在做了吧，就是 token factory，在这块可能是你们今天对手是吧？对。我想理解的就是说，你们怎么评价这个 Nebius 这种目前在推理平台上的一些能力？然后我理解的话，理论上它这块的业务可能盈利，就是毛利可能会更高一点吧，相对于这个 GPU。那这一块的话，它是，我自己的假设是说，它可能会受益于说这个推理效率的这个提升啊。然后我就是想看看您怎么去评价它这块，它的这个这块的能力，以及您怎么看它这块业务的前景。对。对对，他们那个我们还是有一些了解的，因为就是也有一些那个相关的那个合作者，他们当时主要是收购了那个 Egan AI，是那个 MIT 韩松老师的学生创业做的那个公司，然后收购了那个团队以后开始去做的那个 token factory。然后 software 的话，我是觉得相比于六个月前肯定是做得更好一点，对吧？六个月前你看它可能那个 token OpenRouter 上它那个什么 availability 啊，然后各种数据都很难看，现在已经慢慢起来了一点。但就是说还是需要一点时间吧，跟相比于 Together 以及 Fireworks 这种积累得比较久的这种公司来讲，我觉得可能我们领先个，可能也就领先个三到六个月左右的这种时间吧。对，主要的区别是在于说…… 还是这种 infra 以及分布式系统层的一些这个 gap。因为这个逻辑是这样，就是你 serve 一个开源模型，你基本上拿那种开源的这种推理引擎，vLLM 或者其他进来你就跑起来了。但这些东西的话，它还是一个单节点、单个 worker 的这种形态。就像我刚才讲的，global KV cache，然后 DPP，甚至是包括各种 routing，以及这种根据 workload 去做优化的这种能力，这种 infra 层的能力，它确实不是说一招一夕你马上你开个 agent，开个什么一下就能搓出来的。它是需要时间去把整个 infra 给它 build 起来的。所以在这个维度上，我们还是领先了大概三到六个月的时间吧。但非常我觉得也是迟早的事情，这个东西本质上没有那么强的护城河，说实话。明白。对，我为什么我还关注他们这块业务呢？就是我其实担心的就是，像他们应该，包括 Core，他们还是有很多这个 H100 跟 H200 的卡嘛。那随着卡这个迭代呢，有一种说法就是说，因为这个卡变得更 obsolete 以后，它可能会被，就是它的租赁价格可能会没那么高。因为二六年这些 H 系列的卡，其实租赁价格还是蛮高的嘛，就每次这个人就才能这个价格提上去。但我但是从需求端我又理解就是说，其实它不能，就是说 H100、H200 有些大的这个租户不租了，那其实企业级的这种小客户是不是理论上它做推理还是有需求的？然后第二个呢，就是即使它不把这些卡租出去，它也可以用来做自己的这个 token factory 业务嘛。那所以我就是想有两个问题想问一下您，就是说因为你们可能也会有 H 系列的卡，就是说您觉得未来二七年，就是对这些 H 系列的卡的需求有没有减弱，还是有提升？ 是因为推理的需求上来以后，还是有很长的需求的。第二呢，就是说，先回答这个问题吧。对。嗯，我觉得我个人觉得 H 卡比较难，还是比较难。就是我觉得主要两个方面的原因。第一个的话是，首先这种 frontier models，它的调用量一直会占据大部分、大头。那这些 frontier 的 open source model，它基本上只能 serve 在 B 卡上，你才能有足够大的收益。这个是先天的结构性你就有区别，因为你那个 H 卡它支持不了那个 IP form，它最多只能进入量化到 IP8，它那个 TNV 都不支持那个 IPP。嗯，这个是最大的一个 gap，在技术上。然后呢，第二个就是，你基于第一点，你的 H 卡你只能去 serve 一些相对来讲不那么主流的一些这种我们叫长尾的模型。长尾模型比方说包括 Qwen 3.5，然后什么这个 Mistral，当然 Mistral 最近也发新模型了。这些模型相对来讲，它调用量可能，数量占了百分之七八十，但是调用量只在所有的模型里面占有百分之二十。所以呢，它很难说撑得起来那个量。所以现在大部分人拿 H100或者 H200来做什么呢？他去做一些实验性的这种 training，或者说验证性的这种工作，他会放到上面去做。这个东西它是跟你的这个叫什么卡的这个类别没有太大的关系。它比方说验证一个新的模型结构，对吧？我今天把 Transformer 给改了，我换一种方法去做这个模型，我看一下 training 的这个效果，那这玩意我可能不需要用最新的卡。对，就 H 卡就够了。对，是这么一个情况。 啊，明白明白。因为之前就十一月份的时候，其实那个 Anthropic 不就是说没跟 SpexS 的好像几万张 H 卡续约吗？对，对。那个其实，我之前以为是 training，它那 H 卡是用来 training，它实际上并不是，是吗？它也是做就是您说的，就是 Anthropic 做 Spex 那 H 卡，它也是做这种您说的事业性的一些训练吗，还是？呃，我估计应该是的，因为现在好的卡可能都……就是说最 frontier 的这种模型，它肯定是 serve 在 B 卡上，这一点毫无疑问。对。OK，OK，明白明白。H 卡只能拿去 serve 一些相对来讲没那么 popular 的模型拿来用。嗯嗯嗯，明白明白，了解。OK。然后最后一个问题啊，就是您看看能不能就是回答还是不回答，就是因为就是 JM 5.5 可能就是大家都说快出来了嘛。一般我理解就是说它上架前可能会先跟你们这种推理平台可能先去做一些适配啊这类的。对对，就是有没有看到说 5.5 有没有做这个流程？这 5.4 不是才刚刚 open source 吗？这个还没有。我觉得这个确实，这个其实是一个 infra provider 它那个 partnership 的问题，对吧？就是你跟模型厂商之间的关系到底铁到什么程度。就是跟 JM 的，他们那个合作肯定是有的，但是呢，他们现在基本上都不会开放权重。就是说至少在模型出来的第一个月或者是头两周，他不会开放权重给那个模型厂商。他可能会开放权重给那个开源的一些社区去做提前做适配，然后做这个 day zero 的这种 support 之类，然后……这种他们可能会有。但是呢，我们这种 token factory 它是不给的，对。 OK，明白明白，了解。然后最后就是，之前听说就是是不是你们跟TV关系会比较好，然后…… 这个 Fireworks 可能跟 MiniMax 的关系会比较好是吧，是是是可以这么理解吗？</p>
+<p>其实没差别说实话，其实这个我们跟 MiniMax 关系也还可以，都是都是客户嘛，就 Kimi 跟 MiniMax 都是我们客户，当然我知道也都是 Fireworks 的客户。就是因为这个东西本质上还是说一个一个商业合作的关系，不存在说谁跟谁关系好好，谁跟谁跟谁关系不好，有需求就有关系对吧。</p>
+<p>嗯嗯嗯嗯，了解了解。哎，你你有没有看到就是说 M4 发了以后它这个需求怎么样？</p>
+<p>呃，M4 发了以后好像还可以，但是还是比不上 4.1 Flash，这个可能主要还是成本跟那个呃模型能力的一个一个一个一个均衡吧，就这个还是用户去用脚投票的。</p>
+<p>嗯嗯嗯嗯，明白明白，了解了解。呃好呀，那那感觉今天我们就聊差不多，可能后面就是关于那个 EP 或者 Global KV Cache 可能这偏技术的我们可能再约个时间再深入的去聊一聊吧，对，OK，好呀，好，谢谢您，好，感谢。</p>
+<p>嗯，好的，嗯，拜拜。</p>
+<p>拜拜。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

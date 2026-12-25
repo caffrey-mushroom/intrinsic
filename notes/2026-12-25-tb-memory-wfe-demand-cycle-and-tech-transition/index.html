@@ -1,0 +1,328 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.25 | TB | Memory | Memory WFE Demand Cycle and Tech Transition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.25 | TB | Memory | Memory WFE Demand Cycle and Tech Transition</h1>
+<p class="orig">原标题：Memory Industry Vendor Channel – Technology Transition, Memory Expansion Progress &amp; Cycle Analysis (Conducted in Japanese)</p>
+<p class="tags">#memory #semicap #dram #nand #hbm</p>
+<p class="meta">Third Bridge · 2026-12-25</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>东京电子（TEL）内存技术专家预计全球 DRAM WFE 需求在 2027 年与 2028 年将保持约 40% 的同比高增长，2029 年起增速回落至约 10%；NAND WFE 需求 2027-2028 年预计增长 30%-40%，2029 年起趋于持平，且整体 NAND WFE 体量约为 DRAM 的四分之一。</li>
+<li>受洁净室施工延误及 Nvidia AI 研发节奏放缓影响，近 3-6 个月来最先进 DRAM 与 NAND 的 WFE 增速预期略有下修，但总需求仍大于供给；同时受部分 CSP 现金流承压及 AI 投资回报模式尚未完全跑通影响，市场对未来资本开支持续性的担忧有所升温。</li>
+<li>供需格局方面，专家认为 2027 年内存供需缺口将最为严峻，2028 年新厂放量后供需趋于平衡但仍无大幅下行风险；尽管消费级 PC 与手机端因前期过度备货导致现货价格提前回落且存在一定重复下单，但企业级与 HBM 仍受长期合约强力支撑。</li>
+<li>产能与比特产出方面，预计 2027 年 DRAM 与 NAND 晶圆产能增长约 20%，2028-2029 年 DRAM 比特产出增速或达 30%；由于 HBM 芯片面积大、比特密度低且高速 NAND 同样牺牲存储密度，未来整体比特增长幅度受限于晶圆消耗。</li>
+<li>设备交付风险上，半导体设备厂商传统上不与存储厂商签署具有约束力的长期锁量协议，一旦下游需求在 2028-2029 年反转，设备商面临客户直接取消或推迟装机的脆弱性风险，未来 AMAT 与 Lam Research 等或考虑引入约 20% 的取消违约金机制。</li>
+<li>技术演进上，DRAM 向 1-delta 制程推进主要推升 EUV 光刻、深孔刻蚀与薄膜沉积精度及单机 ASP（清洗环节虽占工序数 20%-25% 但设备单价低、占 WFE 比重不足 10%）；4F2 结构主要利好键合与金属布线设备；3D NAND 向 400 层以上（3-4 Tier）演进推动深层沉积与基于长江存储 Xtacking 架构的混合键合成为标配，三星与 SK hynix 亦已获得 YMTC 专利授权准备导入。</li>
+<li>中国市场方面，受中芯国际、长鑫存储及长江存储扩产规划驱动，中国内存 WFE 增速显著高于全球平均水平；尽管出口管制已收紧至逻辑 28nm、DRAM 约 27nm（实际 14/20nm 亦受限）及 NAND 128 层，本土设备商（中微、北方华创、盛美等）在优先采购政策下加速成长，但在长期稳定量产能力上仍落后日本厂商，且 2029 年中国产能扩张存在引发全球过剩的潜在风险。</li>
+</ol></section>
+<div class="body">
+<p>アナリスト主導 • 21 Dec 2026</p>
+<p>Companies: A005930 KR, AMAT US, NVDA US, MU US, LRCX US</p>
+<p><b>エキスパート</b> Memory Technology Project Leader at Tokyo Electron Ltd</p>
+<p><b>Charlie Peng (CP)</b> — Third Bridge Sector Analyst</p>
+<h3>Agenda</h3>
+<ul><li>メモリWFE (wafer fab equipment) 需要の見通しとサイクルチェック</li><li>4Fスクエア、1-デルタDRAM、400層以上の3D NANDに焦点を当てた、先進的なメモリ技術の開発動向</li><li>中国のメモリ装置市場と現地での競争状況</li></ul>
+<h3>Key Insights</h3>
+<ul><li>メモリWFE市場は、DRAM向けは2027年・2028年とも約40%成長し、2029年以降は10%程度成長する予想。NAND向けは2027-28年に30-40%成長し、2029年以降はフラットと見込まれる</li><li>クリーンルーム及びNVIDIAのAIの開発遅延により、DRAM・NAND向けWFE需要の成長率予想は3-6ヶ月前比で下方修正されている</li><li>DRAM・NANDの生産能力は2027年に20%増える予想で、DRAMは2028年・2029年に30%のビット成長が見込まれる</li><li>装置メーカーは、従来、メモリーメーカーと長期契約を結ばず、顧客のキャンセルに弱い立場にあるため、2028-29年にキャンセルリスクがある</li></ul>
+<h3>Introduction</h3>
+<p><b>CP</b>: Third Bridgeのインタビューにご参加いただき誠にありがとうございます。インタビューの司会を務めます、Charlie Pengと申します。本日のインタビューテーマはメモリ業界ベンダーチャネル – 技術移行、メモリ拡張の進捗、及びサイクル分析、東京エレクトロン株式会社 メモリ技術 プロジェクトリーダーの[エキスパート]さんをお迎えしております。本日はよろしくお願いいたします。</p>
+<p>インタビューを開始する前に、次の声明に「私は同意します」または「私は同意しません」とお答えください。「私は、MNPI、未公表の重要事実の定義を理解し、本インタビューでMNPI及びその他機密情報を開示しないことに同意します」。</p>
+<p><b>エキスパート</b>: はい、同意します。</p>
+<p><b>CP</b> [00:00:57]: ご経歴についてお話しいただけますか。</p>
+<p><b>エキスパート</b> [00:00:57]: 東芝とマイクロンでメモリのエンジニアとして働いた後、2020年からは東京エレクトロンで、メモリテクノロジープロジェクトのリーダーを務めております。</p>
+<h3>Questions</h3>
+<h3>00:01:25] マイクロンの2027年Q1決算説明会によると、2028年まではかなりメモリ供給不足が続くということですが、2027年下期から2028年にかけて新工場も生産開始する中、供給過剰のリスクが顕在化する懸念を一部の市場関係者が持っています。この点についてどのようにお考えですか。</h3>
+<p><b>エキスパート</b> [00:01:25]: 確かに工場がたくさん建つんですけど、それでも今の需要はそれを上回っているので、少なくとも2027年は大丈夫です。2028年になると少しバランスが取れ始めてはくると思うんですけれども、それでも依然需要のほうが大きい状況ですので、大幅なダウンサイドはないと思っています。</p>
+<h3>00:02:44] 直近では、NANDだけではなくDRAMのスポット価格が下落し始めることも一部の市場関係者が懸念しています。それに対して、HBM [high-bandwidth memory]は2027-30年頃までを見据えた長期的な供給契約が結ばれているという情報があります。DRAMとNAND、それぞれのサイクル感はどのように捉えるべきでしょうか。</h3>
+<p><b>エキスパート</b> [00:02:44]: 確かにスポット価格が下がり始めているのは想定よりも早かったという印象なんですけれども、大半のものは長期契約で売買が決まっていますし、大口顧客に関しては、非常に需要はタイトな状況です。ただ、コンシューマー向けのものに関しては一時期すごく足りなくなったものですから、消費者の皆さんがいっぱい買い過ぎてしまって、パソコンやスマホが、また台数が少なくなっているものですから、その辺でスポットとしてはだぶつき感が出始めているのは確かだと思います。</p>
+<p><b>CP</b> [00:04:09]: コロナ禍が明けた頃の3-4年前は、結構ダブルブッキングがありましたが、足元では先端メモリのダブルブッキングが起こる懸念はありますか。</p>
+<p><b>エキスパート</b> [00:04:09]: ありますね、ダブルブッキングは。なのでいつキャンセルされるか分からないという心配はあるんですけど、それでも心配がなくなるぐらい今は需要が高いので、多少のダブルブッキングはありながらも大きく崩れることはないと思っています。</p>
+<h3>00:05:00] 2026年11月の米国中間選挙以降、米国データセンターの建設やプランニングが遅れている旨のニュースを耳にしますが、装置メーカーの視点から、ファウンドリーやメモリへの投資が影響されたり、クライアントの需要に不透明感が出てくるリスクをどのように捉えればよいでしょうか。</h3>
+<p><b>エキスパート</b> [00:05:00]: 民主党政権がデータセンターの建設に対して抑制的になっているのは確かで、そこは1つ心配要因です。ただ、それをやめてしまうとアメリカとしては中国に抜かれるだけですので、やめることはできないと思っているんですね。なので電力の問題とかもあるんですけれども、AIの開発が止まることはないと思っています。</p>
+<h3>00:06:20] 装置メーカーの決算説明会では、一番のドライバーとしてデータセンターに関連する先端メモリ需要がよく挙げられています。米国に300ギガワット以上のデータセンターを建設する計画を耳にしたのですが、1ギガワット当たりのデータセンター向けの半導体の製造に必要な設備投資について教えていただけますか。</h3>
+<p><b>エキスパート</b> [00:06:20]: 私はそこまでは把握できていないです。</p>
+<h3>00:07:08] 一般的に、半導体装置メーカー、メモリメーカー、そしてファウンドリーは、フォーキャストをもらった上で業績予想を出すと理解しています。これを踏まえて、2026-28年のメモリ関連のWFE [wafer fab equipment]需要の成長率をどのようにみていますか。DRAMやNANDの領域でどのくらい成長するでしょうか。</h3>
+<p><b>エキスパート</b> [00:07:08]: DRAMに関しては、2026年と比べて、2027年、2028年は40%ぐらい、ずっと上がっていきますね。ただ、2028年以降は少し成長率が収まって、10%ぐらいになると思っています。これから数年間でDRAMの工場がたくさん建つので、そこまでは大きなWFEの伸びがあります。ただ、NANDはそこまで伸びないですけどね。NANDは今あまり大きな工場の建設予定がないので。それでも2023年あたりがひどかったのもあって、全体的にはNANDはDRAMの4分の1ぐらいのWFEだとみています。</p>
+<p><b>CP</b> [00:07:08]: DRAMの2027年の前年比の成長率は40%、 2028年の前年比の成長率も40%で、それ以降は10%程度に収まっていくということですが、NANDの成長率はいかがでしょうか。</p>
+<p><b>エキスパート</b> [00:07:08]: NAND自身もパーセントで言うと、30%とか40%ぐらいは伸びていくと思います。</p>
+<p><b>CP</b> [00:07:08]: 2027年の成長率ですか。</p>
+<p><b>エキスパート</b> [00:07:08]: 2027年、2028年ぐらいまでは。</p>
+<p><b>CP</b> [00:07:08]: 2029年以降は10%程度になりますか。</p>
+<p><b>エキスパート</b> [00:07:08]: そうですね。10%、ほぼフラットみたいな感じですかね。</p>
+<p><b>CP</b> [00:07:08]: 2023年や2024年にコロナ特需の終了で市場が下方修正された時期もあったことから、フォーキャストの保証はできないかとは思いますが、現時点ではこの成長率が見込まれているという理解でよいですか。</p>
+<p><b>エキスパート</b> [00:07:08]: いいです。</p>
+<h3>00:10:19] HBMやeSSD [enterprise solid-state drive]を含む、最先端のDRAM・NAND向けのWFE需要の成長率は、直近3-6ヶ月で加速・減速するなどの変化はみられましたか。</h3>
+<p><b>エキスパート</b> [00:10:19]: 3ヶ月、6ヶ月前に比べると、ちょっと成長率の予想は下がってきているのは確かだとは思います。ちょっと下方修正が入ってきている感じはしますけれども、それでも需要のほうが大きいことには変わりないので、大幅な下方修正ではないですけど。</p>
+<p><b>CP</b> [00:10:19]: 下方修正された理由は何ですか。単純に設備投資が後回しにされたのか、それとも需要が弱まっているのでしょうか。</p>
+<p><b>エキスパート</b> [00:10:19]: 色んな要素があると思うんですけど、そもそも最初はクリーンルームをつくる建設業者のスケジュールが間に合わないことから始まると思うんですよね。あとNVIDIAのジェンスン・フアンさんのトラブルもあって、結局NVIDIAがどう考えるかというところでこの業界は大きく決まるので、NVIDIA自身の内部の問題がAIの開発の遅れを少し招くことにはなると思うんです。それが少し世の中のスピード感の遅れをもたらしている気がします。</p>
+<h3>00:12:41] AI ASIC [application-specific-integrated circuit]に関しては、GoogleのTPU [Tensor Processing Unit]やAmazonのチップもこの2-3ヶ月でかなり需要が高まっていると理解しています。AI ASICとAI TPUの需要に違いや変化はありましたか。</h3>
+<p><b>エキスパート</b> [00:12:41]: そこへの需要と期待は変わっていないと思います。ただ、Amazonのキャッシュがかなり減ってきているので、Googleも含めて、皆さん開発したいという気持ちはあるんだけど、それにお金がどれだけ付いてくるかという不安は最近大きくなってきているところですね。AIは投資しただけの回収するモデルがあまり立っていないと思うんです。なので、みんな投資の回収を考えないまま技術の開発だけで突っ走っているので、お金が尽きるとできなくなるというのは大きな問題点ですね。お金のある人はできるんでしょうけど、脱落するところは出てくるかもしれない。回収するモデルをつくれなければ。</p>
+<h3>00:14:45] AIサーバーの需要はかなり堅調に推移していますが、WFE装置の需要のうち、AIサーバー向けの需要はどのくらいを占めているのでしょうか。</h3>
+<p><b>エキスパート</b> [00:14:45]: 詳しい数字は持っていないですけど、殆どAI関連ですよね、今。</p>
+<h3>00:15:35] 装置メーカー各社は、メモリメーカー側の需要拡大に伴い、生産能力を増強していると思います。2026-29年にかけて、DRAMとNANDの生産能力はそれぞれどのくらい成長していくとみていますか。</h3>
+<p><b>エキスパート</b> [00:15:35]: 生産能力としては、ビットで言うとDRAMもNANDも20%ぐらい。ただ、これからも20%ぐらいしかアウトプットの上昇は出ないんですよね。それぐらいですね。</p>
+<p><b>CP</b> [00:15:35]: これは2027年だけの話ですか。2029年に向けてはいかがでしょうか。</p>
+<p><b>エキスパート</b> [00:15:35]: 2028年、2029年に関しては、DRAMに関しては30%ぐらい出るかもしれないですけど、その後は頑張っても20%ぐらいですね。</p>
+<h3>00:17:15] DRAMの2027年と2028年の設備投資は40%で成長して、2029年からは10%程度に収まり、NANDは2年間は30-40%成長した後、フラットになるというお話がありました。これはDRAMのビットの成長率と合わないように思うのですが、その背景をご説明いただけますか。</h3>
+<p><b>エキスパート</b> [00:17:15]: HBMとかはかなりビットデンシティが低いんですよね。ダイの大きさが大きいものですから、HBMにどんどんウエハーが回っていくと、ビットの伸びとしては小さくなるというのが背景です。NANDも結局ビットをどんどん増やすことよりも高速化させるほうが重要になってきますので、高速に対応したNANDはビットデンシティが下がる傾向にありますから、そういうものの比重が増えていって、結局トータルでビットの伸長率は20%ぐらいになると思います。</p>
+<h3>00:18:47] 設備投資とメモリビット数の成長感についてお話しいただきました。2026年はかなり供給不足といわれていますが、2027-29年にかけて、需給ギャップはどのように変化していくと予想していますか。</h3>
+<p><b>エキスパート</b> [00:18:47]: 需給ギャップは来年が一番厳しくて、その後は緩和していくと思います。</p>
+<p><b>CP</b> [00:18:47]: 設備投資が40%伸びる中でも、2027年のギャップが一番シビアということですね。</p>
+<p><b>エキスパート</b> [00:18:47]: そうですね。来年は工場がどんどん立ち上がってくる状況ですので、まだビットとしてはあまり出てこない。2028年になるとだいぶ出てくると思うんですけど、そういう状況ですね。</p>
+<p><b>CP</b> [00:18:47]: 投資の成長率のピークは2027年で、2028年からは設備投資は鈍化していくと理解してよいですか。</p>
+<p><b>エキスパート</b> [00:18:47]: そうですね。その辺からは今までのような勢いではいかないかもしれないですね。</p>
+<h3>00:20:34] 現時点では、北米のCSP [cloud service provider]はHBMの長期供給契約を結んでいると思います。2028年まではかなり高い成長率が続く見立てがある中、仮に2027年に入って市場が激変して、需要が大幅に下方修正された場合、装置メーカーはどのように対応するのでしょうか。</h3>
+<p><b>エキスパート</b> [00:20:34]: 結構装置メーカーはその辺が弱くて、お客さんが「キャンセル」と言ったら、キャンセルなんですよね。そういうことは何度も起きました。今は工場自身をどんどんつくっているので、工場ができても、結局「装置の搬入は後でいい」と言われるケースはありますので、2028年、2029年はキャンセルが心配な状況ではあります。</p>
+<p><b>CP</b> [00:20:34]: 一般的に、装置メーカーとメモリメーカーの長期契約はありますか。例えば、2-3年の間、定められた装置数を必ず受け取る契約はありますか。</p>
+<p><b>エキスパート</b> [00:20:34]: 今まではなかったんですね。長期契約はないんですけど、メモリメーカーさんも我々の装置の取り合いになっているので「約束するから提供してほしい」という声は聞きます。ただ、長期契約までには至っていないと思いますね。</p>
+<p><b>CP</b> [00:20:34]: 今後2-3年のフォーキャストをもとに装置の増産計画を立てていると思いますが、需要が見立てを下回った場合、装置メーカーはどのように対応するのでしょうか。キャンセルになるのか、それとも前受け金だけを受け取るのでしょうか。</p>
+<p><b>エキスパート</b> [00:20:34]: キャンセルだと思います。</p>
+<p><b>CP</b> [00:20:34]: その場合、違約金や前受け金を受け取ることはありますか。</p>
+<p><b>エキスパート</b> [00:20:34]: そこは分からないですね。これからはそういうのを付けてもいいと思います。キャンセルをするんだったら、ちゃんと20%は払ってくださいねとか。AMATやLamさんはそういうことをやるかもしれないですけどね。</p>
+<p><b>CP</b> [00:24:19]: 2027年は需給ギャップが大きいということでリスクはあまりないと思いますが、2028年に入って、いつ頃からリスクが出てくると思われますか。</p>
+<p><b>エキスパート</b> [00:24:19]: 難しいですね。今は、でも非常に引き合いが強いので、あまり心配はしていないんですけど。2027年は心配していないです。ただ、2028年は何が起きるか分からない。</p>
+<p><b>CP</b> [00:24:19]: 2027年は心配がなく、2028年に入ってから懸念が出てくるということで、引き合いを見た場合、装置メーカーは2030年まで引き合いがある状態なのでしょうか。</p>
+<p><b>エキスパート</b> [00:24:19]: 分からないですね。ただ、そこまでは約束していないと思います、2030年までは。</p>
+<h3>00:26:11] 日本・欧米の装置メーカー各社は増産計画を立てていると思います。設備投資により、半導体製造装置のキャパはどのくらい増えるとみていますか。</h3>
+<p><b>エキスパート</b> [00:26:11]: そこもあまり製造と、キャパも大きくする計画はそんなにないんですよね。引き合いは強いんですけど。Lamさん、AMATさんもそんなに自分たちの工場を大きくする計画になっていないので、いかに装置を限られた状況で速くつくるかということになりますかね。</p>
+<h3>00:27:21] コーターデベロッパー、クリーニング、デポジション、成膜など、幾つかの工程があると思いますが、WFEの需要が2028年まで30-40%で成長する中、どの工程・装置タイプで一番成長が見られるとお考えですか。</h3>
+<p><b>エキスパート</b> [00:27:21]: これから配線工程が増えていくので、バックエンドの層間膜とメタル配線をつくるところの需要が大きくなってきますね。</p>
+<p><b>CP</b> [00:27:21]: エッチング、成膜、デポジションだけで見た場合、どのくらいの成長率を見込んでいますか。30-40%の成長率を下回る、それとも上回るでしょうか。</p>
+<p><b>エキスパート</b> [00:27:21]: それぐらいじゃないですかね。30-40%ぐらい。</p>
+<h3>00:28:51] 4Fスクエアなど、中国メーカーが成功した技術が市場で大きな話題になっていると思います。メーカーの視点から、4Fスクエアはどのくらいメモリ業界の競争環境に影響するとお考えですか。</h3>
+<p><b>エキスパート</b> [00:28:51]: あまり大きな影響はないと思うんですよね。つくり方もそんなに変わらないので。ただ、フィーチャーサイズが大きくできますから、緩くした中で、もう少し微細化、3世代ぐらいできる延命措置にはなり得ますけれども、市場が大きくそれで変わったり、工程が変わって、この装置が要るとか、この装置が要らないとか、あまり大きな変化は起きないと思っています。</p>
+<h3>00:30:12] 今は6Fスクエア構造だと思いますが、6Fから4F構造への移行は、装置需要に影響するのでしょうか。エッチング、成膜、コーターデベロッパーなどの工程で、必要とされる装置数が増えるものと必要とされなくなる装置についてお話しいただけますか。</h3>
+<p><b>エキスパート</b> [00:30:12]: 必要とされるのはボンディングと、配線が増えるので、そのあたりの装置ですね。必要とされなくなるというのはあまりないと思いますけど。今までと同じものがほぼ使われるとは思って。</p>
+<p><b>CP</b> [00:30:12]: 6Fから4Fに移行しても、工程数に変化はなく、その中でボンディングや配線に関わる工程の装置需要は更に成長すると理解してよいですか。</p>
+<p><b>エキスパート</b> [00:30:12]: いいです。</p>
+<p><b>CP</b> [00:31:37]: 4F構造の量産はいつ頃になると思われますか。</p>
+<p><b>エキスパート</b> [00:31:37]: 近いと思いますよ。中国の動きがよく分からないですけど、彼らの言うことが本当なら、来年には出てきますかね。</p>
+<h3>00:32:04] DRAMの世代は1-アルファから1-ベータ、そしてこれから1-デルタの構造になっていくと思いますが、半導体製造装置に対する需要やニーズはどのように変化していくとお考えですか。</h3>
+<p><b>エキスパート</b> [00:32:04]: EUVの需要が高まっていますね、リソグラフィの。だからそこは明確です。</p>
+<p><b>CP</b> [00:32:04]: コーターデベロッパー、クリーニング、デポジション、エッチング、ボンディングなどのうち、一番影響を受ける工程はありますか。</p>
+<p><b>エキスパート</b> [00:32:04]: 一番はリソグラフィで、その後は基本は同じで、要はエッチングがより難しくなるので、成膜ですけど、より小さくなるので、成膜とエッチングに関する要求度は上がりますね。ただ、同じ装置で、より深く掘ったり、深く成膜したりということであって、工程が増えたり減ったりということではないです。それぞれの装置に対する要求度が上がっていく。</p>
+<p><b>CP</b> [00:32:04]: 1-アルファから1-ベータ、そして将来的に1-デルタになる中で、工程や装置自体に特に変化はなく、単純に露光装置のレイヤー数が増加して、エッチングや成膜の精度が高まるという理解でよいですか。</p>
+<p><b>エキスパート</b> [00:32:04]: いいです。</p>
+<h3>00:34:25] 成膜やエッチング工程の難易度が高まると理解しているのですが、工程数などに変化はありますか。工程数や難易度がどの程度変化しているのか、定量的もしくは定性的にお話しいただけますか。</h3>
+<p><b>エキスパート</b> [00:34:25]: 工程数はそんなに変わらないはずなんですよね。それぞれの工程の難易度が上がっていく状況になります。</p>
+<h3>00:35:14] 例えば、1-アルファから1-ベータ、1-デルタに移行する時に、装置メーカーから見て、装置の平均単価の変化、もしくはオプションモジュールを追加する必要は出てくるのでしょうか。</h3>
+<p><b>エキスパート</b> [00:35:14]: もちろん世代が変わるごとに単価を上げる交渉はしていますけどね。</p>
+<p><b>CP</b> [00:35:14]: 必ずしも世代ごとに装置単価が上がっていくわけではないということですか。</p>
+<p><b>エキスパート</b> [00:35:14]: 装置の単価は色んな機能が追加されていきますので、上がっていきますよ。</p>
+<p><b>CP</b> [00:35:14]: 何パーセントくらい上がっているのでしょうか。</p>
+<p><b>エキスパート</b> [00:35:14]: そこはコメントできないです。</p>
+<p><b>CP</b> [00:35:14]: デポジション、エッチング、クリーニングを含むすべての工程において、ノードの世代が変わるたびに装置単価が上がっていくと理解してよいですか。</p>
+<p><b>エキスパート</b> [00:35:14]: はい。</p>
+<h3>00:37:05] 中国のYMTCだけではなく、韓国、欧米、日本の各メモリメーカーは400層の3D NANDを開発していると思います。現在は200層かと思いますが、200層から400層への多層化に伴い、生産プロセスに変化はあるのでしょうか。</h3>
+<p><b>エキスパート</b> [00:37:05]: Tierの分割と表現していますけど、今の200層に関しては2 Tierでいいんですが、400になると、当然3 Tierか4 Tierでつくらなきゃいけなくなると思います。</p>
+<p><b>CP</b> [00:37:05]: Tier数の変化に伴い、装置の要求精度や需要はどのように変化しているのでしょうか。</p>
+<p><b>エキスパート</b> [00:37:05]: 一番要求が高いのは成膜ですね。エッチングはTierごとに分けてやるんですけど、成膜はどれだけ深くなっても1回でやるので、より深いところまで成膜する技術の要求度が高まっています。</p>
+<p><b>CP</b> [00:37:05]: ボンディングやコーターデベロッパーはいかがでしょうか。</p>
+<p><b>エキスパート</b> [00:37:05]: ボンディングは必ず皆さん使うので、そこに対する需要は大きいです。ただ、NANDはコーターデベロッパーへの要求度はあまりないですね。</p>
+<h3>00:39:31] 中国が開発したXtackingという技術が話題になっていると思いますが、装置メーカーから見て、この技術はどのようなものなのでしょうか。ハイブリッドボンディングが必要になると理解していますが、これはXtackingでどのように使用されるのでしょうか。</h3>
+<p><b>エキスパート</b> [00:39:31]: Xtackingは、メモリセルとCMOSを別々につくって貼り合わせる技術のことをいっていて、貼り合わせるやり方がハイブリッドボンディングです。なので全てのNANDは、これからハイブリッドボンディングでCMOSとメモリアレイを接続させるものになっていくはずです。</p>
+<p><b>CP</b> [00:40:32]: この技術は、韓国のSamsungとSKハイニックスがYMTCからライセンスをもらっている形です。今までは韓国勢の2社が技術的にリードしていると理解していたのですが、なぜ中国のYMTCのライセンスが必要になったのでしょうか。また、メーカー装置側に影響が出ると思われますか。</p>
+<p><b>エキスパート</b> [00:40:32]: 韓国勢は貼り合わせるということを考えていなかったと思うんですよね。YMTCがやってきたので、それを真似してみるとすごく性能が上がったので、やらざるを得ないという状況です。</p>
+<p><b>CP</b> [00:40:32]: 韓国勢はXtackingを既に使っているのでしょうか。</p>
+<p><b>エキスパート</b> [00:40:32]: まだ使っていないですよ、韓国勢は。これからYMTCのライセンスを使ってやるということですね。</p>
+<h3>00:42:21] ハイブリッドボンディングは400層になったら必ず使われるようになるのか、それとも代替技術はあるのでしょうか。特に2026年下期に入ってからXtackingとハイブリッドボンディングがかなり話題になっていますが、これは技術的な開発や装置採用で変化があったから採用されるようになったのでしょうか。</h3>
+<p><b>エキスパート</b> [00:42:21]: Xtackingを試してみるとすごく性能が上がったというところでだと思いますね。ということが分かったということだと思います。</p>
+<p><b>CP</b> [00:43:25]: Xtackingやハイブリッドボンディングはいつ頃から採用されると思われますか。</p>
+<p><b>エキスパート</b> [00:43:25]: もうすぐできますよ。韓国勢から。</p>
+<p><b>CP</b> [00:43:25]: 400層になってからですか。</p>
+<p><b>エキスパート</b> [00:43:25]: 400層よりも前に出てくると思います。</p>
+<p><b>CP</b> [00:43:25]: 例えば、300層の段階でハイブリッドボンディングが導入されるということでしょうか。</p>
+<p><b>エキスパート</b> [00:43:25]: と思いますね。分からないですけど。400層超えるか。でも超えない前で出てくると思いますけど。キオクシアは出していますので。</p>
+<h3>00:44:20] コーターデベロッパー、エッチング、成膜、クリーニング、ボンディングなどの工程別、もしくは装置別で見た場合の、DRAM向けのWFE装置の成長率についてお話しいただけますか。</h3>
+<p><b>エキスパート</b> [00:44:20]: ちょっと難しいですね、それは。リソが一番大きいのは確かですよ。リソとエッチャーが大きい。</p>
+<p><b>CP</b> [00:44:20]: クリーニングはいかがでしょうか。</p>
+<p><b>エキスパート</b> [00:44:20]: あまり変わらないんですよね、クリーニングって。あまり大きくは伸びないですね、クリーニングは。</p>
+<p><b>CP</b> [00:44:20]: 1-アルファから1-デルタへの移行やHBMの特需があっても、洗浄に関する装置需要は変化していないという理解でいいですか。</p>
+<p><b>エキスパート</b> [00:44:20]: はい。</p>
+<p><b>CP</b> [00:44:20]: その技術的、もしくは生産面での背景についてお話しいただけますか。微細化やノードの移行に伴って、各工程の需要が上がっていくと理解していたのですが、洗浄では変化がない理由は何でしょうか。</p>
+<p><b>エキスパート</b> [00:44:20]: 技術としては高まっているんでしょうけど、洗浄、クリーニング装置は安いんですよね。安いので、あまり伸びても大きく伸びたように見えない。工程数としては多いんですが、そもそも洗浄自身で20-25%ぐらいの工程数があるんですけど、それでもWFEの中で10%もないぐらいじゃないですか、洗浄って。だから洗浄装置の単価の安さですかね。</p>
+<p><b>CP</b> [00:44:20]: 各工程のWFE装置の一般的な価格に関して言及していただけますか。</p>
+<p><b>エキスパート</b> [00:44:20]: そこは色々各社さん違うので、言及はできないですけどね。</p>
+<h3>00:47:14] 中国ではメモリの国産化がかなり進んでおり、特にSMIC、Hua Hong、CXMT、YMTCなどの生産能力が拡大していると思います。日本の装置メーカーの視点で、中国におけるメモリのWFE市場は、2026-28年にかけて、どのようなスピードで成長していくとみていますか。</h3>
+<p><b>エキスパート</b> [00:47:14]: 中国の市場自身はどんどん大きくなって、30、40を超える大きさだと思うんですけど、日本メーカーとしては規制があるのでなかなか伸びないので、その分中国メーカーが大きくなるのは仕方がないと思っています。</p>
+<p><b>CP</b> [00:47:14]: グローバルで見た場合、DRAM向けのWFE需要は2028年に向けて40%、NAND向けは30-40%で成長するというお話がありましたが、中国市場に絞った場合、メモリ向けのWFE装置の成長率はこれを上回る・下回るとみていますか。</p>
+<p><b>エキスパート</b> [00:47:14]: それよりも全然上ですよ。</p>
+<p><b>CP</b> [00:47:14]: その背景と、一番成長している領域に関して詳しくお話しいただけますか。</p>
+<p><b>エキスパート</b> [00:47:14]: 中国がそういう計画をしているから、生産能力の増強に関しては他の会社よりも全然上。</p>
+<h3>00:49:30] 輸出規制のお話が出ましたが、中国はEUV [extreme ultraviolet]の領域に入れないため、中国市場が成長しているところはEUV以外だと理解していますが、日本メーカーは影響を受けているのでしょうか。最先端領域ではないため、輸出規制に当てはまらないと思うのですが、いかがでしょうか。</h3>
+<p><b>エキスパート</b> [00:49:30]: でも輸出規制対象はすごい緩いんですよ。ロジックで言うと28ナノですし、DRAMでいっても27ナノぐらいか、NANDでも128層でしょう。だからそんな規制よりも全然上の技術開発をしているので、別にEUV、EUVは7ナノとかその辺で使うと思うんですけど、14ナノとか20ナノぐらいのものに関しては既に規制対象になっているので、そこでさえも売れない。</p>
+<p><b>CP</b> [00:49:30]: 中国のメモリメーカー向けのWFE需要の成長率は、先端品に集中しているのでしょうか。</p>
+<p><b>エキスパート</b> [00:49:30]: 全部なんですよね。先端品もあれば、先端品じゃないところもあるし。</p>
+<h3>00:51:43] 中国市場ではローカルメーカーが優先的に採用されているのでしょうか。</h3>
+<p><b>エキスパート</b> [00:51:43]: ローカルメーカー優先ですね。</p>
+<p><b>CP</b> [00:51:43]: 中国市場における日本や欧米メーカーの売上はまだ高く、30-40%の比率を占めていると思います。中国の国産メーカーを採用する動きはどこまで進んでいるのでしょうか。</p>
+<p><b>エキスパート</b> [00:51:43]: そこは私も分からないので私も知りたいぐらいです。</p>
+<h3>00:52:49] 直近1-2年で中国メーカーからの引き合いや受注の勢いに変化はありますか。</h3>
+<p><b>エキスパート</b> [00:52:49]: 中国の動きはよく分からないのが正直なところです。中国の動きは知っている人は知っているんでしょうけど、あまりそれが共有化されないので、会社の中で。私には分からないですね。</p>
+<h3>00:53:36] AMEC、NAURA、ACM Researchなど、中国でリードしているローカルメーカーと日本メーカーを比べた場合、どのくらいの技術的な違いがありますか。</h3>
+<p><b>エキスパート</b> [00:53:36]: 長期の安定稼働という面では、まだまだ日本のほうが上だと思うんですよね。本当にそれぐらいだと思います、安定稼働。でもそれってすごく大事なんですよね。</p>
+<h3>00:54:30] 中国メーカーのメモリ装置はどの程度の技術まで対応できるのでしょうか。例えば、DRAMの1-アルファはいかがでしょうか。</h3>
+<p><b>エキスパート</b> [00:54:30]: できる工程とできない工程があると思うんです。だから、できる工程からどんどんローカルメーカーを使って、できない工程は他社、ローカルじゃないところがやるんでしょうけど、でも1-アルファ、1-ベータは、我々としては売れないところなので、そこはローカルメーカーを育てていくという形になるでしょうね。</p>
+<h3>00:55:46] 韓国のメモリメーカーは今まで日本メーカーや欧米メーカーを中心に採用していると思いますが、中国の装置メーカーの採用は進んでいるのでしょうか。</h3>
+<p><b>エキスパート</b> [00:55:46]: 韓国メーカーは分からないですね。ただ、韓国メーカーはそんなにどこも大きくないので、積極的に使うつもりはないんじゃないかな。分からないですけど。</p>
+<h3>00:56:24] 2020年に対中輸出規制がかけられ、その後、2023-24年にかけて追加の規制がかかったと思いますが、新たな規制がかかる兆しはありますか。</h3>
+<p><b>エキスパート</b> [00:56:24]: そこまでの政治的な話になると、私には分からないですね。</p>
+<p><b>CP</b> [00:57:37]: 一般的にメーカーはどのようにそのような規制に対応するのでしょうか。</p>
+<p><b>エキスパート</b> [00:57:37]: 規制には全て対応します。だから日本で言うと、経済産業省の許可が出たものに関しては輸出するし、許可が出ないものに関しては輸出しません。</p>
+<p><b>CP</b> [00:58:02]: 受注を受けてから経済産業省の許可を得て、最終的に出荷できるまで、どのくらい時間がかかるのでしょうか。</p>
+<p><b>エキスパート</b> [00:58:02]: 分かりません。</p>
+<p><b>CP</b> [00:58:02]: 特に決まったタイミングではないということですね。</p>
+<p><b>エキスパート</b> [00:58:02]: 経産省もすぐやってくれるものとやってくれないものがありますからね。</p>
+<h3>00:58:36] DRAMとNANDにおける中国メーカーの市場シェアが10%に到達したというニュースがありましたが、2028年に向けてDRAMやNAND向けの設備投資が30-40%増える中、2029年に中国メーカーによるオーバーサプライが起こるリスクはありますか。</h3>
+<p><b>エキスパート</b> [00:58:36]: ありますね。それは常にあって、中国メーカーがどれぐらいの設備投資をして、どれぐらいの出力を出して、それが中国の需要だけに満たされるものなのか、それとも中国の外にも輸出しようとしているのか。中国の動きは分からないので、逆に教えてほしいぐらいです。</p>
+<h3>00:59:56] 中国メーカーは2026年にすごい勢いで拡大していると思います。装置メーカーの観点から、CSPが中国メーカーの装置に乗り換える動きはみられていますか。</h3>
+<p><b>エキスパート</b> [00:59:56]: あるのかもしれないですけど、中国の情報は社内でもよく分からないですね。</p>
+<p><b>CP</b> [01:00:52]: 今のところはメモリ向けの装置需要は堅調で、2027-28年は懸念はあるものの、引き合いや受注がかなり堅調であるため特に心配がなく、2029年に設備投資が減速して、その後ダブルブッキングや中国からの脅威が考えられるという理解でよいですか。</p>
+<p><b>エキスパート</b> [01:00:52]: でも2028年から大きく伸びないというだけで、同程度の設備投資はあると思いますよ。ただ、分からないですけど。この業界は3年たつと全然違うことが起きているので。今はそう思っていますけど。</p>
+<p><b>CP</b> [01:00:52]: お時間になりましたので、インタビューを終了させていただきます。お忙しい中、貴重なお時間を割いてご所見をいただき、誠にありがとうございました。それでは、失礼いたします。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

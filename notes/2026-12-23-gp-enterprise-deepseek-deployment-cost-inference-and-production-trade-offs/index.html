@@ -1,0 +1,269 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.23 | GP | LLM | Enterprise DeepSeek Deployment: Cost, Inference and Production Trade-Offs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.23 | GP | LLM | Enterprise DeepSeek Deployment: Cost, Inference and Production Trade-Offs</h1>
+<p class="orig">原标题：Enterprise AI Model Deployment: AI Development Lead Discusses DeepSeek Adoption, Costs, and Production Trade-Offs</p>
+<p class="tags">#llm #deepseek #enterprise-ai #inference #ai-demand</p>
+<p class="meta">GuidePoint · 2026-12-23</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>Keysight Technologies 拥有约 1.7 万名员工，其 AI 平台架构负责人主要依托 AWS Bedrock 与 Microsoft Foundry 的隔离 VPC 部署 DeepSeek V4 Pro、V4.1 Flash 及 R1，核心解决闭源模型高成本与供应商锁定问题，并满足航空航天与国防客户的数据主权及合规要求。</li>
+<li>过去 12 个月 DeepSeek 占该公司总 LLM Token 量的 20%-30%，主要集中于内部编码 Agent、单元测试、PR 摘要及 SRE 长日志分析，预计 2027 年其 Token 量将增长 40%-60%，而当前 DeepSeek 仅占 AI 推理预算的 8%-12%，2027 年预计升至 12%-15%。</li>
+<li>生产准入门槛方面，DeepSeek 需达到闭源基线准确率的 90% 以上、重试后工具调用错误率低于 1%-2%、交互式首字延迟低于 1-2 秒且吞吐达 40-60 tokens/s，并在启用 Prompt Caching 后将 Flash 档混合成本控制在每百万 Token 0.50 美元以下。</li>
+<li>在能力对比上，DeepSeek V4 Pro 与 V4.1 Flash 凭借 1M 上下文窗口在日常编码与长日志处理上已追平闭源前沿模型，但仍缺乏原生音视频多模态能力，且在复杂架构规划、多步 Agent 约束及 JSON 与 Tool Calling 稳定性上弱于 OpenAI 与 Anthropic。</li>
+<li>相比 US 开源权重替代方案（Meta Llama 4 及基于 Blackwell 优化、主打可微调配方的 NVIDIA Nemotron），DeepSeek 以 MIT 许可及更强编码推理性价比领先，不过其高达 865GB 显存占用的 V4 Pro 旗舰 MoE 集群运维与跨版本 Prompt 回归测试仍是主要工程负担。</li>
+<li>部署模式与 TCO 方面，通过 CSP 托管端点调用 DeepSeek 相比 US 闭源旗舰 API 可节省 50%-70% 的全口径 TCO，而自建 H200/B200 集群即便叠加 FP4+FP8 混合量化与预填充-解码分离优化，通常仍需日均 10 亿或月均数百亿 Token 的持续负载才能打平。</li>
+<li>通过内部 AI 网关实施 Planner-Executor 混合路由（闭源前沿模型负责约 20%-30% Token 的前端规划与兜底，DeepSeek 承接约 70% 的高频执行），可在准确率仅差几个百分点的前提下降低单任务成本 50%-65%，并为企业软件客户带来约 2-6 个百分点的毛利率提升及闭源 API 续约议价筹码。</li>
+<li>展望 2027 年，随着 GPT-6 Luna、Claude Haiku 5.6 与 Gemini Flash-Lite 下调轻量档定价，DeepSeek 的纯价格优势正在收窄，加之美国联邦机构及承包商面临的合规与供应链监管风险，其将主要稳固在企业高并发内部工程与可控云租户等细分场景。</li>
+</ol></section>
+<div class="body">
+<p>Viewpoint:</p>
+<p>Customer</p>
+<p>Moderator: Elfy Yin (EY)</p>
+<div class="tbl"><table class="t wrap"><tbody><tr><td>Dec 23, 2026</td><td>27 Min Read</td></tr></tbody></table></div>
+<p>Dan Dinu (DD), Development Lead (AI/ML) - Keysight Technologies, Inc.</p>
+<p>SUMMARY</p>
+<p>Overview</p>
+<p>The expert leads enterprise AI architecture at a large US electronic design, testing, and measurement company serving sectors including telecommunications, semiconductors, aerospace, defense, and automotive. Its AI systems support software development, reliability engineering, troubleshooting, and customer support. DeepSeek is used mainly for internal workloads and selected sensitive deployments, with human review required before outputs reach customers or trigger actions.</p>
+<p>Key Insights</p>
+<p>DeepSeek’s strongest advantage is capability relative to cost on coding, log analysis, and long-context tasks. The expert considers its performance close to leading closed models for routine engineering work. A gateway routes requests by complexity, sensitivity, and modality. DeepSeek handles high-volume execution; closed US models are preferred for difficult planning, higher-risk decisions, audio or video, and certain compliance needs. Managed cloud endpoints are preferred for most workloads. Self-hosting can improve control and throughput predictability, but GPU utilization, cold starts, and operational staffing can erase savings. The expert expects DeepSeek to remain concentrated in high-volume niches rather than dominate US enterprise AI. Regulatory and supply-chain restrictions were identified as significant risks.</p>
+<p>Competitive Landscape</p>
+<p>Option</p>
+<p>Positioning and advantages</p>
+<p>Limitations and pressures</p>
+<p>DeepSeek</p>
+<p>Strong coding, reasoning, and long-context performance per dollar; open weights allow deployment flexibility.</p>
+<p>Less reliable tool use and multi-step execution; weaker multimodal support and less mature enterprise compliance features.</p>
+<p>Closed US frontier models</p>
+<p>Stronger consistency on complex reasoning, tool schemas, and regulated workflows; provide broader multimodal capabilities.</p>
+<p>Higher cost, though lower-priced fast models are narrowing DeepSeek’s price advantage.</p>
+<p>US open-weight alternatives</p>
+<p>One competitor offers mature fine-tuning tools and broad ecosystem support; another provides GPU-oriented efficiency and training recipes.</p>
+<p>The expert sees them as behind DeepSeek on demanding coding and long-context tasks, while valuing their enterprise packaging and licensing clarity.</p>
+<p>Quantitative Insights</p>
+<p>12/25/2026 at 04:34 AM UTC</p>
+<p>Metric</p>
+<p>Expert estimate</p>
+<p>DeepSeek share of LLM tokens over the past 12 months</p>
+<p>20–30%</p>
+<p>Expected token-volume growth in 2027</p>
+<p>40–60%</p>
+<p>Current share of AI inference budget</p>
+<p>8–12%; expected to reach 12–15% in 2027</p>
+<p>Managed-endpoint TCO savings on high-volume work</p>
+<p>50–70% versus closed frontier APIs</p>
+<p>Self-hosting break-even</p>
+<p>Production gates</p>
+<p>Often around 1 billion tokens daily; against discounted APIs, typically tens of billions monthly</p>
+<p>At least 90% of closed-model baseline; tool errors below 1–2% after retries</p>
+<p>Interactive performance targets</p>
+<p>First token within 1–2 seconds; 40–60 tokens per second</p>
+<p>Flash-tier cost target</p>
+<p>Below $0.50 per million blended tokens after caching</p>
+<p>Hybrid workflow impact</p>
+<p>About 70% of tokens shifted to DeepSeek; task costs reduced 50–65%, with accuracy within a few percentage points</p>
+<p>GP: This interview is designed to take roughly 30 minutes. To maintain response quality and depth, submissions with completion times or detail well below 25 minutes may be subject to adjusted compensation.</p>
+<p>EXPERT: I agree.</p>
+<p>GP: Please briefly share your background, your US industry vertical, and the scope and scale of the AI deployments you currently oversee.</p>
+<p>EXPERT: Sure. I have over 10 years of experience working in IT, cloud infrastructure, and machine learning. Right now, I'm an AI and ML development lead and architect at Keysight Technologies, where I lead 3 engineering teams. For our industry vertical, we're a US headquartered company. We work in electronic design, test, and measurements. We basically build hardware and software for different sectors like telecom, semiconductors, aerospace, defense, and automotive. We have about 17,000 employees globally right now. On the AI side, I oversee the architecture and administration of our enterprise platforms, our enterprise LLM platforms to be very exact, mainly on AWS Bedrock and Microsoft Foundry. Those are our main 2 tenants that we use. In terms of scope, we deploy AI tooling across software development, also site reliability engineering, and also customer support. And we do it for troubleshooting systems as well. We use that for our field engineers. And on my day-to-day, I focus on governance, on security, and scaling these internal AI workflows across different teams in the company. So basically, we use a hub-and-spoke approach to deploy our infrastructure.</p>
+<p>GP: Where are you running DeepSeek models, for example, R1, V3, V4, in production today? And what specific</p>
+<p>12/25/2026 at 04:34 AM UTC</p>
+<p>limitations in your prior stack did they address?</p>
+<p>EXPERT: Yeah, so right now we use DeepSeek in our infrastructure for mostly the internal applications that we have. We have a lot of implementations where we have a lot of data sovereignty and the strict compliance requirements. So, in the sectors for aerospace and defense, where we need to do any analysis using LLMs, we're going to use something that is self-deployed and contained. Usually, we run it in air-gapped systems, so in our labs or in our controlled cloud tenants. So when we use it in AWS Bedrock or Microsoft Foundry, we make sure that the configuration is very strict inside the isolated VPCs that we have. That way, zero company data ever leaves our environment. And when I say company data, it's our company data or our partner or customer client data. In terms of the problems that they solved, the first one was cost, and the second one was vendor locking. Relying only on closed frontier models was getting really expensive as we scaled up our AI tooling and software development or code reviews, to be honest. DeepSeek gave us competitive reasoning performance with the state-of-the-art models at a much lower cost as well. Second, it actually gave us real flexibility. Having open weights means that we can host smaller distilled models as well, which gives us faster and more predictable throughput without hitting any external API rate limits and having that very fast response time, time to first token.</p>
+<p>GP: Could you walk me through the specific DeepSeek production workloads you run today, distinguishing internal productivity use cases from any customer-facing or mission-critical workflows?</p>
+<p>EXPERT: Right. So as I mentioned, most of our DeepSeek usage today is on the internal productivity side, and also for some customer implementations where we have those strict rules. Basically, in software development, we use it inside coding agents for things like just drafting code or writing unit tests and doing automated code reviews, or basically summarizing pull requests. We use this for change log tracking, for example. The SRE teams also use it to read through really long system logs and help with that first-level incident triage, which saves a lot of time and a lot of cost if we would be using a closed-source model. Now, when it comes to customer-facing or mission-critical workflows, we're much more careful. We don't let DeepSeek talk directly to customers on its own. Instead, it works in the background. So basically, it helps us in our tooling that helps the customer in their interactions with us, or basically creating the customer experience, draft replies, or helping field engineers search through troubleshooting steps and technical documents. And these steps, a human always reviews the output before it goes out to a customer or before it performs any action in the agentic workflows. So we keep strict control over the accuracy and compliance, just because we want to make sure that whatever we output to customer-facing addresses is actually correct, and we don't experience any kind of hallucinations.</p>
+<p>GP: Over the past 12 months, roughly what share of your organization's total LLM token volume went to DeepSeek, cloud-hosted, and self-hosted combined? And by what percentage do you expect your DeepSeek token volume to grow or decline in 2027?</p>
+<p>EXPERT: So I guess over the past 12 months, I'd estimate that DeepSeek probably accounted for roughly 20%-30% of our total LLM token volume, and almost all of it was basically inside our Bedrock and Foundry tenants rather than self- hosted on raw GPUs. It's actually a bigger share of our tokens than our budget, mostly because coding agents and log analysis loop burn through huge amounts of context, and DeepSeek's V4 models are a lot cheaper per million tokens than the close frontier models. Now, as far as looking ahead to 2027 and probably beyond, I do expect DeepSeek token volume to grow maybe between 40% and 60% because we are expanding on our agentic workflows and this happens across more engineering teams. So more of that high-volume routine traffic will basically shift to DeepSeek or maybe to similar models, similar open-source models, just to keep the costs down. The main thing that could probably slow that growth is maybe stricter compliance or maybe some export rules because those tend to tighten from time to time. So if they do, we'd likely route a bit more to our US-based models.</p>
+<p>GP: How is your team hosting DeepSeek in production today, and what are the main engineering trade-offs across</p>
+<p>12/25/2026 at 04:34 AM UTC</p>
+<p>latency, scaling, and SLA reliability?</p>
+<p>EXPERT: Right. So right now we host DeepSeek through managed endpoints inside AWS Bedrock and Microsoft Foundry tenants, and also a few we run on raw GPU clusters ourselves. The ones that are distributed through managed endpoints, we put in an internal AI gateway in front just to handle the routing, logging, and the automated failover between regions or basically backup models and stuff like that. Now the engineering trade-offs come, I think they'll probably come down to 3 things. So probably latency, scaling, and SLA, the reliability. As far as latency, with for example, V4 Flash, the time to first token is usually fast enough for interactive coding agents and chat. On the other hand, heavy reasoning models like V4 Pro or R1, for example, they generate really long hidden thinking chains. So, the total response time tends to be slower, a lot slower. So we only route tasks to these models when the user can wait. And as far as scaling, the managed hosting kind of saves us from managing huge H200 and B200 GPU clusters, which we sometimes do, mostly when we have to do some training or we have to run a processing pipeline with highly confidential data. So you can imagine government level or customers that have very strict GDPR rules. So basically, most of the data, most of the processing and inference happen in managed hosting. The trade off is that when we do hit shared rate limits on the pay-as-you-go tiers, especially during peak hours, we sometimes have a little bit of disruption. So we basically just go for reserving provisioned throughput for those situations. And I think I said SLA last. So I think relying on 1 cloud region or a single endpoint is very risky because during, like I said, heavy traffic, and when there are spikes, you do need a failover or a secondary cloud deployment or some sort of closed US model just to keep the internal tools reliable when the endpoints degrade, and they do that often.</p>
+<p>GP: For the self-hosted GPU deployments, how do throughput stability, cold starts, and ongoing DevOps work with vLLM or SGLang compare with the managed hyperscaler endpoints?</p>
+<p>EXPERT: Right, we don't run that much DeepSeek traffic on our self-hosted GPUs. We look closely at the trade-off before moving anything in-house. For throughput stability, self-hosting with, for example, vLLM or SGLang is sometimes more predictable than shared cloud tiers, since you aren't really fighting that peak hour rate limit. For the workloads that have a lot of repeated context, like coding agents, for example, SGLang's prefix caching generally keeps the latency steadier and the throughput as well, especially under heavy load. Cold starts are definitely harder when self-hosting. That's one of the main problems that we've seen. Loading the containers and large model weights into GPU memory takes time. It takes, I don't know, maybe 1 minute or more for even a 70 billion parameter model. Scaling to zero doesn't really work for interactive tools at least. I think the biggest gap is probably ongoing DevOps. With managed endpoints, updates and scaling are mostly handled for you. We don't have to do anything. Self-hosting usually is a little bit more tricky because we own the GPU capacity, we own the kernel configs that you get all the time, and also the engine upgrades. For us, that extra work isn't usually worth it unless we have that very specific requirement from one of the organizations or one of our clients.</p>
+<p>GP: Based on your own production testing, where have the latest DeepSeek models caught up to US frontier closed models, OpenAI, Anthropic, Google, and where do meaningful gaps remain?</p>
+<p>EXPERT: That's actually a very good question. I guess from our testing, the latest DeepSeek models, especially v4 Pro and v4.1 Flash, they have pretty much caught up to US frontier models, at least on day-to-day coding and long context work. So if you're talking about things like writing unit tests, summarizing logs, or just structured JSON output. And also, maybe routine coding agents... they usually give you about 90% or more of the same quality as OpenAI or Anthropic, and this, by the way, happens at a much lower cost. So the 1 million token context window also puts them right in the same league. So you can read large code bases or basically just drop a lot of context inside without worrying too much. I guess where the gaps do remain is mostly in 3 areas. I think multimodality is one. So DeepSeek only handles images on Flash, and I don't think it has any native audio or video support either. So in that case, Google and OpenAI are still way ahead. The second is on really hard architectural problems and maybe long multi-step agents. The top closed models from Anthropic and OpenAI still make fewer subtle mistakes. So that's very important</p>
+<p>12/25/2026 at 04:34 AM UTC</p>
+<p>when you're talking about high-level architecture or basically starting very complex reasoning processes for new customers, for example. And I think finally there's probably the enterprise ecosystem, the compliance part especially. US providers simply have more mature tooling, guardrails, and trust for regulated workflows that we actually require pretty much every single day.</p>
+<p>GP: For the long context and agentic workloads you mentioned, what production failure patterns have you observed with DeepSeek? For example, losing instructions in long inputs, inconsistent JSON, or tool call errors, and how do those compare with the closed models?</p>
+<p>EXPERT: I think in our production testing, the main failure pattern with DeepSeek, it usually shows up in probably tool calling, I would say the most, and in long multi-step agent loops. So first, with tool calls, we sometimes see the model write a function call as plain text instead of a proper structured tool object. So this especially happens when we pass in a lot of tool definitions and long conversation history, and I think it also happens when thinking mode is turned on. So for tool selection, it doesn't behave as smoothly as OpenAI, for example. So our framework has to rely on extra system prompt rules and also a retry loop as well, just to iron things out a little bit. And I think second, when it's in JSON mode, it can occasionally return empty content or cut off mid-object if the token limit is tight. So we always have to wrap those calls with validation or a quick retry or something like that. And I think the final one is on long context tasks, at least even with a 1 million token window, the model can still lose track of small rules after many agent turns, especially because it compresses long inputs into blocks. So compared to DeepSeek closed models, the ones from OpenAI, Anthropic, so on and so forth, they generally stick to tool schemas and multi-step constraints a lot more reliably out of the box. So they don't need a lot of repair logic in the code to compensate for that.</p>
+<p>GP: How does DeepSeek stack up against US Open weight alternatives such as Meta Llama and Nvidia NeMoTron for your engineering team?</p>
+<p>EXPERT: Interesting question. I think for our engineering team, DeepSeek still leads on raw coding quality and long context work and also reasoning. With v4 Pro and 4.1 Flash that we use right now, you get a 1 million token context window. And you get very good performance on agentic coding tasks. I think it's also MIT. All of this doesn't have any commercial revenue limits or anything like that. You can just install it and deploy it to start using it. I think where US open-weight alternatives stand out is the compliance, efficiency, and probably licensing clarity. I don't know. Take for example NVIDIA Nemotron; it's generally a better fit if you want a smaller model that's hardware-tuned on GPUs. If probably your team wants published training data, for example, or recipes to fine-tune specialized internal agents, which is actually why NVIDIA Nemotron was developed. It's specifically developed for you to fine-tune and get the recipe and basically have a do-it-yourself model that you have for a very niche implementation. It kind of feels safer being from a US origin company, but the raw reasoning scores are usually behind DeepSeek models. I think the other one is probably Meta Llama, so the Llama 4 family that has a huge ecosystem and basically very low serving costs as well, which is great for simple, high-volume tasks, for example. But if you're going to run that through scientific coding or long-context work, it also trails behind DeepSeek. You still have to double-check Meta's outputs, for example, or anything like that. Right now, for us, DeepSeek kind of wins on capability per dollar, and I don't know Llama or Nemotron, they win on having this US predictable enterprise packaging that it comes with.</p>
+<p>GP: How do the 3 options compare in your environment on MoE serving efficiency and the practical effort to post- train or fine-tune them, including how readily each fits your existing IDE integrations, evaluation framework, and observability stack?</p>
+<p>EXPERT: So, on our MoE, a mixture of experts, basically, on that part, the serving efficiency of it, I think DeepSeek and Nemotron are probably the sharpest options, though in different ways. DeepSeek Flash only activates 8 billion input and 16 billion output, I believe, out of its like 500,000 or more total that it has, and it does that with a smaller KV cache, which kind of gives us great throughput per dollar. I think the 1.6 trillion, the V4 Pro, is much heavier to serve.</p>
+<p>12/25/2026 at 04:34 AM UTC</p>
+<p>So if you compare that with NVIDIA Nemotron, that uses a hybrid transformer with multi-token prediction, I believe, so basically it typically shines if you're optimizing for the newer NVIDIA hardware. So think here like Blackwell and all those new chips. Meta Llama, I think, it has a sparse MoE setup, so basically it has, I don't know, 17 billion total active out of 400 billion parameters, so it's very efficient and very straightforward to serve across multiple engines like the vLLMs and all that. Now, if you're talking about fine-tuning, we almost never touch the giant flagship MoEs directly. So for DeepSeek or Llama, teams usually fine-tune smaller distilled or dense variants, then we use LoRA or QLoRA. Llama is generally the easiest because the ecosystem tooling is very mature for that, and also Nemotron gives you a lot of post-training recipes straight out of the box. So if you want those custom internal agents, probably Nemotron is the best choice here. If we're going to talk about IDE integrations a little bit, or maybe the evaluations and all that, I think all three drop into the OpenAI compatible gateways straight out of the box. So if you're going to use coding agents or tracing tools like LangSmith, MLflow, it works pretty smoothly. In practice, Llama, DeepSeek require slightly less setup since almost every off-the-shelf tool already supports them out of the box.</p>
+<p>GP: What internal production gates, such as accuracy floors, TTFT, TPS latency ceilings, and blended cost caps per million tokens, must DeepSeek clear before moving from pilot to full production traffic?</p>
+<p>EXPERT: Before we move DeepSeek from a pilot to full production traffic, it generally has to clear 3 main gates: accuracy, accuracy and reliability, latency, and probably the cost cap, the blended cost cap. In our internal test sets, we typically wanted to hit around 90% or more of our closed baseline for that specific workflow, to be very specific. For agentic tasks, we also expect valid JSON and the tool call error rates to stay very low, usually under 1% or 2% after retries. For the latency part, for interactive tools like coding agents or support assistants, we usually aim for TTFT under 1 or 2 seconds, and then we want a steady 40 to 60 tokens per second. For background jobs like log triage, we're much more flexible. We don't really care that much about the time to first token or the steady rate, especially when thinking mode is turned on, because that usually tends to have quite the effect. It makes everything slower. But then the last one, the blended cost cap, because agent loops are heavy on context and output tokens, we typically want to route flash tier traffic and have it stay well under $0.50 per million blended tokens once prompt caching is working. For the pro tier reasoning, it still needs to deliver a clear cost per task saving compared to closed frontier models. We always do that comparison before we deploy anything.</p>
+<p>GP: Roughly what percentage of your total AI model and inference compute budget is allocated to DeepSeek today, and by what percentage do you expect that budget allocation to shift in 2027?</p>
+<p>EXPERT: If I would estimate, I guess today I'd estimate that DeepSeek accounts for maybe 8%-12% of our total AI model and inference compute budget. As I mentioned earlier, it's noticeably smaller than its 20%-30% share of our total token volume, simply because DeepSeek V4 models are much cheaper per million tokens than the closed frontier models, and that's especially true when you enable prompt caching. And it's actually working correctly. Looking ahead to 2027, even though we expect our DeepSeek token volume to grow, I think I said like 40%-60%, maybe, its share of the overall budget would likely rise more slowly. I'd expect it to shift up to 3-5 percentage points, maybe, landing maybe between 12% and 15% of our total spend. I mean, of course, that assumes that our overall AI budget keeps growing, and then their pricing doesn't spike sharply. So we're definitely keeping an eye on those peak hour rate charges or what's going on in the market constantly.</p>
+<p>GP: Once you include GPU spend, inference tuning, VLLM slash SGLang quantization, fine tuning, and ML ops headcount, how much fully loaded TCO does DeepSeek actually save versus US closed APIs?</p>
+<p>EXPERT: I think when you compare managed DeepSeek endpoints in our own cloud tenants against US closed frontier APIs, the fully loaded TCO savings are still huge. They're typically around 50%-70% for high volume workloads. What I mean by that is coding agents or log analysis. Since we don't do a lot of managing for raw GPUs or inference engine ourselves, our extra overhead is minimal. It's mostly gateway routing, or retries or evaluation or stuff</p>
+<p>12/25/2026 at 04:34 AM UTC</p>
+<p>like that. Full self-hosting on raw GPUs is a different story. Once you factor in rented H200s or B200s and you get a cluster of those, idle capacity during off-peak hours. Basically, kind of eats away at your break-even point. When you don't use it for quantization testing or all that, and when you take into consideration the ML ops headcount that you need, the break-even point just shoots way up. Oftentimes, roughly, I think to 1 billion or more tokens a day. That's kind of where it starts making a lot of sense. For most enterprises or for most use cases, if you don't have heavy, steady, 24/7 traffic, full self-hosting actually saves very little. It can probably even cost more. Compare that to just calling a managed DeepSeek endpoint where you still have all the control, but you don't have to pay per hour for the GPU time and for the ML ops teams. You have to think really, really hard about that.</p>
+<p>GP: For self-hosted DeepSeek specifically, which optimization levers, such as FP8 or INT4 quantization, KV cache tuning, or disaggregated pre-fill decode, have you used or evaluated, and how do they change the approximate monthly token volume threshold at which self-hosting beats a discounted closed model API?</p>
+<p>EXPERT: So for self-hosted DeepSeek specifically, the optimization layer. Because we mostly run managed endpoints right now, we've mainly evaluated these levers in testing. So rather than running them at full scale, I think the biggest quick win is quantization. Sticking with DeepSeek's official FP4 plus FP8 mixed checkpoints really cuts down on VRAM. It cuts it roughly in half without hurting quality too much, to be honest. I think community INT4 builds are usually only worth it for dev work. KV caching is also huge, so V4.1 Flash. It already uses FP4 KV caching, and it has a lot of cross- layer reuse as well. So that brings memory down to about 900 bytes per token, or slightly under 900 bytes per token. So if you add prefix caching on top of that and long context coding sessions, just basically work really, really well. If we're talking about disaggregated prefill, prefill and decode, separating prompt processing from token generation, that kind of generally boosts output by 1.5 to 3 times under heavy concurrency. But it does add a lot of networking complexity unless you do it on a single node or NVLink or stuff like that. So overall, those optimizations do lower the GPU count and they do push utilization up. So this actually can kind of drop the self-hosting breakeven point significantly. But even so, against discounted APIs, you're still typically looking at tens of billions of tokens a month before self-hosting actually starts clearly being the winner. So it's really about the scale at which you want to use this.</p>
+<p>GP: How are you pairing DeepSeek with US Frontier closed models inside a multi-model routing setup?</p>
+<p>EXPERT: I think we run everything through an internal AI gateway. Like I mentioned, that sits in front of our Bedrock and Foundry endpoints. Individual apps don't have to worry about which model they're calling. They basically connect to the same API endpoint. In practice, we kind of route these requests based on complexity, data sensitivity, and modality. High-volume routine work, like drafting, unit tests, summarizing logs, pull request review, internal search, you name it. That typically goes to V4 Flash or V4 Pro. Just to keep the costs low. We escalate or route directly to US Frontier closed models in 3 main cases, and that's when a task needs native audio or video, when it involves tricky architectural decisions or long, long multi-step agents, or anywhere where small mistakes can hurt the output or where it has reverberating effects, or when a customer contact does require strict US origin compliance. The gateway also handles automatic failover, for example. If a DeepSeek endpoint throttles or times out or fails schema validation, it falls back cleanly to a closed US model.</p>
+<p>GP: For a representative agent workflow, how do you split the work between a closed Frontier model and DeepSeek? For example, planning versus execution, and what measurable impact has that split had on accuracy, latency, and cost per task?</p>
+<p>EXPERT: Right. If I were to think about it, in a typical coding or SRE agent workflow, we use a planner-executor split. So a closed frontier model handles the upfront planning, breaks the problem down into clear steps, does the final review or risky changes. That's only about 20%-30% of the total tokens, maybe. Then DeepSeek Flash or Pro handles the high-volume execution, so reading the logs, drafting the files, writing unit tests, and running the retry loops, all of that. In terms of impact, accuracy stays almost identical to running a closed model end-to-end. It's usually within a couple</p>
+<p>12/25/2026 at 04:34 AM UTC</p>
+<p>of percentage points. So because the planner keeps the workflow on track, we don't have to worry too much about the outputs that are being done by open source models. Latency improves on the middle execution steps since Flash responds faster per round than all the heavier frontier reasoning models. Though you do have to add a small handoff delay between stages. I think the biggest win here is cost per task. So we're shifting roughly 70% of the total token volume. And when I say shift, we shift that to DeepSeek, which cuts the total cost by half. So 50%-65%, let's say that. So that's compared to using a closed frontier model for the entire loop.</p>
+<p>GP: From a commercial ROI perspective, has DeepSeek primarily expanded AI gross margins and unlocked new high- volume features, or functioned mainly as pricing leverage in closed model renewals?</p>
+<p>EXPERT: So, if I'm going to talk about from a commercial or ROI perspective, I think honestly for us it's been both. So also both effects have been pretty big. On the feature and margin side, DeepSeek definitely unlocked some high- volume internal workflows that would have been way too expensive to run on flagship closed models. Now, things like multi-step coding agents, automated peer reviews, or constant log scanning suddenly made financial sense. So it improved the ROI on our internal AI tools. Now, at the same time, we've been using a lot of tokens compared to our closed model vendors. So basically, it's been huge pricing leverage. So when you can show OpenAI and Anthropic that you have alternatives that basically you can use for routine traffic at a fraction of the cost, the renewals are very different. So in fact, across, I think in 2026, that pressure kind of helped us push closed providers to renegotiate API prices a little bit and basically offer some steeper enterprise discounts, especially on the smaller models. The non- flagship. So basically, we have a lot of benefits through using DeepSeek.</p>
+<p>GP: To put numbers around the commercial impact, what approximate gross margin lift in percentage points, if any, have you seen on customer facing B2B SaaS or AI enabled products after moving eligible traffic to DeepSeek?</p>
+<p>EXPERT: I mean, to be upfront, we don't run DeepSeek directly inside customer facing B2B SaaS products today. So our production traffic with it is internal engineering and human in the loop support. So I don't have a direct product gross margin number from our own line items. But that being said, if you just look at the unit economics, especially for this past year, the industry benchmarks inference alone eats between 4% and 9% of revenue, especially for AI enabled SaaS products. And it's much more for AI native tools. So if a SaaS team shifts the eligible high volume traffic to DeepSeek and cuts that inference bill by... I don't know, say... Between 50% and 70%, now you're generally looking at a 2-6 percentage point gross margin lift on a typical AI enabled product. Now, if you're talking about heavy AI native products, this is where... I don't know... compute takes 19%-38% more of that. That lift can be even bigger. So you're talking 8 to 15 points maybe, which helps explain why the market expects average AI product margins to climb. And in the next year, we'll see how that goes.</p>
+<p>GP: Looking to 2027, as US Frontier Labs cut prices on mini and fast tiers, will DeepSeek gain broader US Enterprise share, or settle into niche workloads? And what is the most underappreciated technical or commercial risk?</p>
+<p>EXPERT: So, 2027 is going to be very interesting. But looking ahead to the next year, I think DeepSeek will probably settle into just strong high-volume workloads. So it is just going to be very useful in internal coding agents, log triage, anything long context. So rather than probably taking over the whole US Enterprise market, it will basically just become very useful in these situations. Now, with US Frontier Labs cutting prices on their mini and fast tiers, think here like models like GPT-6 Luna or Claude Haiku 5.6, I guess, and the Gemini Flash-Lite. DeepSeek's pure price edge on lightweight tasks is much smaller now than it used to be. Where it does stand out is that open-weight flexibility and running heavy reasoning inside your own cloud tenant. I think for the most underappreciated risk, that is complicated to say. I think it is probably regulatory and supply chain movements. After I think in October, basically there was this DHS order restricting DeepSeek across federal agencies and a lot of contractors as well. A lot of companies may realize too late that DeepSeek is hidden inside their vendor stacks. So, for any US enterprise touching government or regulated contracts, the compliance ripple effect could easily force sudden migrations from DeepSeek or any other</p>
+<p>12/25/2026 at 04:34 AM UTC</p>
+<p>Chinese model, to be honest. So, it is going to be very interesting how the political landscape evolves. I think that is probably one of the risks that people should take more care of.</p>
+<p>GP: How much do you expect the ability to do custom RL or fine-tuning on DeepSeek's open weights to preserve its advantage versus cheaper closed mini-fast models? And what operational risk, such as MoE cluster overhead, tooling lag, or prompt regressions across releases, concerns you most in practice?</p>
+<p>EXPERT: Well, I think for the general tasks, the routine tasks, I don't think custom reinforcement learning or fine-tuning saves DeepSeek against cheap closed mini models. The closed APIs are just too easy and cheap to use. I think where the open-weight fine-tuning really preserves that advantage is on those specialized verifiable internal tasks, like owning your own codebase where you have automated test checks, and you need the ability to fine-tune the model to exactly what you need. So, with tooling that launched this year, like the TRL 1.0, the VERL, and those managed, I don't know, like SageMaker RFT, or running all of that against your own internal verifier is very practical nowadays, so it has become a thing that you can do. It's no longer a research project. I think in practice, though, MoE cluster overhead is the operational part that worries me a little bit more. The flagship V4 Pro is around 865 gigabytes or something. So, just self-hosting or tuning that in any meaningful way means managing multi-node H200s or Blackwell clusters and just watching out for hardware mismatches. So, I guess beyond that, probably prompt regressions across releases... they still take up a lot of engineering time. So, you do have to re-evaluate the agents after a model update. So, having the team and knowing how to do that is also something that it requires really thinking through the entire process.</p>
+<p>GP: Thanks for taking the time to participate in this consultation.</p>
+<p>DISCLAIMER: The statements or opinions expressed today are those of the Advisor and not Guidepoint, who disclaims all liability for the content provided. The Advisor may not disclose material nonpublic or confidential information or any information that would cause the Advisor to breach any duty or obligations. Guidepoint is not a registered investment advisor and the information provided is not intended to constitute investment advice.</p>
+<p>12/25/2026 at 04:34 AM UTC</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
