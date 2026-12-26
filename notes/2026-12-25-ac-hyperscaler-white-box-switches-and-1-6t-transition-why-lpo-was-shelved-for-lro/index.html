@@ -1,0 +1,197 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.25 | AC | Networking | Hyperscaler White-Box Switches and 1.6T Transition: Why LPO Was Shelved for LRO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.25 | AC | Networking | Hyperscaler White-Box Switches and 1.6T Transition: Why LPO Was Shelved for LRO</h1>
+<p class="orig">原标题：云厂力推白盒交换机，1.6T为何搁置LPO转LRO？</p>
+<p class="tags">#networking #optical #switches #dsp #aec</p>
+<p class="meta">AceCamp · 2026-12-25 17:59 · article 70570864</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>尽管取消 oDSP 可在账面砍掉 26%–38% 芯片成本（$80–$130）与近半面板功耗，但 2026 年末 800G 仍有约 95% 保留全套 DSP，1.6T 世代（GB300 及北美云厂）更普遍搁置纯 LPO 转向保留发射端重定时的 LRO，同时 Credo 单季出货约 100 万根自带 DSP 的 AEC 且非 GAAP 毛利率高达 67.6%。</li>
+<li>整机综合 TCO 算账压缩了纯 LPO 的省钱空间：主机 SerDes 拉高输出摆幅使全链路净节电从 50% 收窄至 20%–30%，64 口 51.2T 交换机边缘端口插损达 13.3dB（击穿 12.5dB 量产门限）迫使加装飞线与采用 1,150–2,400 元/张的 M8/M9 覆铜板。</li>
+<li>可靠性风险构成最大掣肘：纯 LPO 误码率从 10^-10~10^-8 退化至 10^-6~10^-5，一旦触发万卡集群空转回滚 15–30 分钟（参考 Meta Llama 3 训练 419 次非计划中断），单次损失 2,500–5,000 GPU 小时（$0.66 万–$4.23 万），一次闪断即抹平数百只 LPO 差价。</li>
+<li>进入单波 200G（53.125GHz）后可插拔界面插损达 23–26dB（超 OIF CEI-224G 的 22dB 总预算），且无 DSP 导致跨厂混插误码无法界定责任；LRO 在省下三成功耗的同时于发射端重树数字界碑，成为北美云厂继续推进白盒解耦集采的关键前提。</li>
+<li>海内外路线显著分化：北美在全 DSP/LRO 保障下由智邦、天弘等白盒代工扩份额；国内字节跳动以自研交换机+整柜 JDM 闭环消化 800G LPO，阿里转向近封装 SNPO（7–9dB），腾讯计划在超节点导入 3.2T NPO。</li>
+<li>产业链超额毛利高度集中于核心芯片与系统软件（Astera Labs 72.4%、Credo 67.6%、Arista 64.0%、Amphenol OPM 33.1%），而承担组装联调的白盒 JDM（华勤 6.89%、紫光 12.30%、锐捷 32.11%）与指定 PIC 按 BOM 核价的二线硅光代工（毛利率仅 3.1%）盈利严重承压。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<ol><li>计入功耗回流、板材飞线与停机代价后，铜缆与光模块的物理边界如何重新划定；</li><li>跨厂混插归责难题如何驱动半重定时路线与海内外白盒招标分化；</li><li>在交换机、铜连与光模块产业链中，超额毛利究竟被谁截留。</li></ol>
+<h2>正文</h2>
+<p>单看高速光模块的物料清单，拿掉那颗80到130美元的数字信号处理芯片（oDSP），既能抹去26%到38%的芯片成本，又能把模块面板功耗砍掉近一半。然而，2026年末的真实出货数据却给出了相反答案：据Marvell披露，800G全市场仍有约95%出货保留全套DSP，1.6T世代更是普遍转向保留发射端重定时的半重定时方案（LRO）。同时，Credo单季卖出约100万根自带DSP的有源铜缆（AEC），非GAAP毛利率高达67.6%，并顺势推出覆盖50米的重定时有源光缆。</p>
+<p><b>为什么精于算账的云厂商放着现成的模块省钱方案不用，反而高价采购带芯片的有源线缆与半重定时模块？</b></p>
+<h2>一、算清整机综合账：隐性成本压缩直驱方案的省钱空间</h2>
+<p>市场测算线性直驱光模块（LPO）的性价比，通常拿800G硅光LPO约295美元的均价对比全DSP模块约370美元的均价，再叠加单口省下的7到8瓦功耗。在交换机面板端，省电确实直观：Cisco实测显示满配64口800G交换机换用LPO后整机功耗下降约700瓦。然而，若按3年（26,280小时）、PUE 1.4及0.08美元/度电价测算1,000条800G链路（光模块按2,000只、AEC按1,000根双端功耗算），LPO光模块（8.0瓦）三年电费约4.71万美元［即 8W × 2000 × 26280h × 1.4 / 1000 × $0.08］，虽低于全DSP模块（15.5瓦）的9.12万美元，<b>但在铜缆可覆盖的短距范围内，LPO的电费反而高于单根双端仅10.0瓦的有源铜缆AEC（约2.94万美元）</b>。</p>
+<p><b>更关键的是，拿掉模块内的oDSP并未使信号整形的需求消失，而是将补偿负担转嫁给了交换机主板。</b>据CIOE 2026系统商实测，撤去模块重定时芯片后，主机SerDes必须拉高输出摆幅并开启高阶均衡，算上主板供电与散热回补后，全链路真实的净节电幅度会从模块端账面的50%大幅收窄至20%—30%。</p>
+<p><b>第二笔开支藏在交换机机箱内部的物理走线损耗与板材升级上。</b>少了模块侧的信号重塑，交换机主板的电通道损耗预算会瞬间收紧。前序报告中已测算，采用CPX插座的NPO与CPO架构受端到端18.0分贝插损预算约束，令高多层交换主板离不开单张1,150至2,400元的M8与M9级覆铜板，抬升了板材壁垒。</p>
+<p><b>而在传统前面板可插拔LPO交换机上，物理瓶颈同样棘手：</b>对64口51.2T交换机拆解显示，即使采用超低损耗板材，走线最长的边缘排端口插损仍会冲到13.3分贝，击穿12.5分贝的量产门限与OIF线性主机侧13.0分贝的上限。为了挽救边缘端口，整机厂不得不加装双轴高速飞线组件（将插损压回8.6分贝），飞线与高阶板材的升规成本直接侵蚀了模块端节省的资金。</p>
+<p><b>第三笔隐性开支，是模块缺乏本地数字观测点所放大的闪断停机代价。</b>全DSP模块自带数字诊断功能，误码率控制在10⁻¹⁰至10⁻⁸的安全区；纯LPO抽离数字内核后，误码率退化至10⁻⁶至10⁻⁵，紧逼KP4纠错失效红线。阿里巴巴网络实测显示网卡至交换机链路月均硬件故障率为0.057%，在其训练任务终止样本中，网络故障占20.1%（链路闪断与NCCL超时合占14.0%）。</p>
+<p>大规模集群对中断极度敏感：Meta披露Llama 3训练期间发生419次非计划中断。按集群停机模型推算，一旦去DSP链路闪断触发万卡集群空转回滚15—30分钟，单次损耗达2,500—5,000个GPU小时（折合损失0.66万—4.23万美元）。相比单只800G LPO省下的75美元采购差价，集群只需空转一次，就抵消了数百只LPO累积的账面省钱额度。</p>
+<p><b>综合功耗回流、机箱飞线与停机风险，短距互连的物理与经济边界十分清晰：</b></p>
+<ol><li><b>1米以内柜内场景</b>：单波200G无源铜缆（DAC）因高损耗仅适用于极短距连接；</li><li><b>1至5米相邻机柜</b>：由带重定时芯片、平均无故障时间长的常规AEC统治；</li><li><b>5至9米跨柜过渡带</b>：有源延展AEC虽可延伸距离但功耗升至约32瓦，正面临单端功耗低（＜12瓦）且覆盖50米的重定时有源光缆（ALC）的有力竞争；</li><li><b>20米以上长距</b>：光纤成本占优，由全DSP模块与1.6T LRO接管，纯LPO则主要退守单一业主可控的推理与接入网。</li></ol>
+<h2>二、责任归责与路线分化：从1.6T升级看海内外云厂招标策略</h2>
+<p>前序报告中已拆解过台积电排产挤出与模拟前端分流效应。从整机交付看，单波100G跨越至200G还面临着物理损耗与商业归责的双重阻碍。</p>
+<p>在单波100G DR链路上，LPO可通过插损适配实现多厂商混配，但商用部署仍极其谨慎。Meta部署LPO建立在受控同构链路之上；Cisco也要求逐对完成主机与模块验证。关键原因在于：<b>脱离白名单混合插拔后，一旦出现误码难以明确责任归属</b>。</p>
+<p>升至单波200G（1.6T世代）后，奈奎斯特频率翻倍至53.125GHz，物理瓶颈更加凸显。OIF CEI-224G全线性端到端总预算仅22分贝，前面板可插拔连接物理界面插损高达23—26分贝。比物理损耗更难解的是界面责任划分的缺失。</p>
+<p>传统oDSP在中间完成信号重塑，充当交换机与光模块之间的“数字界碑”。抽离芯片后，模拟噪声首尾相连，实测显示同一模拟光引擎在不同主机系统上误码率可相差2—3个数量级。因此，NVIDIA在GB300世代已实质搁置1.6T纯LPO，全面转向保留发射端DSP的半重定时（LRO）方案——既能降低三成功耗，又在发送端重树了数字责任界线。</p>
+<p><b>误码归责权确立了海内外云厂商交换机采购的路线分化：</b></p>
+<p>全球市场中，IDC数据显示2026年二季度以太网交换机营收达123亿美元，品牌端NVIDIA（20.4%）、Arista（18.7%）与Cisco（18.2%）领先；白盒代工龙头天弘科技与智邦科技份额大幅增长。北美云巨头之所以敢于对AI交换机进行白盒解耦集采，<b>正是因为他们在端口配件上坚持采购全DSP或LRO重定时模块，用确定的数字界面换取整机与模块供应商的自由比价空间</b>。</p>
+<p>国内市场呈现出不同的生态特征。国内数据中心交换机市场主要由新华三、华为与锐捷网络占据。在四大互联网云厂的白盒JDM盘子里，锐捷网络与新华三占据主要份额。由于纯线性直驱无法跨厂拆责，<b>字节跳动采购800G LPO时配套了自研LPO交换机，通过整柜JDM交付将主板与模块的联调责任闭环绑定</b>；阿里巴巴转向近封装SNPO架构将电插损压至7—9分贝；腾讯则计划在超节点上导入3.2T NPO。此外，运营商集采对国产交换芯片的硬性要求，也为本土芯片与整机厂商留出了利润缓冲 zone。</p>
+<h2>三、产业链盈利穿透：超额毛利留存在核心芯片与闭环系统</h2>
+<p>对比上下游厂商的毛利率与现金流表现，硬件组装与核心技术卡位之间的盈利剪刀差十分显著：</p>
+<p>在交换机层，<b>掌握EOS网络操作系统与AI集群调优软件壁垒的Arista，保持着64.0%的非GAAP毛利率与49.1%的营业利润率</b>；国产交换芯片厂商盛科通信毛利率也达43.22%。相比之下，承担重资产制造与联调的白盒JDM阵营，营收增长的同时毛利普遍承压（如锐捷网络综合毛利率拉低至32.11%，紫光股份降至12.30%，华勤技术三季度毛利率为6.89%），展现出明显的组装代工特征。</p>
+<p>在高速铜连链条中，“芯片吃肉、线材分化”格局同样鲜明。<b>截留绝大部分红利的是掌握DSP芯片与底层协议专利的上游原厂</b>：Astera Labs非GAAP毛利率达72.4%，Credo非GAAP毛利率达67.6%，Amphenol连接器部门营业利润率达33.1%。</p>
+<p>中下游厂商能否守住30%毛利率红线，取决于是否具备有源成品或高阶组件能力（如长芯博创47.31%、贸联-KY 32.53%）。而偏向裸线材供应或缺乏议价权的环节（如沃尔核材28.88%、兆龙互连21.28%），毛利率受大宗业务摊薄明显，立讯精密则主要依靠整柜庞大体量实现规模周转回报。</p>
+<p>在光模块环节，前序报告中分析，硅光自研并不直接等同于毛利溢价。头部厂商凭高阶交付与规模优势保持45%以上的毛利率，高阶PCB（沪电股份40.90%）与覆铜板（生益科技35.36%）也凭技术壁垒维持高毛利。</p>
+<p>然而，二线模块厂却面临盈利挑战：华工科技数通硅光渗透率达70%—80%，但前三季度综合毛利率仅20.65%。海光芯正招股书直白地揭示了原因：其海外ODM业务毛利率达48.7%，但一旦转为云厂商指定光子芯片（PIC）并按BOM分项核价的JDM代工模式，毛利率大幅降至3.1%。</p>
+<p>关于多模模块的价格战，随着单波200G时代OM4传输距离缩短至40米且误码率劣后，其已无法满足超节点的高可靠性要求。<b>未来5米以内将归铜缆、5米以外向单模方案集中，多模价格竞争仅是成熟产品的局部出清</b>。</p>
+<h2>四、2027年跟踪验证指标：四大核心观测维度</h2>
+<p>上述核心逻辑可在2027年通过四项公开数据按季度跟踪验证：</p>
+<ol><li><b>1.6T LRO渗透率与200G线性规范</b>：关注规范对异厂混插的支持度，以及1.6T出货中LRO占比是否达到30%—40%；</li><li><b>跨6米有源延展铜缆与有源光缆竞争</b>：跟踪长距离AEC的上架散热反馈与重定时ALC的收入兑现情况；</li><li><b>白盒交换机毛利防线与现金流</b>：重点观察国内白盒厂商存货转化与毛利率能否守住30%红线，以及海外白盒代工厂的利润率指引；</li><li><b>跨柜单模集采集中度与二线硅光毛利</b>：核验云厂商采购向单模硅光集中的斜率，以及分项核价模式对二线代工模块厂利润率的封顶效应。</li></ol>
+<p>以上内容不构成任何投资建议，请风险自担。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
