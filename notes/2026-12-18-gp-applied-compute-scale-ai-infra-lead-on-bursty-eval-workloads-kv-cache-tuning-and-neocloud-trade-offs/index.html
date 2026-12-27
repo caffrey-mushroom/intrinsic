@@ -1,0 +1,277 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.18 | GP | LLM | Applied Compute: Scale AI Infra Lead on Bursty Eval Workloads, KV Cache Tuning and NeoCloud Trade-offs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.18 | GP | LLM | Applied Compute: Scale AI Infra Lead on Bursty Eval Workloads, KV Cache Tuning and NeoCloud Trade-offs</h1>
+<p class="orig">原标题：Applied Compute, Inc.: AI Infrastructure Lead at an AI Data Services Company Discusses Compute for Evaluation Workloads</p>
+<p class="tags">#llm #inference #neocloud #rlhf #evals</p>
+<p class="meta">GuidePoint · 2026-12-18</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>Scale AI GenAI Ops &amp; Infra负责人（前Google/Mastercard）披露其引入Applied Compute专攻突发性推理、RLHF偏好数据与模型评测（不用于基座预训练或微调），不到1周即上线并满足99.9%峰值可用率与零输出退化。</li>
+<li>试点初始目标并实现较AWS/GCP/Azure按需GPU定价每千次补全成本降低20%–30%；通过应用工程师协助调优动态批处理与KV cache，P95首字延迟（TTFT）再降35%–40%、有效吞吐（tokens/s）升30%–40%、GPU显存利用率从55%–60%跃升至~85%，令单千次补全有效成本在基线省幅上再降20%–25%。</li>
+<li>算力分层逻辑揭示NeoCloud结构短板：Scale AI将稳态训练留在CoreWeave/Nebius/Crusoe预留集群及三大云厂，但因NeoCloud强制数月刚性锁单导致客户发布间歇期GPU空转烧钱，遂将Applied Compute定位为弹性按量中间层。</li>
+<li>生产负载主要运行70B+ Llama/Qwen/DeepSeek裁判模型与7B–14B轻量分类过滤模型；专家横向对比指出Together AI、Fireworks、Modal、Cerebras与Grok在重峰值期仍偶现限流、冷启动或延迟波动。</li>
+<li>平台与支持获8/10评分（应用工程响应近9/10，研究支持在七项采购指标中排最末第7），且因采用开源权重与标准API几乎无供应商锁定，可在数日内切回云厂或NeoCloud；未来12个月随RLHF及多轮交互评测扩大，续扩取决于保住20%–30%价差与99.9%稳定度。</li>
+</ol></section>
+<div class="body">
+<p>Primary:</p>
+<p>Applied Compute, Inc.</p>
+<p>Associated:</p>
+<p>Together Computer, Inc.</p>
+<p>Fireworks.ai, Inc.</p>
+<p>Viewpoint:</p>
+<p>Customer</p>
+<p>Moderator: Patrick Jamgocian (PJ)</p>
+<div class="tbl"><table class="t wrap"><tbody><tr><td>Dec 18, 2026</td><td>26 Min Read</td></tr></tbody></table></div>
+<p>Meysam Moradpour (MM), GenAI Ops &amp; Infra Lead - Scale AI, Inc.</p>
+<p>SUMMARY</p>
+<p>Overview</p>
+<p>The expert, an AI infrastructure leader at an AI data services provider, described selecting and deploying Applied Compute as an additional compute option. The company uses AI infrastructure for model evaluation, preference data, and reinforcement-learning- from-human-feedback (RLHF) workflows.</p>
+<p>Applied Compute is used mainly for bursty inference and testing—not foundation-model training. It runs open-weight and internal judge models, classifiers, and evaluation workloads when demand exceeds the company’s baseline capacity. The expert cited flexible capacity, lower costs, and hands-on technical support as key reasons for adopting it.</p>
+<p>Key Insights</p>
+<p>The expert said Applied Compute addressed a gap between expensive, quota-constrained hyperscalers and lower-cost providers that require longer commitments. A production pilot met the expert’s targets for cost, reliability, output parity, and integration effort, prompting broader use. The expert expects to continue and expand usage, particularly for larger judge models and interactive evaluations. The expert rated both the platform and its research and customer support 8/10. Research was not a major factor; applied engineering support was more valuable. Switching is technically straightforward, with little vendor lock-in. Expansion depends on maintaining pricing, reliability, and responsive support.</p>
+<p>Competitive Landscape</p>
+<p>Provider type</p>
+<p>Position and strengths</p>
+<p>Limitations or competitive pressure</p>
+<p>Applied Compute</p>
+<p>Flexible, usage-based option for bursty, high- throughput evaluations; offers direct tuning support.</p>
+<p>Requires some initial configuration; improvements sought include automated tuning and stronger observability.</p>
+<p>AWS, GCP, Azure</p>
+<p>Reliable, secure, and suitable for enterprise workloads and steady capacity.</p>
+<p>High on-demand costs, GPU quotas, and regional capacity constraints during spikes.</p>
+<p>CoreWeave, Nebius, Crusoe</p>
+<p>Competitive GPU pricing and strong performance.</p>
+<p>Capacity guarantees may require long reservations, risking idle spend.</p>
+<p>Fireworks, Together AI, Modal, Cerebras, Grok</p>
+<p>Convenient endpoints and quick setup; useful for smaller or ad hoc workloads.</p>
+<p>The expert reported occasional rate limits, cold starts, or variable latency during heavy peaks.</p>
+<p>In-house hosting</p>
+<p>Offers customization and control.</p>
+<p>Dedicated infrastructure for short-lived, variable workloads adds operational overhead.</p>
+<p>12/27/2026 at 07:13 AM UTC</p>
+<p>Quantitative Insights</p>
+<p>Measure</p>
+<p>Reported result</p>
+<p>Initial deployment</p>
+<p>Live traffic began in just under one week.</p>
+<p>Pilot cost target and result</p>
+<p>Targeted 20–30% lower cost per 1,000 completions than hyperscaler on-demand; the expert said the pilot cleared its benchmarks.</p>
+<p>Reliability target and result</p>
+<p>Required and reported 99.9% uptime during peak bursts.</p>
+<p>Output quality</p>
+<p>No degradation against baseline models; accuracy did not increase.</p>
+<p>Latency after tuning</p>
+<p>P95 time to first token improved by about 35–40%.</p>
+<p>Throughput after tuning</p>
+<p>Effective tokens per second rose about 30–40%.</p>
+<p>GPU memory utilization</p>
+<p>Increased from roughly 55–60% to the mid-80s.</p>
+<p>Additional cost effect</p>
+<p>Tuning reduced effective cost per 1,000 completions by a further 20–25% beyond baseline savings.</p>
+<p>The expert said workloads could be rerouted to other providers within days. Reasons to shift include weaker savings, declining service or support, or alternatives improving their peak-load performance and pricing.</p>
+<p>GP: Please provide a brief summary of your professional background and describe your current role. Also, briefly describe your company and how it uses AI in its products or operations.</p>
+<p>EXPERT: So my background is a mix of business operations and deep technical AI infrastructure. Before my current role, I held senior positions at companies like Google, Mastercard, and Yum! Brands, and I earned my MBA from the University of Hamburg. Right now, I'm the GenAI Ops and Infrastructure Lead at Scale AI. Scale is essentially the data foundry for AI. So we partner with Frontier Labs and enterprises to build high-quality training data, run RLHF pipelines, and evaluate model performance. AI is at the core of everything we do, both in the models we help train and in our internal operations, where we use automated classifiers, eval infrastructure, and large-scale preference data collection to speed up and validate the human-in-the-loop workflows. And on the infrastructure side of my role, I directly manage the AI compute allocation across hyperscalers, NeoClouds, and specialist inference providers like Together AI, Fireworks, etc.</p>
+<p>GP: Were you the, or one of the decision makers in choosing Applied Compute? Please describe your role in selecting, implementing, and using its products and services.</p>
+<p>EXPERT: Yes, I was one of the key decision makers in evaluating and bringing in Applied Compute. In my role as GenAI Ops and Infra Lead, I directly manage our compute allocation across hyperscalers, NeoClouds, and inference platform APIs. So, vendor selection for GPU capacity and training or inference infrastructure falls directly in my lane. When we looked at Applied Compute, my role started with technical and commercial vetting. I was focused on how their offering stacked up against our existing stack of AWS, GCP, Azure, CoreWeave, Nebius, and Crusoe. Specifically,</p>
+<p>12/27/2026 at 07:13 AM UTC</p>
+<p>looking at GPU availability, pricing efficiency, latency, and how well their infrastructure could handle our RLHF pipelines and large-scale eval workloads. Once we decided to move forward, I oversaw the implementation phase from an operational standpoint. That meant coordinating with our engineering teams and integrating their services into our existing eval and preference data workflows. Setting up monitoring for uptime and throughput, and then making sure there were no bottlenecks during peak demand. On an ongoing basis, I manage our utilization and capacity planning with them, making sure we are routing the right workloads to the right compute tier to balance the cost and the performance.</p>
+<p>GP: What problem were you trying to solve when you began working with Applied Compute?</p>
+<p>EXPERT: The core problem we were trying to solve was managing bursty, unpredictable compute demand across our RLHF pipelines and large-scale eval workloads without overpaying for idle capacity or hitting bottlenecks with our primary providers. Our workloads can swing pretty dramatically depending on client launches and model training cycles. We already had strong coverage across hyperscalers and NeoClouds, as well as the inference APIs like Together AI, Fireworks, and Modal. However, we were running into 2 main friction points. The first one was sourcing reliable on-demand GPU capacity during peak spikes without getting locked into rigid, long-term commitments. And then, second, optimizing our cost-to-performance ratio for specific evaluation and preference data runs where the hyperscaler pricing was just too high for the throughput we needed. So, when we started working with Applied Compute, we were specifically looking for a flexible compute partner that could plug into our existing stack, give us predictable, low-latency performance when demand spiked, and help bring down our overall unit economics for running model evaluations at scale.</p>
+<p>GP: What specific tasks did these evaluation and preference data workloads need to perform, and what limitations did your prior providers create for those tasks during peak demand?</p>
+<p>EXPERT: On the evaluation and preference data side, those workloads break down into a few specific tasks. So first, we run large-scale batch inference to generate side-by-side model completions that our domain experts rank and annotate for our RLHF pipelines. Second, we run automated judge models and custom classifiers to pre-score the outputs, filter out low-quality responses, and catch regressions before anything hits a human reviewer. And third, we run multi-turn interactive evaluation harnesses, where the low latency matters because humans are sitting in the loop waiting for model responses in real time. During peak demand, like right before a Frontier Labs model release, or a major benchmark push, our prior providers created 3 main limitations. So, with hyperscalers like AWS, GCP, and Azure, we hit strict GPU quota limits and regional capacity crunches, and their on-demand pricing made high- throughput batch evals way too expensive. With NeoClouds, like CoreWeave, Nebius, and Crusoe, we often had to commit to longer reservations to guarantee the capacity, which left us paying for idle GPUs during quieter weeks between client cycles. And with serverless inference APIs like Together AI, Fireworks, or Modal, we sometimes ran into rate limits, cold start delays, or latency spikes that slowed down our human-in-the-loop workflows and stretched out turnaround times. So we needed compute that could absorb those sharp spikes in both batch evaluation throughput and low-latency interactive tasks without locking us into rigid capacity commitments or blowing up our unit economics.</p>
+<p>GP: How did you first learn about Applied Compute, and why did you decide to start working with the company?</p>
+<p>EXPERT: I first heard about Applied Compute through my network in the AI infrastructure space. Specifically when we were benchmarking newer compute providers to diversify away from our heavier reliance on hyperscalers. A few peers on the engineering and ML Ops side had mentioned them as a nimble option that handled bursty evals and inference workloads well without the usual friction of long-term reservations. At the time, we were actively looking to close a gap in our stack at Scale AI. So between AWS, GCP, and Azure plus NeoClouds like CoreWeave and Nebius, we had strong baseline capacity, but we were still feeling the pain of quota limits, high on-demand costs, and</p>
+<p>12/27/2026 at 07:13 AM UTC</p>
+<p>unpredictable latency during peak RLHF and model eval cycles. So what convinced us to actually start working with Applied Compute came down to 3 things. First, their team was very hands-on during the initial technical vetting, which made it easier to plug in directly to existing harnesses. Second, their pricing structure gave us much better unit economics for high-throughput batch inference and then judge model runs. And then third, they offered the flexibility to scale up quickly during client release crunches without locking us into rigid multi-month commitments for capacity that might sit idle between cycles.</p>
+<p>GP: What were your most important considerations when deciding to work with Applied Compute? Please rank the factors from most important to least important. Factors may include model performance, training capabilities, cost, speed, ease of use, security, and research support.</p>
+<p>EXPERT: If I had to rank those factors from most important to least important, I would put them in this order: speed, cost, model performance, security, ease of use, training capabilities, and research support. Number one is speed, specifically low latency and reliable throughput during peak spikes. When we have domain experts sitting in the loop, running interactive early RLHF evals, or when we are pushing a massive batch eval before a model release, the latency kills our turnaround time. Number two is definitely cost. At our scale, the unit economics make or break the margin on large eval and preference data runs, and hyperscaler on-demand pricing gets expensive very fast. So, getting predictable competitive pricing for high-throughput workloads was pretty huge for us. And then I would say number three is the model performance itself. We needed to make sure that running completions, judge models, and classifiers on Applied Compute infrastructure didn't introduce any degradation or variance compared to a baseline stack on AWS, GCP, or CoreWeave. Number four is security, because we handle proprietary frontier models and sensitive client eval datasets. Strong isolation and compliance are basically table stakes for us. And I would say number five is the ease of use. We didn't want a multi-month rearchitecture just to plug in another compute tier. Number six, I would say, is training capabilities. Since our primary bottleneck was bursty inference and evals, rather than full foundation model pre-training, the raw training features were moved from a nice-to-have to a core driver. And then at last, I would say number seven is research support. We already have a deep internal engineering and ML Ops team at Scale, so we weren't really looking for hands-on research guidance.</p>
+<p>GP: Had you worked with another provider or tried to customize a model in-house before using Applied Compute? If so, what was your experience, and why did you decide to try Applied Compute?</p>
+<p>EXPERT: Yes, we had done both. Before bringing in Applied Compute, we were running on evaluation harnesses, judge models, and preference data workloads across our existing mix of hyperscalers, NeoClouds, and inference platforms. We also experimented with customizing and hosting some of our own smaller judge models and classifiers in-house. The experience was a mixed bag, depending on the workload. With the hyperscalers, reliability and security were pretty solid, but on-demand GPU pricing for high-throughput batch evals got very expensive, and we kept hitting regional quota limits right when client demand spiked. NeoClouds gave us better raw pricing, but they often required rigid multi-month reservations, which meant paying for idle capacity during quieter stretches. And while we could customize models in-house, spinning up and tuning dedicated serving and infrastructure for bursty, short-lived evaluation runs created way too much operational overhead for our engineering team. So we decided to try Applied Compute because we wanted a flexible middle ground, something that could plug straight into our existing pipelines, handle sharp spikes in both batch eval throughput and low-latency interactive tasks, and give us much better unit economics without locking into long-term commitments or adding engineering overhead.</p>
+<p>GP: You mentioned hyperscalers, NeoClouds, inference platforms, and in-house hosting. Which specific providers did you use in each category, and what worked or did not work with each?</p>
+<p>EXPERT: Yeah, sure. I can break that down by category. For hyperscalers, we primarily use AWS, GCP, and Azure. What worked really well there was enterprise-grade security, compliance, and reliability for sensitive client data. What</p>
+<p>12/27/2026 at 07:13 AM UTC</p>
+<p>didn't work was on-demand GPU pricing and high-throughput batch evals, plus hitting regional quota limits right when client demand spiked. For NeoClouds, our stack includes CoreWeave, Nebius, and Crusoe, among others. The big win there was much better raw GPU pricing and strong bare metal performance. The downside was that guaranteeing capacity usually required rigid multi-month reservations, which left us paying for idle GPUs during quieter weeks between client release cycles. For inference platforms, we use Together AI, Fireworks, Modal, Cerebras, and Grok. Those were great for fast spin-up and low-latency endpoints without having to manage servers ourselves. Where they fell short was during massive peak spikes, where we'd occasionally run into rate limits, cold start delays, or latency variants that slowed down our human-in-the-loop workflows.</p>
+<p>GP: How did you initially start working with Applied Compute? Please describe the first project, how you assessed its results, and what led you to continue or expand the relationship.</p>
+<p>EXPERT: Yeah, so we started with a pretty focused pilot, rather than ripping out anything in our existing stack. The first project was offloading a bursty batch of automated judge model runs and side-by-side model completions for 1 of our RLHF eval cycles. Normally, those spikes would either blow up our hyperscaler on-demand bill or hit regional quota limits on AWS and GCP. So it was a clean, low-risk way to test Applied Compute against a real production bottleneck. To assess the results, we looked at a straightforward scorecard that mirrored our priorities. First was latency and throughput under peak load, making sure our turnaround times stayed tight without rate limiting or cold start delays. Second was raw unit economics, comparing our costs per 1,000 completions against what we were paying on hyperscaler on-demand tiers and serverless inference APIs. And then third was output parity and reliability, running automatic checks to verify there was 0 variance or degradation compared to our baseline stack. And finally, we factored in how much engineering lift it took to integrate and maintain. They hit our targets across the board. I have to say, integration was lightweight. Unit economics came in noticeably better than hyperscaler on-demand, and then they absorbed the traffic spikes smoothly without any babysitting from our ops team. That consistency gave us the confidence to keep them in the rotation and gradually expand from just batch judge model runs into more of our peak demand evaluation and preference data workflows.</p>
+<p>GP: For the pilot, what specific thresholds or outcomes defined success? For example, acceptable latency, throughput, cost improvement, reliability, or integration effort, and which of those most directly triggered the decision to expand?</p>
+<p>EXPERT: Yeah, so for the pilot, we set a few clear pass or fail thresholds before routing any production traffic their way. On latency and throughput, we needed p95 latency to stay under a few hundred milliseconds for interactive flows and batch completion jobs to finish within our standard SLA window without hitting rate limits or cold start stalls. On the cost, we were looking for at least a 20%-30% improvement in cost per thousand completions compared to hyperscaler on-demand pricing. Now, for the reliability, we required 99.9% uptime during peak bursts with 0 output degradation against our baseline judge model runs. And on integration effort, the bar was getting it plugged into our existing evaluation harnesses in under a week with minimal engineering lift. Applied Compute cleared all of those benchmarks, and the combination of 2 outcomes most directly triggered the decision to expand. First was the raw unit economics, getting meaningfully lower cost per completion without needing to lock into rigid multi-month GPU reservations. It immediately improved our margins on high-throughput evals. Second was how smoothly they absorbed the sudden traffic spikes with 0 babysitting from our ops team. Seeing that we could burst up reliably without quota limits or engineering overhead gave us the confidence to move them into our core rotation.</p>
+<p>GP: How do you use Applied Compute today? Please describe the models you use, the tasks they perform, and whether you use Applied Compute for training, testing, running the models, or all 3.</p>
+<p>EXPERT: Today we use Applied Compute primarily for running the testing models. We aren't really doing any heavy foundation model pre-training on their platform. On the other side, we run a mix of open-weight LLMs and custom</p>
+<p>12/27/2026 at 07:13 AM UTC</p>
+<p>internal models. Specifically, automated judge models and smaller classifiers. Those models handle 3 main tasks in our RLHF and eval pipelines: generating large-scale batch completions for side-by-side human ranking, pre-scoring and filtering outputs to catch regressions before anything hits a domain expert, and powering low-latency, multi-turn interactive eval harnesses where humans are sitting in the loop. So in practice, Applied Compute sits in our rotation as a flexible inference and evaluation tier. We use it for testing new model checkpoints and running production-level eval workloads whenever demand spikes beyond our baseline capacity on AWS, GCP, Azure, or our NeoClouds.</p>
+<p>GP: Which specific open-weight or open-source models do you use on Applied Compute, to the extent you can share them?</p>
+<p>EXPERT: I would say because a lot of our client eval pipelines involve proprietary checkpoints, I can't really get into specific custom weights, but on the open-weight side, we primarily run models from the Qwen, Mistral and DeepSeek families. We use larger models like the 70B plus Llama variants, and on top, Qwen or DeepSeek instruct models. Mostly as automated judges to pre-score the outputs, verify rubric compliance, and generate the baseline completions for side-by-side human ranking. For faster high-throughput tasks, like pre-filtering low-quality responses, formatting checks, or lightweight classification before anything reaches the domain expert, we rely on smaller open- weight models in the 7B-14B range, mostly from Llama, Mistral and Qwen families. They give us a great balance of low latency and predictable cost whenever traffic spikes during our evaluation cycles.</p>
+<p>GP: How important has Applied Compute's research team been to your results? Please give specific examples of value they added.</p>
+<p>EXPERT: Honestly, Applied Compute's research team hasn't been a major driver of our results, mostly because we weren't looking for research guidance when we brought them in. At Scale, we already have a deep internal engineering research and ML Ops team handling our RLHF methodology, the rubric design, and custom judge model architectures. So when I ranked our buying criteria earlier, research support was at the bottom. That said, their technical and applied engineers did add practical value during onboarding and optimization, just more on the system side than the pure research. For example, when we first plugged our bursty eval harnesses into their stack, they helped us tune batching parameters and KV cache settings for the larger 70B plus Llama and Qwen judge models. So we could hit our latency SLAs without wasting GPU memory. They also jumped in quickly during our pilot to troubleshoot a few edge cases with prompt formatting and throughput balancing during peak traffic spikes. So I would say overall, I wouldn't credit their research team with changing our model quality or eval methodology, because we own that in-house. Where they added real value, I have to say, was being responsive, hands-on infrastructure partners who helped us squeeze better speed and unit economics out of the workloads that we were already running.</p>
+<p>GP: For the batching and KV cache optimization you mentioned, what concrete improvement did you observe in latency, throughput, GPU utilization, or cost?</p>
+<p>EXPERT: Once we dialed in the dynamic batching and KV cache allocation for those 70B judge models, we usually saw measurable gains across all four metrics pretty quickly. Our P95 time to first token dropped by about 35%-40% during peak bursts, mostly because we stopped starving interactive requests while long-context eval prompts were sitting in the queue. That kept our human-in-the-loop workflows moving pretty smoothly without stalling out. On the throughput and GPU utilization, tightening up the KV cache fragmentation meant we could pack significantly more concurrent sequences onto the same GPUs. Our effective tokens per second climbed roughly by 30%-40%, and overall, GPU memory utilization moved from hovering around 55% or 60% up into the mid-80s without hitting out-of- memory errors. And all of that flowed directly into unit economics. Because we were getting way more completed evaluations out of the same GPU footprint, our effective cost per thousand completions dropped by another 20%-25% on top of the baseline savings we already got from moving off hyperscaler on-demand pricing.</p>
+<p>12/27/2026 at 07:13 AM UTC</p>
+<p>GP: How long did it take to develop and deploy your first model with Applied Compute? Was the process smooth, or did you encounter difficulties with training, integration, or deployment?</p>
+<p>EXPERT: I would say it took us just under a week to get our first model deployed and running live evaluation traffic with Applied Compute. Because we weren't training a foundational model from scratch and were instead plugging in existing open-weight judge models and automated classifiers, the timeline was much faster than a typical infrastructure rollout. So overall, the process was very smooth, especially on the integration side. Their APIs were clean enough that our engineering team didn't really have to re-architect our existing eval harnesses. We just pointed a slice of our batch completion and judge model traffic to their endpoints and set up the monitoring to verify the output parity against our baseline stack on AWS and CoreWeave. I would say the only minor friction that we ran into during deployment was tuning the serving config for our larger 70B plus models under bursty loads. Early on, we saw some queue starvation where long-context batch eval prompts would delay our shorter, interactive human-in-the-loop requests. Along with a bit of KV cache fragmentation that kept our GPU memory utilization around 55%-60%. To their credit, though, their applied engineers jumped in right away. They helped us dial in the dynamic batching and KV cache settings and smoothed out those edge cases within a couple of days. So we could hit our latency SLAs reliably.</p>
+<p>GP: How is Applied Compute's pricing structured? How would you assess the value it provides for the price, and how does its cost compare with other approaches you have used?</p>
+<p>EXPERT: I would say Applied Compute's pricing is structured around usage-based consumption, primarily tied to GPU hours and token throughput, depending on whether we are spinning up dedicated inference endpoints or running high-throughput batch eval jobs. What we liked right away is that it doesn't force us into rigid multi-month reservations just to get competitive rates. In terms of value for the price, I would say it's been very strong for bursty evals and preference data workloads. When you factor in the hands-on tuning, their applied engineers helped us do without batching and KV cache allocation. We aren't just getting a lower sticker price; we're also getting significantly more completed evaluations per dollar. Compared to the other approaches in our stack, it sits in a real practical sweet spot. Against hyperscalers, we are saving roughly 20%-30% on our baseline cost per 1,000 completions compared to on-demand GPU tiers, and after tuning utilization, those effective savings are even higher. And then in NeoClouds, like CoreWeave or Nebius, they can match or occasionally beat that raw GPU rate on paper, but only if we lock into longer-term commitments with them, which usually kills our unit economics when traffic drops between client release cycles. And compared to running everything on serverless inference APIs, like Together AI, Fireworks, etc., Applied Compute gives us much more predictable pricing and performance under heavy peak spikes, without the rate- limiting headaches. So overall, I think the total cost of ownership for bursty RLHF and eval workloads is noticeably lower.</p>
+<p>GP: Since you primarily use Applied Compute for inference and evaluation rather than training, how are training costs handled for the models you run there, if at all?</p>
+<p>EXPERT: All of our training and fine-tuning costs stay completely outside of Applied Compute. We aren't spending any training budget on their platform. For open-weight models we run there, like Qwen, Mistral, and DeepSeek, the base pre-training is obviously already done and absorbed by the model creators. So when we do need to train for or fine-tune our own custom judge models, automatic classifiers, or LoRA adapters, we handle those runs separately on our reserved NeoCloud clusters with CoreWeave, Nebius, and Crusoe, or on hyperscaler capacity through AWS, GCP, and Azure, where we already have predictable long-term allocations built for steady training jobs. Once a model checkpoint is trained and validated, we simply export the weights and deploy them onto Applied Compute specifically for bursty inference and evaluation. That clean separation keeps our compute strategy really simple and cost-effective. So we use reserved infrastructure for predictable training runs, and we use Applied Compute as a flexible usage-based tier to absorb unpredictable spikes in evaluation and preference data traffic without paying for idle GPUs.</p>
+<p>12/27/2026 at 07:13 AM UTC</p>
+<p>GP: What measurable benefits have you achieved with Applied Compute? Please discuss changes in model accuracy, speed, cost per task, and any other relevant measures. If possible, quantify the return on investment.</p>
+<p>EXPERT: The measurable effects have been pretty clear across speed, cost, and utilization while holding steady on model accuracy. On accuracy, we didn't really see an increase because we're running the same open-weight models and internal judge models we already validated. So what mattered to us was strict parity, and we hit zero degradation on our variants compared to our baseline stack on AWS and CoreWeave. Where the real gains showed up was in speed and throughput. Once we dialed in dynamic batching and KV cache allocation, judge models had a P95 time to first token that dropped by about 35%-40% during peak bursts. Effective tokens per second climbed by roughly 30%-40%, and then GPU memory utilization jumped from around 55% or 60% to the mid-80s. On cost per task, we saw an immediate 20%-30% drop in cost per thousand completions just by moving bursty eval traffic off hyperscaler on-demand pricing, and when you pull that together into ROI, the payoff was fast. We went live in under a week with minimal engineering lift, maintaining 99.9% uptime during traffic spikes, and then completely avoided locking into rigid multi-month GPU reservations that would sit idle between client cycles. So overall, we're spending meaningfully less on bursty RLHF and evaluation workloads while getting faster turnaround times for human-in-the-loop teams.</p>
+<p>GP: Have you used or tried other providers such as Fireworks AI or Together AI since you started working with Applied Compute? If so, how do they compare in terms of model performance, pricing, ease of use, and support?</p>
+<p>EXPERT: Yes, we still keep both Fireworks and Together AI in our broader stack at Scale, along with Modal, Cerebras, and Grok. Since bringing in Applied Compute, we haven't really ripped those out. We just route different workloads to each based on strengths. In terms of model performance and throughput, Fireworks and Together are very solid for standard off-the-shelf open-weight models. Where Applied Compute pulled ahead for us was during massive peak bursts on our 70 billion plus judge models. On serverless APIs like Fireworks and Together, we would occasionally hit our rate limits or latency variance during very heavy traffic spikes. Whereas Applied Compute let us tune dynamic batching and KV cache settings directly into much steadier P95 latency. On pricing, I would say Fireworks and Together are very competitive per token for smaller, spiky, ad-hoc runs, where you don't want to think about infrastructure. But for sustained high-throughput batch eval cycles, Applied Compute's usage-based consumption gave us much better unit economics. On the ease of use, serverless APIs definitely win day-to-day simplicity. Day 1, you just grab an API key and you go, so it's very simple. Applied Compute took a little more initial tuning during that first week, though the integration into our harnesses was still super lightweight. And then the biggest differentiator is support. With Fireworks and Together, support feels more like a standard self-serve cloud API platform. With Applied Compute, we got hands-on applied engineers jumping in directly to tune memory utilization and eliminate queue starvation for our exact RLHF workloads.</p>
+<p>GP: On a scale of 1 to 10, with 10 being extremely satisfied, how satisfied are you with 1, Applied Compute's platform and 2, its research and customer support? Please provide 2 numbers and explain each rating. Finally, what improvements would you most like to see?</p>
+<p>EXPERT: For Applied Compute's platform, I would give it an 8 out of 10. It solved our core problem really well by giving us a flexible usage-based compute tier that absorbs bursty RLHF and eval spikes without forcing us into rigid multi-month GPU reservations. Getting live in under a week, hitting 99.9% uptime and cutting our unit cost by 20%-30% right out of the gate made it an easy addition to our rotation. The main reason it isn't a 10 is that it took a bit of manual tuning during that first week to work through queue starvation and then KV cache fragmentation. For their research and customer support, I would give it an 8 out of 10 as well. On the customer applied engineering side, they were closer to a 9 out of 10. As for improvements, I would love to see more automated, out-of-the-box tuning for mixed workloads, so that long-context batch eval prompts don't starve shorter interactive human-in-the-loop requests without the manual intervention. Better self-serve observability dashboards for KV cache fragmentation and real-time latency variants would I think also be a pretty huge win for them, along with maybe simpler auto-scaling rules so that</p>
+<p>12/27/2026 at 07:13 AM UTC</p>
+<p>our ops team can scale up and down during client release crunches without even less hands-on configuration.</p>
+<p>GP: How easy or difficult would it be to switch from Applied Compute to another provider or bring the work in house? Do you expect to continue using Applied Compute, and what might cause you to switch?</p>
+<p>EXPERT: Technically, switching away from Applied Compute would be pretty straightforward, because we only run open-weight models like GPT, Mistral, etc., on our own internally trained judge models on their platform, and we didn't have to re-architect our evaluation harnesses to plug them in. There isn't really any real vendor lock-in. So we could reroute that traffic back to the existing stack across hyperscalers, NeoClouds, and specialist inference providers in a matter of days. Bringing everything fully in-house would take more operational lift. Mostly, spinning up and tuning dedicated serving infrastructure for bursty, short-lived evaluation runs isn't really a great use of our engineering team's time.</p>
+<p>GP: What are your plans for continuing or expanding use of Applied Compute, and what specific changes in performance, pricing, support, or alternatives would cause you to shift workloads away?</p>
+<p>EXPERT: We definitely plan to continue using Applied Compute as a core part of our bursty evaluation and preference data rotation, and we're actually looking to expand our footprint with them over the next year. Specifically, as more of our RLHF pipelines shift toward larger open-weight judge models and multi-turn interactive evals, we plan to route a higher share of our peak demand traffic their way rather than letting it spill over onto expensive hyperscaler on-demand tiers. Now that said, because there is very little vendor lock-in with open-weight models and standard APIs, our continued expansion depends on them holding their edge. There are 4 specific things that probably would cause us to shift workloads away. First would be pricing. If their usage-based rates crept up and erased that 20%-30% savings over hyperscalers, or if our evaluation traffic became predictable enough that locking in reserved NeoCloud capacity on CoreWeave, Nebius, or Lambda made better financial sense. Second, on performance. If we started seeing latency spikes, rate limiting, or queue starvation during major client release crunches, or any slippage below our 99.9% uptime bar. Third, I would say on support. A big reason we like working with them is how responsive their applied engineers are when we need to tune batching or KV cache configs. If that support became slow, that would be an issue. And fourth, on the alternatives, if serverless inference platforms like Fireworks or Together or the hyperscalers themselves close the gap on predictable peak load pricing and out-of-the-box tuning for mixed batch and interactive workloads, we would naturally consolidate back onto those providers to simplify our stack.</p>
+<p>GP: Thanks for taking the time to participate in this consultation.</p>
+<p>DISCLAIMER: The statements or opinions expressed today are those of the Advisor and not Guidepoint, who disclaims all liability for the content provided. The Advisor may not disclose material nonpublic or confidential information or any information that would cause the Advisor to breach any duty or obligations. Guidepoint is not a registered investment advisor and the information provided is not intended to constitute investment advice.</p>
+<p>12/27/2026 at 07:13 AM UTC</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
