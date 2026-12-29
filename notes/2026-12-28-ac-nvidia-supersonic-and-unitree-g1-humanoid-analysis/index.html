@@ -1,0 +1,198 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.28 | AC | Robotics | NVIDIA SuperSONIC and Unitree G1 Humanoid Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.28 | AC | Robotics | NVIDIA SuperSONIC and Unitree G1 Humanoid Analysis</h1>
+<p class="orig">原标题：英伟达发布SuperSONIC框架并依托宇树G1真机验证技术分析</p>
+<p class="tags">#robotics #physical-ai #nvidia #supply-chain #policy</p>
+<p class="meta">AceCamp · 2026-12-28 · article 70570908</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>2026年12月18日英伟达GEAR实验室发布纯视觉人形机器人控制框架SuperSONIC并宣布后续开源，宇树G1 EDU外挂Jetson Thor在纯RGB离线环境下实现陌生建筑导航97%、上下楼梯97.2%、桌面抓取94%及开关门抽屉78%的成功率，端到端延迟低于100毫秒。</li>
+<li>SuperSONIC采用System 0（50Hz控制29关节，256卡并行524288个Isaac Lab环境PPO训练）、System 1（GR00T 2 Lightning预判1.6秒动作）及System 2分层架构，并通过物理与视觉解耦将约2万次真机抓取扩增至超150万仿真样本，但78%开关门成功率距工业产线99%以上要求仍有距离。</li>
+<li>英伟达借开源SuperSONIC绑定端侧Jetson Thor（2070 FP4 TFLOPS、千片参考价约2999美元）培育物理AI第二增长曲线；宇树则于12月23日紧接着披露G1-D上岗汽车座舱内饰产线以守住工业软件自主交付权。</li>
+<li>宇树2026年前三季度营收18.17亿元（+55.71%），虽因基数效应净利达3.87亿元（+270.54%），但扣非经营净利同比下滑18.78%至3.49亿元，综合毛利率同比回落5.7个百分点至54.02%，研发费用率单三季度升至19.10%。</li>
+<li>全球人形机器人呈现开放生态（英伟达+宇树）与垂直闭环（特斯拉Optimus、Figure 03、波士顿动力Atlas）对照，随着通用软件开源拉低门槛，2027年率先兑现量产订单的将是三花智控、绿的谐波、斯菱智驱、恒工精密及禾赛科技（获23亿元框架单）等跨阵营核心零部件厂商。</li>
+<li>行业面临开源去排他性（恐摊薄宇树硬件溢价）及中美双向出口管制双重风险：中国商务部第63号公告于12月29日将达标足式机器人及高扭矩关节纳入出口许可（宇树境外营收占35%至40%以上），美方出口管制新法案亦将Jetson Thor置于敏感监管区间。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>1、英伟达12月发布SuperSONIC框架并以宇树G1真机验证，单策略完成导航爬楼与抓取。2、该进展叠加宇树G1-D进驻汽配厂，带动12月下旬人形机器人整机与零部件热度明显升温。3、框架后续开源有利于Jetson Thor芯片放量，但会摊薄单一硬件厂商的生态稀缺性。4、面对主业利润下滑与12月29日出口新规，宇树商业兑现需看工业复购与合规交付。</p>
+<p>#</p>
+<h2>一、事件进展与市场反响</h2>
+<p>2026年12月18日，英伟达由Jim Fan与朱玉可领衔的GEAR实验室发布人形机器人纯视觉感知控制框架SuperSONIC，并宣布后续开源框架代码、模型权重与平板控制软件。与2026年6月双方在台北GTC推出近10万美元的H2 Plus重型科研参考机不同，12月这次最新落地直接选用宇树科技更轻量、普及度更高的G1 EDU作为真机运行载体。</p>
+<p>官方实测中，宇树G1背负装有英伟达Jetson Thor模组的背包并配平行夹爪，在完全离线的机载环境下用单一视觉策略，于陌生建筑内连续完成导航、上下楼梯、开关门柜及桌面与地面抓取。公开数据显示，宇树G1陌生环境导航成功率97%，真实楼梯上下楼成功率97.2%，桌面抓取成功率94%，开关门及抽屉成功率78%，端到端推理延迟低于100毫秒。</p>
+<p>紧接着，宇树于12月23日前后披露G1-D双臂人形机器人已上岗国内汽车座舱内饰件产线，承担多工件上下料与跨工位复用。受SuperSONIC开源预期、宇树工厂落地以及行业机构普遍将2027年视作物理AI硬件放量节点等多重推动，12月下旬人形机器人产业链关注度明显升温，市场资金与产业调研重点同步转向执行器、减速器、丝杠与特种材料等核心配套环节，三花智控、绿的谐波、斯菱智驱、恒工精密、翔楼新材与秦川机床等供应链厂商的2027年量产配套节奏成为焦点。</p>
+<p>（数据均来源于网络公开数据）</p>
+<h2>二、SuperSONIC技术原理与局限</h2>
+<p>传统人形机器人开发多采用分技能拼凑方式：导航用激光雷达SLAM，爬楼写独立步态控制，抓取再切换机械臂程序，换场景后常需重新建图与标定。</p>
+<p>SuperSONIC的核心变化在于用分层统一策略取代多模块切换，且仅凭头腕部普通RGB视觉运行，不依赖深度图与高程图。底层System 0以50Hz协调宇树G1全部29个关节维持平衡，引入32维意图令牌指示14个身体部位未来约0.9秒的目标位姿，由256块GPU并行524288个Isaac Lab仿真环境经PPO训练生成；中层System 1基于GR00T 2 Lightning流匹配架构或开源多模态模型（如Qwen系列），在Jetson Thor上以低于100毫秒延迟读取RGB画面，提前预测1.6秒（80步）动作；顶层System 2支持Skydive平板点选或接入OpenAI GPT-6 Astra等大模型拆解长程指令。</p>
+<div class="tbl"><table class="t wrap"><thead><tr><th>核心模块</th><th>技术架构与训练方式</th><th>宇树G1真机实测与参数</th></tr></thead><tbody><tr><td>System 0（底层运控）</td><td>50Hz控29关节，32维意图令牌，256卡并行524288仿真环境PPO训练</td><td>不依赖深度图与高程图，真实楼梯上下楼成功率97.2%</td></tr><tr><td>System 1（感知策略）</td><td>头腕部纯RGB输入，基于GR00T 2 Lightning或开源模型，预判1.6秒动作</td><td>机载Jetson Thor端侧运行，端到端推理延迟低于100毫秒</td></tr><tr><td>System 2（任务规划）</td><td>支持Skydive平板点选，或接入GPT-6 Astra等模型拆解复杂任务</td><td>陌生建筑自主导航成功率97%，支持跨房间连续作业</td></tr><tr><td>数据生成管线</td><td>物理与视觉解耦合成方案，变换光照、物体与场景扩增样本</td><td>基于宇树G1约2万次真实抓取，放大至超150万仿真样本</td></tr><tr><td>操作执行末端</td><td>宇树G1 EDU双臂搭配平行夹爪（非高价多指触觉手）</td><td>桌面抓取成功率94%，开关门及抽屉成功率78%</td></tr></tbody></table></div>
+<p>表格为笔者自制</p>
+<p>笔者认为，SuperSONIC最有价值的突破是“物理与视觉解耦”的数据放大法：先在宇树G1上采集约2万次真实抓取，再在仿真中变换环境与光照扩增出超150万样本，大幅压低真机采数边际成本。</p>
+<p>但局限同样明确。开门与抽屉78%的成功率距工业产线要求的99%以上稳定性差距明显，面对需实时力反馈的阻尼接触任务，纯视觉加平行夹爪存在精度上限。此外，Jetson Thor目前以背包外挂在G1背部，整机散热、续航与工业防护仍需改型。笔者认为，该框架验证了纯视觉统一策略的可行性，但距复杂工厂全天候无人替代尚有工程距离。</p>
+<h2>三、英伟达与宇树的利益盘算</h2>
+<p>12月这次技术联动背后，两家公司在2026年底各有清晰的商业盘算。</p>
+<p>对英伟达而言，2026年底市场正在重新检验北美云厂商算力资本开支的可持续性，博通定制ASIC与云厂商自研芯片也在持续分流数据中心加速卡份额。英伟达急需在数据中心之外培育物理AI这一新芯片增量市场。通过开源SuperSONIC并配套Jetson Thor（Blackwell架构，2070 FP4稀疏TFLOPS，128GB统一内存，千片级参考价约2999美元），英伟达将训练算力导入Isaac Lab云端集群，将推理算力锁定在端侧芯片上。6月H2 Plus和12月SuperSONIC连续以宇树作首发载体，是看中宇树依托国内电机与减速器供应链以及四足机器狗超3.3万台量产基础，能够稳定交付一致性高、成本可控的双足真机。</p>
+<p>对宇树科技而言，这轮事件带来显著市场关注，但也把经营兑现压力推至台前。2026年完成大规模资本扩张后，市场对宇树的商业成长性寄予极高预期，但其2026年前三季度公开财报已显露出盈利压力：前三季度营业收入18.17亿元（同比+55.71%），单三季度6.65亿元（同比+69.93%）；前三季度净利润3.87亿元（同比+270.54%，主因上年同期确认大额激励费用导致低基数），而剔除非经常性损益后的主业经营净利润为3.49亿元，同比下降18.78%。</p>
+<p>主业利润承压源于两点：一是行业竞争加剧与产品结构变化，前三季度综合毛利率由上年约59.75%回落至54.02%，下降约5.7个百分点；二是算法研发投入陡增，前三季度研发费用2.63亿元（同比+191.48%），单三季度达1.27亿元（同比+ 249.58%），单季研发费用率接近19.10%。另外，公司12月15日披露拟用最高35亿元闲置资金进行低风险现金管理，说明账面现金储备充裕，但工业大单放量仍处于爬坡阶段。</p>
+<p>笔者认为，宇树紧接SuperSONIC发布便披露G1-D上岗汽配产线，意在向市场表明：虽然借英伟达在海外学术端扩大出货，但公司不会把软件闭环交由外部主导，正通过自研Code Agent与递归自我改进（RSI）策略压缩换产采数成本，守住工业场景自主交付权。</p>
+<h2>四、竞品格局与产业链传导</h2>
+<p>SuperSONIC与宇树G1的结合，让全球人形机器人开放分工与垂直闭环两条路线的对比更加直观。</p>
+<div class="tbl"><table class="t wrap"><thead><tr><th>对比维度</th><th>英伟达SuperSONIC + 宇树G1</th><th>特斯拉 Optimus（三代推进）</th><th>Figure 03</th><th>波士顿动力电动 Atlas</th></tr></thead><tbody><tr><td>技术与商业路线</td><td>开源视觉框架 + 开放第三方本体</td><td>全栈自研视觉 + 车企垂直制造</td><td>自研Helix VLA + 企业闭环试点</td><td>高负载工业专用机 + 绑定DeepMind</td></tr><tr><td>传感与末端策略</td><td>头腕纯RGB + 平行夹爪（无深度图）</td><td>纯视觉端到端 + 22自由度触觉手</td><td>视觉加掌心相机 + 3克级触觉手</td><td>多传感器融合 + 56自由度关节</td></tr><tr><td>端侧算力平台</td><td>外挂英伟达Jetson Thor（延迟&lt;100ms）</td><td>FSD同源芯片并向AI5演进</td><td>自研及定制端侧计算平台</td><td>定制工业级高性能计算单元</td></tr><tr><td>实测与落地进度</td><td>导航97%/爬楼97.2%/抓取94%，G1-D进厂</td><td>弗里蒙特小批产，外供看2027年底</td><td>宝马工厂试点，支持足底无线充电</td><td>产能预分配现代汽车，30kg持续负载</td></tr><tr><td>成本与价格定位</td><td>轻量本体加约2999美元批量算力，门槛低</td><td>远期目标2万—3万美元（早期成本约4.6万）</td><td>市场预估企业级5万—15万美元</td><td>市场预估早期采购价13万—14.5万美元</td></tr></tbody></table></div>
+<p>表格为笔者自制</p>
+<p>特斯拉Optimus依靠自有汽车工厂实测与汽车供应链压低远期成本；Figure 03凭自研Helix模型和足底无线充电切入宝马产线；波士顿动力电动Atlas凭30kg持续负载、自动换电与Google DeepMind合作主攻重工。国内同业也在12月下旬集中落地：优必选工业版持续在比亚迪、吉利产线验证；智元机器人12月26日在横琴长隆实现101台群控编队巡游，单园区累计部署超600台；小鹏汽车12月25日由副总裁顾捷全职接管人形机器人IRON硬件量产，副董事长顾宏地亦投入近8000万港元个人资金专项加码机器人业务。</p>
+<p>传导至中上游供应链，12月下旬产业逻辑的变化十分清晰：当英伟达开源通用感知与运动策略拉低软件门槛后，率先在2027年兑现量产订单的，大概率是国内具备规模成本优势的执行器、减速器、丝杠与材料企业（如三花智控、绿的谐波、斯菱智驱、恒工精密），以及像禾赛科技这样在12月21日与Sharpa签下2027至2028年上限23亿元框架单的上游感知与动力模组厂。</p>
+<p>笔者认为，行业热度上升后，产业链内部必然分化。未进入头部整机厂定点名单的企业缺乏真实订单支撑，而能跨阵营供货给宇树、特斯拉、小鹏与智元的车规级精密关节及传感供应商，商业兑现确定性更高。</p>
+<h2>五、开源外溢与双向管制风险</h2>
+<p>岁末行业热度升温之际，两项直接影响2027年业绩的风险容易被忽略。</p>
+<p>首先是开源生态的去排他性风险。英伟达明确后续全面开源SuperSONIC框架、权重与控制应用。宇树G1虽凭首发实测赢得曝光与适配先机，但代码开源后，海内外其他双足厂商同样能将System 0与System 1移植到相近自由度的本体上。软件趋于公共化在放大行业总需求的同时，会摊薄单一本体厂的软件稀缺性，若硬件陷入价格竞争，宇树已回落至54.02%的毛利率将再度承压。</p>
+<p>其次是中美双向出口管制在年末集中落地。中方方面，商务部与海关总署于2026年11月30日发布第63号公告，将达标足式与轮足机器人、高扭矩一体化关节及专用控制仿真软件纳入两用物项出口管制，定于12月29日正式实施。新规采取出口许可制而非一刀切禁运，但公告发布后迅速引发市场对海外交付节奏的担忧，宇树也公开回应正全面评估对部分腿式机器人出口的影响。宇树境外营收占比长期达35%至40%以上，许可审批周期与客户顾虑将在2027年一季度直接接受检验。美方方面，美国国会于12月20日至21日高票通过《2026年出口管制现代化法案》（众议院331比0），待签署生效，加严高端AI芯片限制与位置核验。Jetson Thor虽属端侧模组，但其Blackwell架构与2070 FP4 TFLOPS规格仍处于政策动态收紧的敏感区间。</p>
+<p>笔者认为，双向合规约束会倒逼国内整机厂加快端侧算力双轨布局。宇树、地平线、华为乾崑与小鹏等本土企业在兼容海外生态的同时，势必加速适配国产高算力端侧芯片，避免海外芯片供应波动影响国内产线交付。</p>
+<h2>六、结论</h2>
+<p>总体看，2026年12月18日英伟达发布SuperSONIC框架并依托宇树G1完成纯视觉真机验证，是比6月H2 Plus更具普及意义的技术下沉，叠加宇树G1-D进驻汽配厂，直接推高了岁末市场对物理AI量产节奏的商业预期。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

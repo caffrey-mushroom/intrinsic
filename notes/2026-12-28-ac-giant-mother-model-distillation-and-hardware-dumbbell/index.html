@@ -1,0 +1,201 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.28 | AC | LLM | Giant Mother Model Distillation and Hardware Dumbbell</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.28 | AC | LLM | Giant Mother Model Distillation and Hardware Dumbbell</h1>
+<p class="orig">原标题：谷歌弃直训改走巨型母模蒸馏：智谱与Kimi算力跟得上吗？</p>
+<p class="tags">#llm #cloud #hbm #bis #china-ai</p>
+<p class="meta">AceCamp · 2026-12-28 · article 70570934</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>海外大模型放弃传统Chinchilla小模型从零直训，全面转向“语料清洗合成+数万亿参数母模预训练/RL+内部在线蒸馏轻量学生”的分层路线，例如Qwen3-8B在线蒸馏可节省89.96%后训练GPU卡时并将AIME'25得分推高10个百分点至65.5%。</li>
+<li>母模底座仍驱动算力总账刚性扩张，北美五大CSP年度CapEx达8100亿至8350亿美元，Anthropic招股书披露远期算力及基建承诺高达8954亿美元，头部实验室后训练算力占比已逆转至约七成。</li>
+<li>2026年Q4海外同步收紧思维链提取与跨境算力：Anthropic防线压减90%至99%外部推理词元抽取，美国91 FR 74970规则限制超1200万TPP境外远程算力且宽限期将于2027年2月17日届满，独立基模“自蒸馏”则面临推理长度缩短19%至23%的思考坍缩边界。</li>
+<li>在60%私有评测构成的Artificial Analysis v5指数上，Kimi K3.1 Pro由55分回落至46分（落后榜首Opus 5.5的58分达12分），智谱GLM-5.3仅约32分低于Haiku 5.5的36分，暴露缺乏外部高阶CoT辅助下的长程工程约束。</li>
+<li>海内外CSP借Vertex AI、Bedrock及阿里云PAI ModelDistill将蒸馏封装为云内PaaS锁客沙箱，将下游GPU推理成本压降60%至80%，同时在旗舰与轻量API间形成六至九成单价断崖，加剧纯API独立模型厂（如智谱、月之暗面、稀宇）的毛利与算力挤压。</li>
+<li>全词表离线软标签带来7.34EB至10.94EB存储I/O墙，迫使大厂采用双模同驻的在线蒸馏，直接锁死Vera Rubin NVL72（288GB HBM4、22TB/s带宽、260TB/s NVLink 6、1.6T CPO）与TPU7x（1.77PB HBM3E）需求，美光2027年HBM产能已全数售罄。</li>
+<li>哑铃另一端的高频轻量推理（4-bit 7B仅需约9GB显存）推动端侧卸载与服务器第二代MRDIMM（12800MT/s，每条配1颗MRCD+10颗MDB缓冲芯片）放量，使中端无高速互连且缺乏性价比的散装算力租赁池被前后夹击。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<ol><li>海外转向母模蒸馏后，明年全球训练算力与云厂开支为何不降反升；</li><li>思维链封锁与算力大限下，独立基模自蒸馏面临哪些能力边界；</li><li>托管蒸馏如何改写云厂锁客模式，并推动硬件需求走向哑铃分化。</li></ol>
+<p>随着谷歌云正式上线企业级Gemini蒸馏服务，开发者能够直接抽取旗舰教师模型的概率分布来压缩轻量模型；与此同时，Anthropic也在最新的招股书修正案中披露其以不可撤销条款为主的远期算力与基建承诺总额高达8,954亿美元。既然中小尺寸模型已普遍告别从零直训，此前关于训练算力即将见顶回落的预期似乎并未如期实现，北美巨头的算力账单反而再创新高。在外部思维链提取受限与跨境算力租约收紧的双重背景下，这场范式切换正在将智谱与月之暗面等独立基模厂商推向全新的算力与现金流考验。</p>
+<h2>一、路线转向与算力账本：弃直训省不下母模底座，语料合成与强化学习锁死明年资本开支</h2>
+<p>判断明年全球训练算力会不会见顶，需要把“百T级巨型母模蒸馏”的真实工程口径理清楚。翻遍公开技术文献，海外并没有哪家机构披露过所谓百万亿参数的单体模型；硅谷形成的新技术共识，本质上是<b>放弃按传统Chinchilla配比从零直接预训练中小尺寸模型，全面转向“海量原始语料过滤与大模型精洗合成+数万亿参数母模预训练与强化学习+内部在线蒸馏轻量版”的分层路线</b>。据Google DeepMind发布的Gemma 2与2025年3月Gemma 3技术报告，谷歌先在Gemma 2的2B与9B模型中引入知识蒸馏替代从零词元预测（当时27B版本仍为从零预训练），随后在Gemma 3中将知识蒸馏扩展到1B至27B全系列，对每个词元按教师输出概率加权抽样256个logits构建软目标分布，并在Gemini 3.8 Flash等商用模型中打通了旗舰Pro推理轨迹的内部下放；Anthropic也在2026年9月威胁报告中明确确认，旗下轻量级Claude Haiku系由高阶母模内部蒸馏制成。</p>
+<p><b>这套新路线的关键，在于大厂弃直训算的是“边际复用账”，而不是“总量缩减账”。</b>把阿里巴巴通义Qwen3技术报告披露的同基线对照实验摆在桌面上，账目一目了然：让80亿参数的Qwen3-8B脱离大教师模型直接跑纯强化学习，需要消耗17,920张GPU卡时，AIME'25数学竞赛得分停在55.5%；反过来，直接调用现成的32B与235B大教师模型做在线蒸馏，仅仅耗费1,800张GPU卡时，单款轻量模型省下了89.96%的后训练算力，却把AIME'25与LiveCodeBench v5编程得分分别推高10.0和7.4个百分点至65.5%与60.3%，甚至连64次采样上限（pass@64）也从纯强化学习停滞的83.3%突破到了86.7%。换句话说，日常跑流量的轻量模型之所以能省下九成训练卡时、还能突破自身探索天花板，前提恰恰是厂商必须先砸下重金，把顶层超大教师母模彻底训透。</p>
+<p><b>把2027年顶层母模的算力账本拆开看，训练需求的刚性扩张来自三项乘数的叠加。</b>第一项乘数是超大稀疏底座与长上下文预训练：据深度求索DeepSeek-V3技术报告，上下文窗口从4K拉长到32K至128K阶段时，每处理一万亿词元消耗的H800卡时高达4K阶段的5.3倍；月之暗面2026年8月发布的Kimi K3技术报告也已将总参数推升至2.8万亿、单次激活参数达1,040亿。第二项乘数是前置语料高倍率淘汰与大模型精洗合成：据FineWeb-Edu基准论文，研究团队先用Llama-3-70B-Instruct对46万条抽样网页打分，再基于Snowflake-arctic-embed-m训练轻量分类器耗用6,000张H100卡时扫描15万亿词元，最终只留下1.3万亿高质词元（过滤淘汰比约11.5比1）；到了36万亿词元量级的通义Qwen3预训练中，据其技术报告披露，团队除了高比例筛除低质网页外，还直接动用Qwen2.5-VL视觉语言模型识别海量PDF文档并用Qwen2.5精修文本，同时调用Qwen2.5、Qwen2.5-Math与Qwen2.5-Coder跨数十个领域直接合成数万亿词元的教材、问答与代码语料——原本轻量的规则洗数据，已经演变成万亿词元级的大模型重度推理工程。第三项乘数是强化学习沙箱滚动生成高度受制于显存带宽，头部实验室训练池的算力分配已经逆转为后训练占约七成。而北美五大云巨头年度资本开支合计高达8,100亿至8,350亿美元，直接证伪了“训练算力见顶论”，推动母模底座军备竞赛持续升级。</p>
+<p><img src="https://aecapllc.s3.ap-southeast-1.amazonaws.com/images/acecamp/acecamp_article_70570934_3feef6eb1d90e0cc.webp" alt="" loading="lazy"></p>
+<h2>二、断水封锁与自蒸馏边界：海外掐断思维链与远程算力，同代内循环难跨长程工程门槛</h2>
+<p>就在海外巨头把技术护城河越筑越高、集中锁在顶层母模的同时，国内独立基模厂商过去借外部强教师低成本追赶的两条捷径，在2026年四季度被同步掐断了。<b>第一道闸门是海外闭源旗舰全面封死思维链提取：</b>据Anthropic于10月12日发布的官方防御公报，公司自8月31日起禁止新建API账号篡改历史上下文，随后部署误报率低于0.1%的双层宪章分类器（9月19日迎来全套防御措施启用后的首个完整日），并自9月24日起恢复对相关被拦截请求照常计费，累计封禁数万个违规账号，一举将外部可抽取的推理词元压减了90%至99%，公报中还直接点名了智谱GLM-5.3、月之暗面Kimi转发代理及阿里巴巴相关账号；OpenAI同步在Responses API中隐藏了GPT-6系列的原始推理词元，谷歌云12月技术文档也将原始思考链锁进了加密签名字段。</p>
+<p><b>外部思维链“断水”的代价，很快就在防污染评测升级中暴露出来。</b>Anthropic在对照实验中证实，使用Claude Opus 4.8完整推理链做蒸馏，学生模型在SWE-bench Verified代码测试中能拿到80.4%的高分，一旦只能拿到推理摘要，得分立刻跌到71.8%，凭空掉分8.6个百分点。2026年10月下旬，独立评测机构Artificial Analysis发布v5综合指数，新增2项并升级3项评测基准，使新版指数中60%的构成来自采用私有测试集或保留答案的评测：原本在旧版指数拿55分排在全球第四的月之暗面Kimi K3.1 Pro，在新版指数中得分回落至46分（较旧版低9分，落后全球榜首Claude Opus 5.5的58分达12分）；智谱GLM-5.3仅得约32分，甚至低于海外内部蒸馏入门款Claude Haiku 5.5的36分；在考验全流程终端科研能力的Terminal-Bench-Science测试里，GPT-6 Astra拿到63.0%，而Kimi K3.1 Pro与深度求索V4.1 Flash分别只拿到34.0%与13.0%。</p>
+<p><b>第二道闸门则是跨境远程算力的物理断供。</b>继智谱于2025年1月被列入美国实体清单（90 FR 4617）之后，美国商务部于2026年11月19日正式生效91 FR 74970号规则，明确规定境外数据中心若向总部位于中国大陆或澳门的实体提供超过1,200万聚合总处理性能（约合2,500颗入门级受控芯片当量）的远程算力服务，其获取受控芯片必须逐案审批，并对新加坡、马来西亚、泰国、印尼及巴西五国增设出口许可；芯片在途豁免窗口已于12月21日正式关闭，存量远程算力的90天过渡宽限期也将于2027年2月17日届满，彻底堵死了国内独立实验室借东南亚机房弹性扩充万卡训练池的通道。</p>
+<p><b>既拿不到海外强教师的完整思维链，又租不到海外大集群去硬训超大母模，同代模型靠自己生成轨迹“左手教右手”很快就撞上了数学退化边界。</b>Shumailov等人在Nature刊发的研究早已证明，递归合成数据训练会逐步抹平概率长尾分布；2026年12月最新发表的在线自蒸馏研究（arXiv:2612.17319）进一步用实验拆解了“思考坍缩”机理：在统一的在线自蒸馏框架下，当提供给冻结教师的特权上下文仅取自模型自身生成的推理轨迹时，学生模型的推理长度比对应特权教师缩短19%至23%（较训练前基座更是缩短54%至55%，在域外高难逻辑题ZebraLogic XL上的准确率由38%暴跌至5%至7%）；反过来，如果改用DeepSeek-R1或Gemma-4-E4B生成的外部正确轨迹作为特权上下文，学生推理长度比对应特权教师延长23%至25%，域外高难任务准确率也显著回升。</p>
+<p>回看智谱2月发布的GLM-5技术报告（7,440亿总参数），公司自己也坦言强化学习筛题依赖保留“能被GPT-5.2 xhigh与Gemini 3 Pro Preview解决”的样本；<b>尽管GLM-5在内部套件CC-Bench-V2前端工程任务中的项目构建成功率（BSR）达到98.0%，但在另一组独立的真实代码库长程多步串联任务中Pass@1仅为52.3%（落后Claude Opus 4.5的61.6%达9.3个百分点），SWE-rebench代码修复率也停在42.1%（落后Claude Opus 4.6的52.9%达10.8个百分点）</b>，清晰折射出缺乏超大母模与外部高阶轨迹辅助时攻克长程复杂工程的硬约束。</p>
+<p><img src="https://aecapllc.s3.ap-southeast-1.amazonaws.com/images/acecamp/acecamp_article_70570934_4c04cf9fd12dbccc.webp" alt="" loading="lazy"></p>
+<h2>三、托管蒸馏改写云厂商业模式：闭源母模变身PaaS锁客沙箱，独立开源小模型陷双向挤压</h2>
+<p>技术路线转向“巨型母模+轻量学生”之后，大模型行业最深层的商业模式分野也随之浮出水面：<b>海内外头部公有云不约而同将蒸馏封装成“云内托管PaaS工作流”，把原本随时可能迁走的低粘性API调用，改造成深度绑定企业数据湖的长期算力租约。</b></p>
+<p>据Google Cloud与AWS官方产品文档，谷歌云11月26日上线的企业级Gemini蒸馏服务直接嵌在Vertex AI与Gemini企业智能体平台内，按蒸馏训练算力时长与后续托管推理量双重计费，由旗舰教师输出软标签概率分布并同步向下继承安全对齐护栏，在帮企业将下游推理GPU成本压降60%至80%的同时，自动创建并绑定Vertex AI托管推理端点；Amazon Bedrock模型蒸馏服务则允许企业直接接入云上生产环境调用日志（Invocation Logs），无需人工标注即可自动调用顶层教师合成答案并微调小模型，官方实测蒸馏后的学生模型响应速度最高提升500%、调用成本最高压降75%，而在检索增强生成（RAG）与智能体函数调用场景下的准确率折损低于2%。</p>
+<p><b>国内自有云巨头跟进得同样迅速：</b>阿里云于2026年11月升级基于自研PAI-EasyDistill框架的PAI ModelDistill服务，打通对象存储OSS、百炼教师API与PAI-EAS推理部署，一口气预置了指令跟随、思维链推理、Agent工具调用、文生视频以及在远程沙箱内实测代码修改并重放验证的Coding Agent蒸馏五大流水线——在其官方基准案例中，动用235B大教师蒸馏Qwen3-0.6B仅需约20分钟，就能把特定垂直任务准确率从14%拉升至90%以上，并一键部署到单张24GB显存的NVIDIA A10或T4云实例上；腾讯云TI-ONE平台同步铺开针对解决开源模型“过度推理”痛点的混元企业级蒸馏工具链，字节跳动旗下火山引擎更是在12月上旬收紧火山方舟风控，严厉打击抓取豆包、Seedance输出轨迹到云外私自蒸馏竞品的“蒸漏”行为。</p>
+<p><b>云大厂的算盘非常清楚：绝不交出数万亿闭源母模权重，而是借“企业私有日志不出专有网络（VPC）”的安全刚需，通过一次托管蒸馏同时锁死“母模软标签合成费+专有存储与验证沙箱数据重力+专属小模型长期推理托管”三道持续收入。</b></p>
+<p>反观缺乏公有云底座的独立基模厂商，在母模蒸馏时代却陷入了“开源小模型被零分成白嫖、企业私有蒸馏又缺数据沙箱”的双向挤压。</p>
+<p>深度求索在DeepSeek-R1技术报告中的开源实验就是最典型的商业样本：团队用671B教师模型生成的80万条精选样本，在通义Qwen2.5与Llama-3底座上蒸馏出1.5B至70B六款稠密模型并按MIT协议完全开源，其中7B版本在AIME 2024数学竞赛中拿到55.5%，32B版本更是拿到72.6%（MATH-500达94.3%）。技术口碑虽然拉满，但商业回流却几乎归零——7B蒸馏模型在4-bit量化下权重仅约3.8GB、含键值缓存的运行显存门槛低至9GB（FP8与BF16也分别只需14GB与23GB），任何企业或第三方公有云都能免费下载权重并在单张16GB至24GB显卡上离线运行，原厂拿不到一分钱后续分成。</p>
+<p>而在政企高客单价定制端，银行、运营商与大型央国企受制于数据出域合规红线，很难把核心交易日志上传给缺乏对象存储、密钥管理与VPC隔离底座的独立模型创业公司；就连稀宇科技自身为应对明年2月海外算力合规退租大限，也不得不在2026年下半年将202 6至2028年向阿里云采购算力的三年关联额度上限大幅上调至12亿美元。</p>
+<p>翻开2026年12月下旬各平台最新官方API价目表，“旗舰母模与轻量学生”高达六至九成的单价裂谷，进一步放大了自有云巨头与纯API模型厂的损益剪刀差。据智谱开放平台官方定价页，公司最新1M上下文旗舰GLM-5.4与GLM-5.3标准输出单价均为28元/百万词元（输入8元），而同代主力轻量款GLM-5.3-FlashX与GLM-5.3-Flash标准输出单价分别骤降至7元与2.8元/百万词元（降幅高达75.0%与90.0%，次新轻量款GLM-4.7-Flash甚至完全免费）；横向对照阿里云百炼12月23日更新的价格表（旗舰qwen3.8-max与qwen4-max标准输出单价分别为36元与30元/百万词元）以及Google AI Studio官方定价（顶层推理母模Gemini Carbon标准输出单价为20美元/百万词元，次旗舰Gemini Neon为15美元，高频主力档Gemini Helium降至7.5美元、降幅62.5%），全行业轻量推理单价较顶层母模普遍跳水六至九成。<b>同样面对轻量模型单价断崖，纯靠卖Token的独立厂商直接损失了七到九成顶线收入，却仍要独自硬扛下一代母模高昂的预付算力账单（叠加前序报告已分析的表外代持失血、月之暗面K3发布初期因算力吃紧暂停C端新订阅，以及智谱2027年1月8日H股解禁与下半年可转债兑付压力）；而阿里巴巴、字节跳动与腾讯控股却能借助托管蒸馏，把企业低频试用的昂贵旗舰调用转化为跑在已充分折旧存量推理卡池上的5至10倍高并发专属实例长租，稳稳赚走底层IaaS与PaaS全栈毛利。</b></p>
+<p><img src="https://aecapllc.s3.ap-southeast-1.amazonaws.com/images/acecamp/acecamp_article_70570934_01728c93482459ed.webp" alt="" loading="lazy"></p>
+<h2>四、母模蒸馏驱动硬件“哑铃化”分野：在线蒸馏锁死云端超大显存互连，轻量学生模型加速向高带宽内存与端侧分流</h2>
+<p>顺着“数万亿教师母模在线带教+十亿级轻量学生高频交付”的工程链路往下推演，算力硬件的需求结构并不是全线退潮，而是裂变成两头极度紧俏、中间散装卡池承压的“哑铃化”格局。</p>
+<p>在哑铃左端（云端母模与在线蒸馏集群），真正锁死硬件规格上限的是鲜少被二级市场算清的<b>“全词表软标签存储I/O墙”</b>。传统监督微调每个词元只需读取一个占2至4字节的硬标签ID；而全词表知识蒸馏要求教师模型输出完整词表维度的概率分布（Logits）。按Google Gemma 3高达262,144的词表规模核算，单个词元的BF16完整概率向量就重达524.29KB，若要把14万亿预训练词元的完整教师分布离线写入硬盘供学生模型反复读取，理论落盘体量将高达7.34EB（即7,340PB，按十进制1EB=10^18字节折算）；按通义Qwen3的151,936词表与36万亿预训练词元同口径折算，全量BF16软标签离线体积更是高达10.94EB（单词元303.87KB）。</p>
+<p>如此恐怖的磁盘读写墙，迫使前沿大厂在工程上要么像Gemma 3那样对每个词元按概率加权抽样256个高价值Logits，要么像Qwen3第三阶段在线蒸馏与远程代码沙箱蒸馏那样，<b>把冻结的超大教师母模与待更新学生模型同时装进同一高速互连域的显存池里，边推理边通过柜内高速网络直传概率分布、全程不落磁盘</b>。</p>
+<p>“双模同驻+全对全专家并行通信”的苛刻物理约束，解释了为什么新一代云端旗舰机柜把显存带宽与柜内互连推到了前所未有的高度。据英伟达GTC 2026官方规格表与谷歌云2026年12月21日更新的TPU7x（Ironwood）技术文档，2026年下半年起交付的英伟达Vera Rubin NVL72整柜集成72颗Rubin GPU与36颗Vera CPU，单卡显存升级至288GB HBM4、单卡显存带宽跃升至22TB/s（较上代Blackwell的8TB/s暴增2.75倍，增幅显著高于稠密算力），整柜合计拥有20.7TB HBM4（总带宽1,580TB/s）与54TB LPDDR5X协同内存，柜内NVLink 6双向总带宽翻倍至260TB/s，横向扩展ConnectX-9网卡速率同步翻倍至1.6Tb/s并导入CPO交换网络；谷歌TPU7x也将单集群直连规模推至9,216颗芯片，单芯配备192GiB HBM3E（峰值带宽7.37至7.4TB/s），单集群共享直连显存池高达1.77PB。上游晶圆与HBM原厂已将这一端的景气度彻底锁死：美光科技截至2026年12月3日的2027财年一季报确认公司2027整个日历年HBM产能已全数售罄且量价锁死，预计明年全球HBM市场规模翻三倍至约2,000亿美元（带动其当季Non-GAAP毛利率冲上87.0%），连同台积电3纳米与先进封装配额，以及卡位北美母模集群1.6T高速光互连与高密白盒交换网络的中际旭创、新易盛与锐捷网络，共同构成了哑铃左端确定性最高的硬件底座。</p>
+<p>而在哑铃右端（高频推理交付端），经过强母模蒸馏的高智商小模型把部署显存门槛直接砍到了个位数GB级，推动推理增量向<b>服务器高带宽内存互连（MRDIMM）与终端分层存储架构</b>加速分流。</p>
+<p>在边缘与终端侧，谷歌专为本地部署打造的Gemma 3n（E2B与E4B原始参数分别达5B与8B）借助嵌套式MatFormer架构与逐层嵌入卸载（Per-Layer Embeddings，将约1.23GB嵌入参数剥离出核心加速器显存），仅需2GB与3GB运行内存即可流畅跑通多模态推理，预填充速度较Gemma 3 4B提升2倍；在云端与企业内网侧，7B级别的4-bit蒸馏模型仅占约9GB显存（按每秒30词元的流畅交互标准推算，单流解码仅需约105至126GB/s内存带宽）。</p>
+<p>当企业把成百上千个垂直蒸馏小模型与长上下文键值缓存并发跑在云端主机集群上时，CPU单核可用内存带宽不足的“内存墙”成了头号瓶颈：据澜起科技2026年12月10日发布的MRDIMM技术白皮书，第二代MRDIMM无需更换标准6,400MT/s DDR5颗粒与主板插槽，仅靠在单根内存条上配置<b>“1颗MRCD+10颗MDB”专用缓冲芯片阵列</b>实现双伪通道并行复用，就能把主机侧速率翻倍至12,800MT/s、单通道带宽拉升约60%至102.4GB/s，在下一代16通道1DPC服务器平台上将整机内存总带宽从传统DDR5-8000 RDIMM的1,024GB/s推高至1,638.4GB/s（净增614.4GB/s）。</p>
+<p><b>这不仅在不依赖通用服务器台数暴增的前提下把单根内存模组的缓冲芯片配套量从传统1颗RCD放大至“1+10”颗（叠加2027年PCIe 6.0 Retimer与CXL内存池化芯片步入规模应用），更与左端万卡母模机柜形成前后夹击——真正被掏空议价能力的，恰恰是卡在哑铃中间、既无高速互连域去训万亿母模，又在轻量蒸馏模型下沉潮中丧失性价比优势的中端散装租赁算力池。</b></p>
+<p>往后展望2027年，可以跟踪四项指标来持续验证这套母模蒸馏分化逻辑：<b>第一看北美云厂资本开支与企业托管蒸馏转化率</b>，跟踪2027年一季报北美五大云厂（年度8,100亿至8,350亿美元基数）资本开支指引会否随新一代母模扩训继续上调，以及谷歌Vertex AI、阿里云PAI ModelDistill托管蒸馏端点在付费企业客户中的留存放量节奏；<b>第二看防污染基准分差与开年合规切流实况</b>，观察1月8日智谱H股解禁与2月17日美国91 FR 74970远程算力宽限期届满后，智谱与月之暗面新一代基座在60%私有及保留答案权重的Artificial Analysis v5指数上能否克服自蒸馏退化、把同海外榜首的分差收敛至10分以内；<b>第三看轻量API降价九成后的云与模型毛利剪刀差</b>，核验在轻量模型单价大幅跳水的定价结构下，阿里云、腾讯云与火山引擎能否凭专属实例长租与数据存储持续增厚云分部经营利润率，对比纯API独立模型厂毛利率会否继续承压；<b>第四看硬件哑铃两端的季度交付斜率</b>，左端跟踪英伟达Vera Rubin NVL72整柜与中际旭创、新易盛1.6T光模块出货爬坡，右端交叉核验12,800MT/s第二代MRDIMM（1+10缓冲芯片）与PCIe 6.0 Retimer在澜起科技季度订单中的渗透斜率。</p>
+<p><img src="https://aecapllc.s3.ap-southeast-1.amazonaws.com/images/acecamp/acecamp_article_70570934_0193a7695c1d949c.webp" alt="" loading="lazy"></p>
+<p><b>以上内容不构成任何投资建议，请风险自担。</b></p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
