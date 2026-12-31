@@ -1,0 +1,283 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.21 | GP | Cloud | Applied Digital and Neocloud Durability vs Hyperscaler In-House Build</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.21 | GP | Cloud | Applied Digital and Neocloud Durability vs Hyperscaler In-House Build</h1>
+<p class="orig">原标题：Applied Digital Corporation: Expert Discusses AI Cloud Demand and Third-Party Compute Providers</p>
+<p class="tags">#apld #neocloud #hyperscaler #azure #ai-cloud</p>
+<p class="meta">GuidePoint · 2026-12-21</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>Apex Systems 首席架构师（15 年 Azure/AWS/GCP 经验）指出，过去 6–12 个月企业向云端迁移的核心增量仍来自传统负载（如脱离 VMware 虚拟化栈），当前企业生产环境中 AI 负载仅占传统计算/存储/网络总盘的 5%–10%，未来 12–24 个月结构仍将继续偏向传统云迁移。</li>
+<li>在三大 Hyperscaler 中，Azure 因同时承载 Foundry、GitHub Copilot、Fabric 及 M365 Copilot 等全线 AI 业务，叠加传统企业迁移，算力资源比更聚焦的 AWS 与 GCP 显得更为吃紧，这也是微软外租 CoreWeave 等第三方 GPU 云（如 50MW 协议）缓解燃眉之急的主因。</li>
+<li>专家对 Applied Digital、CoreWeave 等专业 GPU 云（Neocloud）的长期差异化护城河持谨慎怀疑态度：其核心短板在于交付周期长（需先签约预付再缓慢爬坡，无法像云厂即点即用）且高度受制于 NVIDIA/Supermicro 等上游供应商，缺乏自研硬件与全栈基础设施。</li>
+<li>一旦 Hyperscaler 完成自身供应链与数据中心扩建，或随着边缘计算与开源/轻量 Nano 模型普及令常规企业推理向本地与笔记本下沉，第三方专业 GPU 算力商恐难独立维持长期溢价，大概率面临被巨头绑定、收编甚至并购的终局。</li>
+<li>区分真实 AI 算力需求与短期试验的关键在于观察算力调用的持续稳定性（Steady hammering）而非脉冲式测试；且远程数据中心仅适合大规模训练与批处理，对毫秒级延迟敏感的生产级实时推理仍高度依赖骨干暗光纤投资与近端布局。</li>
+</ol></section>
+<div class="body">
+<p>Primary:</p>
+<p>APLD</p>
+<p>Associated:</p>
+<p>AMZN</p>
+<p>MSFT</p>
+<p>AAPL</p>
+<p>DLR</p>
+<p>EQIX</p>
+<p>GOOGL</p>
+<p>IRM</p>
+<p>NVDA</p>
+<p>META</p>
+<p>CRWV</p>
+<p>Viewpoint:</p>
+<p>Industry Consultant</p>
+<p>Moderator: Puneet Garg (PG)</p>
+<div class="tbl"><table class="t wrap"><tbody><tr><td>Dec 20, 2026</td><td>26 Min Read</td></tr></tbody></table></div>
+<p>Derek Smith (DS), Chief Architect - Apex Systems</p>
+<p>SUMMARY</p>
+<p>Overview</p>
+<p>The expert discussed enterprise cloud adoption and how AI is affecting demand for compute, storage, networking, and data center capacity. The expert’s experience spans major hyperscalers and enterprise cloud transformations. A central point was that AI is increasing infrastructure needs, but traditional workload migration remains a larger source of demand than AI-specific computing. The discussion also covered specialist GPU providers, workload placement, cost trends, and data center constraints.</p>
+<p>Key Insights</p>
+<p>The expert expects enterprise AI workloads to grow, but says the near-term mix will remain weighted toward traditional infrastructure migrations. A shortage of available compute is one reason the balance may shift only gradually. Consistent, steadily increasing usage is a stronger sign of durable AI demand than intermittent bursts of experimentation. The expert sees specialist GPU providers as useful for bridging capacity shortages, but doubts they can sustain a distinct advantage as hyperscalers expand their own infrastructure and supply chains. Remote data centers suit large-scale training and batch workloads better than latency-sensitive inference. Fiber and backbone investment could improve the case for remote sites. Lower AI costs may broaden use, while enabling more workloads to run locally or at the edge. The expert expects cloud use to persist for advanced workloads, with simpler applications more likely to run on local infrastructure or managed software. The moderator’s follow-ups explored the durability of third-party capacity demand, provider differentiation, and the distinction between physical data center needs and managed GPU services.</p>
+<p>Competitive Landscape</p>
+<p>Provider or group</p>
+<p>Positioning and advantages</p>
+<p>Pressures and limitations</p>
+<p>Leading hyperscaler</p>
+<p>Broad cloud services, established infrastructure, on-demand capacity, and internal build capabilities.</p>
+<p>The expert described its AI capacity as more constrained, partly because of the breadth of AI services it supports alongside traditional workloads.</p>
+<p>Other major hyperscalers</p>
+<p>The expert viewed these providers as more focused, with fewer comparable capacity pressures.</p>
+<p>They still need to build capacity and attract customers to sustain AI demand.</p>
+<p>Specialist GPU clouds</p>
+<p>Add capacity quickly through partnerships and can help hyperscalers serve demand while prioritizing traditional migrations.</p>
+<p>Customers may face deployment lead times; providers rely on upstream suppliers and must meet hyperscaler requirements for security, monitoring, uptime, and integration.</p>
+<p>Local and edge infrastructure</p>
+<p>Can make lower-cost, less demanding AI workloads practical outside centralized cloud environments.</p>
+<p>Suitability depends on workload requirements, data location, operational needs, and available hardware.</p>
+<p>12/31/2026 at 05:57 AM UTC</p>
+<p>Quantitative Insights</p>
+<p>Figure</p>
+<p>15 years</p>
+<p>5%–10%</p>
+<p>12–24 months</p>
+<p>About 50 MW</p>
+<p>Context</p>
+<p>Expert’s experience in hyperscaler environments.</p>
+<p>Estimated current share of AI workloads relative to traditional compute, storage, and networking.</p>
+<p>Period over which the expert expects workload mix to remain tilted toward traditional infrastructure.</p>
+<p>Planned capacity in a publicly announced hyperscaler–GPU provider agreement discussed in the interview.</p>
+<p>At least 50%</p>
+<p>Share of an application the expert said a hyperscaler may require to run on its platform.</p>
+<p>Roughly 400 versus 100</p>
+<p>Approximate U.S. and Chinese data center counts cited by the expert; the expert characterized the U.S. total as about ten times greater.</p>
+<p>GP: Could you briefly describe your experience in enterprise cloud computing and infrastructure architecture, particularly your involvement with hyperscaler ecosystems, cloud adoption, and AI infrastructure requirements?</p>
+<p>EXPERT: I've been working inside of a hyperscaler environment for the last 15 years, predominantly across the Microsoft Azure ecosystem, but also extensively in the Amazon Web Services and Google Cloud ecosystem, with a little bit of the Oracle cloud infrastructure as well. I personally led a lot of cloud transformation, integrations, adoptions, and modernizations of applications and digital infrastructure for Fortune 500 organizations.</p>
+<p>GP: How has enterprise adoption of AI applications affected demand for hyperscale cloud computing infrastructure over the past 6-12 months?</p>
+<p>EXPERT: With the advent of AI applications, demand has certainly surged for hyperscaler cloud computing infrastructure. But predominantly, we're actually seeing more on the traditional side of cloud computing infrastructure versus more of the AI-specific. As more traditional workloads are moving towards the cloud to take advantage of AI, they need to either move or modernize off legacy, you know, hypervisor-type environments, whether they be VMware or some other data center hypervisor environment.</p>
+<p>GP: What indicators do you use to distinguish durable, recurring AI-related cloud infrastructure consumption from short-term experimentation or one-time modernization activity?</p>
+<p>EXPERT: We look at more consistent requests towards AI-related infrastructure. So, how consistent is the customer or the person that we've produced the AI solution, constantly hammering the architecture of the system, right? So, are we seeing that constant barrage of request generations, other use cases and workloads, and is there a steadier, rising, incremental pattern of the usage of that platform versus where you see maybe very variable or up and down-based utilizations that typically leads to it being more of a short-term experimentation where somebody might hammer it for a little bit, leave it alone, come back and hammer it again, leave it alone. So it's very sporadic. Whereas one-time or very consistent modernization is consistent over time, rising and making sure that it's being leveraged appropriately.</p>
+<p>12/31/2026 at 05:57 AM UTC</p>
+<p>GP: Looking ahead, 12-24 months, how do you expect the mix of enterprise AI workloads, such as inference, agents, model customization, and data processing, to evolve, and what does that imply for underlying compute, storage, and networking demand?</p>
+<p>EXPERT: I think we'll continue to see the mix of AI workloads increase. Right now, I would say it's still relatively small in the terms of probably the 5%-10% range, versus your traditional compute, storage, and network infrastructure that a lot of clients are leveraging. And given that a lot of clients are still moving a lot of that to the cloud to take advantage of AI, I think that mix is still going to be very lopsided, at least for the next 12-24 months, because a lot of these migrations are so large, and there isn't available enough compute to handle the mix of both AI and traditional. So we expect that mix to still be relatively lopsided, at least for now, with it slowly balancing over time as more compute comes online and demand starts to normalize based on all the various migrations that are going on.</p>
+<p>GP: Based on publicly available information and your broader cloud ecosystem experience, how is the expansion of AI services changing the infrastructure requirements of the Microsoft Azure ecosystem?</p>
+<p>EXPERT: We've seen a lot of the change around a more platform-required experience in terms of AI service infrastructure. So there's a lot more demand for things like Azure Kubernetes Service, Azure Container Apps, more platform or serverless-based capabilities, which then in turn leads to having Microsoft manage that infrastructure and be able to spin it up on demand, which is then putting pressure on them to have good practices in place to manage and operate the infrastructure behind the scenes for clients. So that sort of pressure and demand from an AI service perspective is putting a lot of strain. You then also have the compute requirements for traditional compute, which is obviously upending and changing a lot of those requirements as well. So they need to provide a healthy mixture of that traditional compute for more traditional workloads and also have the serverless or on-demand based compute infrastructure as well to be able to service and handle those exceedingly large workloads that are coming towards them in ways that are seemingly much higher and more dominant from their perspective.</p>
+<p>GP: How do Azure's evolving AI infrastructure requirements compare with AWS and Google Cloud, particularly in GPU capacity, data services, networking, and the enterprise adoption patterns you observe?</p>
+<p>EXPERT: I think overall, we've seen Azure's AI infrastructure requirements be a lot more under-constrained versus AWS and Google. I think because of the different AI products and services that Azure offers, whether it be Azure or Azure AI Foundry, which runs predominantly on the Microsoft Azure infrastructure, you have obviously Copilot, GitHub Copilot, and some of the other Copilots baked into other services like Fabric Copilot Studio within Power Platform. So a lot of that's putting a fairly heavy demand on Microsoft and their evolving AI infrastructures to support all of those different AI-enabled services within their ecosystem, but also then support more traditional infrastructure across data services, networking, you know, enterprise applications, and things of that nature. So that has put, I think, a more unique strain on Microsoft to provide the infrastructure requirements to meet all of that various demand, whereas AWS and Google are a bit more focused, and so they haven't had necessarily the same kind of capacity constraints and other issues as compared to Microsoft.</p>
+<p>GP: What factors influence whether hyperscale cloud providers develop AI computing infrastructure internally or source capacity from third-party infrastructure and compute providers?</p>
+<p>EXPERT: I think right now the biggest factors have been their ability to meet customer demand. I think in terms of whether Microsoft or other hyperscaler providers develop internal infrastructure or source it from a GPU cloud provider like a CoreWeave or a Lambda, it's just been basically on demand. And lately, it's been a healthy combination of both, in order to meet the infrastructure capacity to satisfy both traditional compute as well as AI infrastructure for a lot of its customer base from its perspective. So they've had to go at a multi-pronged approach to meet that capacity demand, where they're making deals with GPU cloud providers as well as bringing online a</p>
+<p>12/31/2026 at 05:57 AM UTC</p>
+<p>multitude of other data centers. And we've seen them really ramp up their construction of other data centers and regions globally to help balance and meet the demand that they're expecting from a customer perspective. And they're trying to more quickly bring other regions online, but also be very responsible for the community. And so they've been coming out with newer data center designs that recycle water, have much more of a healthier impact in the community, making more investments into community infrastructure and things of that nature. So I think as they continue with that strategy and ever-evolving geopolitical dynamics, that'll determine whether they internally source it or source it out to a GPU cloud provider.</p>
+<p>GP: Under what circumstances could third party infrastructure remain an important component of hyperscaler capacity expansion, even as supply constraints evolve?</p>
+<p>EXPERT: I think because of a lot of the variable demand and a lot of the more traditional compute demand that we are seeing, that does allow currently for third-party infrastructure to remain an important component of hyperscaler capacity expansion because they can offload a lot more of the focused AI infrastructure capacity to the third party and concentrate more on the traditional compute aspect, which allows them to more rapidly onboard and produce customers that are, you know, more generating revenue towards their bottom line and are actually paying their bills versus the AI aspects, which are still more relatively smaller in comparison from their perspective. So, I think that under these circumstances right now is probably the most healthy amount of where you're going to see a lot of third- party infrastructure remain an important part of that component. As the hyperscalers continue to expand, then you're bringing in potential other strategies, whether it be M&amp;A or full-out acquisition or other models from their perspective in order for them to meet the supply constraints.</p>
+<p>GP: CoreWeave has publicly announced a GPU services agreement with Microsoft, supporting approximately 50 megawatts of planned AI compute capacity. What factors generally determine the commercial and operational value of such arrangements for hyperscale cloud providers?</p>
+<p>EXPERT: I think what you look at as to what factors determine the commercial and operational value is the amount of megawatts that actually gets consumed and committed to. So now you need to look at, you know, from a Microsoft field perspective, what providers are they going and selling that sort of planned capacity to, right? Because they need to be able to transact contracts like that to promise a certain dedicated amount of capacity, you know, or shift current promised users over to that planned or committed capacity so that they can then more rapidly onboard more traditional compute migration workloads from their perspective. So I think you need to look at it at twofold. Are there significant customers that they'll look to move or shift to these more dedicated third-party agreements, and then all of a sudden you start seeing a much larger wave of traditional migrations, or do you look for some more macro or broader committed contract deal that they've inked with somebody and they're dedicating a lot of that capacity to them?</p>
+<p>GP: Beyond committed utilization, what capabilities would a specialized GPU cloud provider need to demonstrate, such as deployment speed, integration, reliability, security, monitoring, and technical support, to become a durable infrastructure partner for a major hyperscaler?</p>
+<p>EXPERT: To be a durable partner, I think you need to demonstrate a lot of those. It needs to be your ability to deploy, bring the infrastructure up to its level that's needed as quickly as possible. You need to be able to integrate with the hyperscaler, provide very flexible integration options. You need to be able to demonstrate reliability that you can fail over to different parts of the region. You have a committed level of uptime that's been tested repeatedly. Have extremely good security and monitoring tools in place. And oftentimes, when these specialized providers ink deals with Microsoft, Microsoft usually requires as part of that agreement for those providers to adopt the Microsoft security and monitoring tools. How quickly do you get a lot of that tooling in place so that you can integrate within Microsoft's operational ecosystem to provide that technical support? So I think there's a component there that they have to be</p>
+<p>12/31/2026 at 05:57 AM UTC</p>
+<p>able to demonstrate their ability to implement and integrate those existing solutions and then bring those on board from their perspective.</p>
+<p>GP: How do specialized GPU cloud providers compare with established hyperscale cloud platforms from the perspective of enterprise technology customers?</p>
+<p>EXPERT: Right now, I think the main difference between the specialized GPU providers versus the hyperscalers is the on-demand nature. So a lot of the specialized cloud providers is you ink a deal with them, and there's a certain amount of lead time for them to get provision and establish the infrastructure that's needed from their perspective. And so they have a certain amount of lead time that customers either prepay, and then the capacity is very slow and ramping up over time. Whereas hyperscalers, it's almost instantly on-demand because it's you know relatively available at the touch of a finger from their perspective. And I think that's really what separates them is kind of that lead time to get to the capacity that's needed from their perspective. Whereas hyperscalers already have a lot of that more well established. Obviously, their purchasing and buying power is much larger. So a lot of the equipment providers are going to defer to them in order to you know meet certain orders and other various things. But also the hyperscalers have their own internal capability to build out infrastructure, whereas the GPU specialized providers do not. They rely on a Supermicro or an NVIDIA or somebody else. So they're kind of at the mercy of an upstream supplier. And the hyperscalers don't necessarily have that same bottleneck from their standpoint.</p>
+<p>GP: What factors will determine whether specialized AI compute providers can maintain a differentiated customer proposition over time beyond access to scarce GPU capacity?</p>
+<p>EXPERT: I think over time, it's going to be extremely difficult for the specialized AI compute providers to maintain a differentiated customer proposition over time. Outside of providing that access to GPUs, over time, the hyperscalers have their own internal supply chain development that they'll be able to match and meet. And again, they own everything end to end. The third-party GPU providers do not, and so they're at the mercy of some sort of upstream supplier or multiple suppliers, and that ultimately can create problems and relationship issues. Whereas if the relationship sours between them and that upstream supplier, that can greatly impact their business from their perspective. And so, it's going to be extremely difficult for them to really separate or differentiate themselves meaningfully. And I think over time, you're going to see some level of either alignment or partnership or even acquisition of the hyperscalers of these kind of specialized providers because of the demand and what they own from an end to end standpoint.</p>
+<p>GP: What factors determine whether enterprise AI workloads are deployed on public cloud platforms, private infrastructure, or other computing environments?</p>
+<p>EXPERT: There's a lot of different factors that go into where you might place an enterprise AI workload. Data gravity being one of the biggest ones. Operational, technical scaling capability - where your customers that you're building this AI application or workload - are they internal customers, so they need deployed closer to corporate work locations? Are they external customers? If so, where are most of them being leveraged? What sort of pricing or other environments are you offering from their perspective? So there's a multitude of different factors that go into where ultimately does this get placed, whether it be a public cloud platform, private cloud, edge cloud, anything of that nature from their standpoint. So based on use case, workload requirement, who's ultimately serving things of that nature, that'll kind of lead to that decision as to where it'll be from its standpoint.</p>
+<p>GP: How do you expect these workload placement decisions to affect demand for large-scale centralized AI data center capacity over the next 2-3 years?</p>
+<p>EXPERT: I mean, we've already kind of seen this play out. We expect a lot of these large scale centralized AI data</p>
+<p>12/31/2026 at 05:57 AM UTC</p>
+<p>centers to be continued to be constructed over the next several years. Even though, you know, the US leads the world in data centers by 10x, I think there's about 400 and some odd data centers here in the US. China's the next closest at like 100 or something like that. So I think you're going to continue to see a lot of these demands. You know, there are a lot of other providers like Meta, Oracle, and others that are building these huge campuses in various locations. So the demand is still going to continue to increase. There's still going to be a lot of investment there. I think the counteracting factor is going to be resources, right? Water availability, power availability, the geopolitical environment, and the kind of pushback from that perspective. So I think the workload placement decisions are going to vary based on, you know, how well cloud hyperscalers and others are able to build and meet the demand that's being asked of, and then whether or not there's the ability for that infrastructure to continue to be added to and renovated over time.</p>
+<p>GP: How are changes in AI computing costs influencing enterprise decisions about the scale and deployment of AI workloads?</p>
+<p>EXPERT: I think you're seeing a shift in putting AI in the cloud. I think because now the capacity to run AI locally is increasing. We're seeing costs come down a little bit from a memory perspective, from a storage perspective. There are more powerful edge capabilities that are coming online to where you can run AI locally within your own environment on your own laptop and other various things. That ultimately is then reducing the cost from an AI perspective, and that's influencing these enterprise decisions. If I can run a lot of these AI capabilities on open-weight or nano-based models, and I don't need to use the latest and greatest lab-based models, that's going to be more cost-effective to me. And if I get relatively close to the same performance, then why not? And so I think those type of changes that are influencing, obviously, are being more efficient about doing various things, are going to ultimately change the plans of where people may place AI workloads going down the road, much like we've seen from a traditional infrastructure perspective. So I think you're going to use AI in the cloud for the more bleeding edge, cutting edge capabilities, and your more kind of run-of-the-mill AI capabilities for internal stuff could be local, could be on somebody's laptop, could be software as a service, something of that nature, much like we see in today's IT environment. So I think we're going to see very much a similar mirroring of AI workload placement as we do current application workload placement, where AI compute in the cloud is going to be what makes most sense for it to be there versus what makes sense for it to be on-prem.</p>
+<p>GP: What factors determine whether declining AI compute costs translate into additional overall infrastructure consumption rather than simply lower cost per workload?</p>
+<p>EXPERT: I think we're going to really see declining AI compute costs really translate to overall infrastructure because the infrastructure is getting more efficient. We're able to run more workloads, you know, because the chips are getting better, the cooling is getting better, the power is getting more efficient, right? So as all of the kind of tertiary things around AI compute get more efficient and get better at supplying what's needed, those are simply going to continue to lower the costs and make it easier to run AI workloads, you know, on a laptop in my data center, in my headquarters building or something from that standpoint. So as kind of all of those different aspects translate into, it's going to be cheaper. But we're also going to see that translate into the hyperscalers realizing a lot of those very similar efficiencies that they're going to translate into their services and hopefully bring down those services as well, because ultimately what they care about is the committed spend and the spend that's happening in the cloud. And if customers aren't bringing the spend there because on-prem costs are considerably cheaper, they're going to find some way to, you know, lure or make that more attractive.</p>
+<p>GP: How do network connectivity and workload architecture influence the suitability of geographically remote AI data center locations?</p>
+<p>EXPERT: There's a huge impact on network connectivity and workload architecture, and our network and backbones</p>
+<p>12/31/2026 at 05:57 AM UTC</p>
+<p>have to be able to support the constant communication. So obviously, the further away the AI is running from a geographical perspective, the stronger the network has to be. Especially, but you also have to factor in where the users are, right? So it makes more sense for the AI to run in more remote locations if the users are more remote. If the ability for the AI data center to be constructed has to be in a more remote location because of more geopolitical reasons, then we're certainly then going to have to rethink about how we're providing network connectivity to those remote locations and make sure we have a much larger investment in that backbone infrastructure to support the faster millisecond response times and other various things that people are going to demand and require of these AI workloads. So it's kind of weighing those pros and cons in terms of ultimately what gets selected from an architecture perspective, and you have to weigh whether or not the network can support the placement and vice versa, can the outside influence environments demanding more remote locations so it's less community impactful? Then we're going to have to invest in network and make sure that the suitability for business operations is met and maintained to supply those applications that people need from a day in and day out perspective.</p>
+<p>GP: How does the suitability of a remote location differ among large-scale model training, batch inference, and latency-sensitive real-time inference workloads?</p>
+<p>EXPERT: I think the suitability of a remote location, you know, it differs, right? If you want to run some huge, massive batch model training out remotely, and you're trying to inference and train a model up to a certain point, a remote location makes a whole lot of sense because then you're dedicating and isolating a lot of that to inter data center communication. Whereas more production-based workloads, then you're kind of looking for more of that real-time, latency-sensitive capabilities, and a remote location may not make the most sense for those type of production workloads, and you need to have that communication and capability to provide that response time and those capabilities. So a remote location isn't necessarily going to be as effective or efficient. Now, ultimately, what may change that equation is the investment in the underlying network infrastructure. If you've got a lot more dark fiber and other heavy fiber capabilities being built out throughout, you know, the areas, then yeah, certainly that can be a huge factor that makes the suitability of remote location better.</p>
+<p>GP: What technical and operational challenges generally arise when integrating externally provided AI computing capacity into established cloud environments?</p>
+<p>EXPERT: I think the biggest thing that you're going to have to look at technically and operationally is the tooling. Is there something in place today that allows the hyperscaler and the dedicated AI compute provider to integrate? Are there established multi fiber optic type connections? Are they all utilizing the same operational tools so that they can integrate, see the same data telemetry monitoring from the same dashboard from the same source of truth, so that if there is a potential issue, they are responding to it from a common understanding of what the potential issue or outcome may be from their perspective? And then also, if a root cause is determined, then who's handling that from their perspective? So there's an operational challenge of who then receives that ticket of an issue with a GPU or a rack or a top of network switch. So there's operational challenges there from a communication standpoint, from a tooling standpoint, the connectivity between the various data centers to integrate them and make sure the workloads are being transitioned. So there's going to be some level of onboarding into the hyperscaler's hypervisor platform to be able to communicate and distribute workloads effectively. But it's nothing new. We've seen the hyperscalers do this for several years from just a general compute perspective, and obviously they've been very successful, I would say, 12-18 months of doing this with third parties, and I think that'll continue. But there's still going to be challenges regardless, especially with some of these kind of newer GPU or AI computing capacity environments coming online. They're certainly not as mature or capable, and so depending on how their tech stack is built, is that going to be feasible for a Microsoft or an AWS or a Google to ultimately integrate with?</p>
+<p>GP: How do identity and access management, data protection, and cybersecurity requirements affect the difficulty of</p>
+<p>12/31/2026 at 05:57 AM UTC</p>
+<p>integrating an external GPU provider into a hyperscaler environment?</p>
+<p>EXPERT: I think the hyperscalers mandate a certain level of identity and access management, data protection, cybersecurity, and it's basically, hey, here are all the tools we use for that. You have to adopt them. I don't know that they necessarily give a ton of leeway to the external GPU provider to leverage other types of tooling for the various reasons that, when you look at the operational complexity, you need to have everybody operating from a similar perspective. So I think as part of those deals and those contracts, those providers are expected and basically mandated that they have to adopt the hyperscaler tooling in order to get those deals and ink those deals. And because those deals are so important to those external GPU providers, they essentially capitulate almost immediately because they don't want to give up that giant chunk of change from that contract that they're getting from their perspective. So they're willing to kind of capitulate and adopt those toolings to make sure that they're integrated and providing the best possible solution, whatever the hyperscalers are asking of them.</p>
+<p>GP: What role do hyperscaler partnerships and cloud marketplace ecosystems play in determining the commercial success of third-party AI computing services?</p>
+<p>EXPERT: I think ultimately the role that partnerships and marketplaces play in determining the success is just the demand of more AI solutions being sold and generated. Obviously, the more AI workloads that the hyperscalers are able to generate, the more AI solutions that they're able to generate. The hyperscalers and their partners that are built on top of their platforms are coming to market, becoming popular, and other things that then lead to the success of these other third-party AI computing services because there's going to be more demand for them. The hyperscalers are going to be more willing to make deals and strike contracts with them to support revenue that's coming into them, right? So if they're making money, they're going to turn around and pay and make sure that they can continue to make money, which then allows these third-party AI computing services to exist, continue to provide services, and obviously generate more revenue for them. So, what's good for the hyperscalers, as we saw back when cloud first came into existence, everyone thought, you know, oh, the data centers are going to go away and die. They didn't, right? It actually was a tide that rose all boats. Very similar concept. These partnerships and the marketplace ecosystem is going to be a very similar, as that boat they raise the boat for the hyperscaler, they're going to raise the boat for everyone else.</p>
+<p>GP: Beyond creating demand, how do cloud marketplaces and strategic alliances affect enterprise procurement and customer access for a third-party AI compute provider, and what limitations can platform dependence create?</p>
+<p>EXPERT: I think as you kind of see beyond creating the demand, it affects the procurement in the sense that they want to make sure that there's an exclusive contract, and so there may be some limitations on that providers give access to from their standpoint. But you know, most of the hyperscalers want to work with pretty much anyone out there. You know, the only real constraint they provide or mandate is at least 50% of that application runs on their environment. They're not saying 100% has to. So while those limitations do exist, I don't know that it creates a huge dependence on it. You certainly need to make sure that you have all the requisite resiliency and other architecture things in place beyond kind of that enterprise procurement and customer access for that third-party provider. And more often than not, we see these third-party providers want to tout that they have this agreement or this relationship with the hyperscalers because it kind of drives more customers to look at them directly. So I don't really see a huge issue there.</p>
+<p>GP: Looking ahead over the next 2-3 years, what developments would most influence the durability of hyperscaler demand for externally supplied AI computing and data center infrastructure?</p>
+<p>EXPERT: I think ultimately, what's going to affect them the most is the amount of AI workloads that customers turn to the cloud for. What most influences that is just going to be the continued availability of capacity, which the hyperscalers need to provide. They need to reach out to these externally supplied AI computers, data center</p>
+<p>12/31/2026 at 05:57 AM UTC</p>
+<p>providers, and others. And then, in turn, they need to be able to sell and attract customers to leverage their AI solutions. It's kind of a self-fulfilling loop, so to speak. They need the capacity to demonstrate they can still run and leverage AI, and then in turn, sell those AI solutions, which then in turn generates more demand. In which case, they need to bring more capacity into things. It's kind of this constant loop between the two in terms of what happens from their perspective. If somehow, some way, one of those crumbles or doesn't meet it, then that's what's going to eliminate that demand and cause real problems.</p>
+<p>GP: Beyond overall AI workload growth, which developments would most strengthen or weaken a structural need for external providers over the next 2-3 years, such as internal hyperscaler buildouts, GPU and alternative accelerator availability, model efficiency, or hybrid edge deployment? And how would you distinguish durable demand for physical data center capacity from demand for fully managed GPU compute services?</p>
+<p>EXPERT: I think the other big weakness of the external providers is going to be the internal hyperscaler buildouts. And obviously, as they continue to own their own supply chain end to end, yes, that's going to potentially disrupt them. Right now, there's just so much demand that their internal capacity can't match what's being demanded and expected of them. But at some point, they're going to continue to invest in that capability, and they're going to reduce their risk wherever possible from their perspective. Or they just might outright acquire these others. And I don't know if you consider that a strength or a weakened structure from their perspective for the external providers that all of a sudden they start getting acquired by the hyperscalers. But all of them have their own internal development capabilities, so they can certainly spend more capital there to build out and establish it, so they rely less on these third-party external providers. And because the external providers don't get enough direct demand for non-AI workloads, that is a potential issue.</p>
+<p>GP: How would you distinguish durable demand for physical data center infrastructure from demand for fully managed GPU compute services, particularly as GPU availability improves and model efficiency increases?</p>
+<p>EXPERT: I mean, you distinguish it from who's looking to do more physical data center infrastructure demand from fully managed is who's doing more AI inferencing and specific of those capabilities, and then who's looking for more traditional application lift and shift migration type aspects. And so, right now, we're seeing much more of the lift and shift demand. And while the hyperscalers want the more fully managed GPU compute service demand because they're trying to keep a lot of their AI platforms and services available for their customers, and particularly as GPU availability improves and the hyperscaler internal machinations get better and more efficient at producing their hardware, that'll definitely separate that durable demand. But ultimately, right now, the hyperscalers are reaping much more of the durable demand for the physical data center infrastructure for lift and shift based workloads, and the fully managed GPU is really more the third party that the hyperscalers are asking more of because they want to shift their own internal resources.</p>
+<p>GP: Thanks for taking the time to participate in this consultation.</p>
+<p>DISCLAIMER: The statements or opinions expressed today are those of the Advisor and not Guidepoint, who disclaims all liability for the content provided. The Advisor may not disclose material nonpublic or confidential information or any information that would cause the Advisor to breach any duty or obligations. Guidepoint is not a registered investment advisor and the information provided is not intended to constitute investment advice.</p>
+<p>12/31/2026 at 05:57 AM UTC</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
