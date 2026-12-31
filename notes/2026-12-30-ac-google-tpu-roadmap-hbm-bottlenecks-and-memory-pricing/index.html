@@ -1,0 +1,187 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.30 | AC | Semis | Google TPU Roadmap, HBM Bottlenecks and Memory Pricing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.30 | AC | Semis | Google TPU Roadmap, HBM Bottlenecks and Memory Pricing</h1>
+<p class="orig">原标题：TPU调研：NVIDIA取消订单释放产能，但HBM仍预计限制产量；MediaTek须达标才能承接Broadcom份额</p>
+<p class="tags">#semis #tpu #hbm #asic</p>
+<p class="meta">AceCamp · 2026-12-30 · article 70571026</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>TPU v8系列爬坡节奏分化：Broadcom已于2026年9月开始量产出货且对应服务器预计2027年1月下旬面世；MediaTek 2026年分配份额由40万颗下调至25万颗且迄今仅到货约2,000颗（预计2027年2月下旬起量），Celestica计划2027年3月中旬启动NPI并在Q2初推出TPU v8e服务器。</li>
+<li>受限于HBM供应与获批ODM产能，TPU远期目标与实际可交付量存在明显缺口：2027年750万颗目标预计实现68%-72%（510万-540万颗）；2028年目标超1,500万颗但缺SK Hynix增量恐难超1,000万颗（目前Google可见HBM4e仅30万颗）；2029年目标超1,735万颗而实际预计1,200万-1,300万颗，TPU v9将优先专供Google内部集群。</li>
+<li>ASIC合作与客户格局方面，OpenAI因Broadcom芯片ASP达2.3万-2.5万美元而接洽MediaTek，但受HBM配额制约最早2028年末至2029年才能规模交付；Anthropic订单约95%仍锁定Broadcom（2028/2029年Broadcom目标分别725万/825万颗），Marvell在研三款定制设计（2028年目标120万+20万颗）。</li>
+<li>地缘访问限制重创亚太Neocloud需求：马来西亚和泰国Datacenter超70%负载来自中国大陆，美国远程访问与出口管制压低GB200/H200租金并导致CSP及Neocloud削减NVIDIA Vera Rubin订单，预计释放占市场总供应7%-10%的HBM4e货源（削弱NVIDIA此前90%-95%的采购控制）。</li>
+<li>NVIDIA砍单与组件回流现货引发HBM与标准存储大幅降价：2027年HBM4 16-Hi合约价预期从1,800-2,005美元下修至1,500-1,550美元（12-Hi约1,150-1,175美元），Samsung从取消的NVIDIA承诺中调拨首批110万颗HBM供Google；DDR5 64GB现货自10月初3,300美元跌41%至1,935美元（预计1H27累计跌53%），512Gb TLC NAND跌超50%至9.38美元。</li>
+<li>其他硬件供应链制约仍存：玻璃基板、有机基板、CCL及MLCC持续短缺限制TPU订单履行，且预期美国监管或要求高于M8规格的先进PCB制造回流美墨（利好TTM并排除WUS、Victory Giant等台陆厂商）；主机CPU方面Google正联合AMD开发定制CPU取代Xeon（Sanmina为首选ODM），TPU v10设计招标在GUC与Alchip间待定。</li>
+</ol></section>
+<div class="body">
+<h2>摘要</h2>
+<p>· TPU产品路线图中各供应商的排产、ASIC份额分配及设计服务合作关系· HBM供应、封装瓶颈，以及内部和外部部署可交付的TPU数量· 内存定价、亚太地区数据中心需求、组件采购风险及资本开支需求</p>
+<h3>专家观点：</h3>
+<h3>Q&amp;A</h3>
+<h3>各供应商TPU v8和TPU v8e系列目前的生产和交付情况如何？到2027年初的产量爬坡计划是什么？</h3>
+<p>专家表示，MediaTek的TPU v8近期已开始出货，较计划延迟约六至七天，但初期数量极少。2026年的初始生产目标为450万颗，其中至少40万颗分配给MediaTek。该份额随后下调至25万颗，但迄今实际到货仅约2,000颗。预计2027年1月第一周到货将加快，到2027年2月下旬形成可观规模。Celestica计划于2027年3月中旬启动新产品导入，通常需要45至60天，因此TPU v8e服务器预计在2027年第二季度初面世。与此同时，Broadcom的TPU v8已经量产；Broadcom于2026年9月开始出货后，服务器正在进行测试，预计TPU v8服务器将在2027年1月下旬左右面世。Celestica完成初期快速NPI生产后，还将引入Foxconn、Jabil和Flex等其他ODM，扩大后续生产规模。</p>
+<p>####</p>
+<h3>OpenAI对MediaTek TPU感兴趣的商业原因是什么？Anthropic又如何通过追加Broadcom订单作出回应？</h3>
+<p>OpenAI希望获得更具成本效益的架构，因为Broadcom芯片的平均售价为2.3万至2.5万美元，而OpenAI在开发自有Jalapeño推理芯片的同时，已经依赖NVIDIA Vera Rubin和GB300系统。虽然OpenAI要求从2027年至2028年开始交付，但受限于HBM供应和配额，实际上最早要到2028年末才能开始交付，大部分交付将推迟至2029年。在当前限制下，两至三年内完成如此大规模的订单在运营上不可行。与此同时，Broadcom的直接供应量主要流向Anthropic，而非Google的内部集群。</p>
+<h3>截至2029年，各ASIC合作伙伴的多年产量预测如何？</h3>
+<p>专家给出的2028年TPU总量目标超过1,500万颗，包括Broadcom的725万颗、MediaTek的800万颗、Marvell的120万颗，以及另一款Marvell设计约20万颗的试验性试产。2029年目标扩大至超过1,735万颗，包括Broadcom针对Anthropic待满足需求的825万颗、MediaTek的985万颗，以及Marvell三款型号合计的250万至320万颗。</p>
+<h3>考虑到HBM供应和封装产能，2027年至2029年TPU实际可交付数量预计是多少？</h3>
+<p>专家估计，基于截至2027年第二季度的可见情况，2027年750万颗的目标可实现68%至72%，即约510万至540万颗。Samsung意外提供了首批110万颗HBM，这批产品从取消的NVIDIA供货承诺中重新分配而来；Samsung还将在2027年3月中旬前启用一条新产线。Micron也将在2027年3月中旬投产新增产能，可能带来约220万至280万颗HBM。尽管Google愿意支付18%至19%的溢价，SK Hynix仍未提供额外配额。对于2028年，尽管目标为1,500万颗，但目前四家活跃合作伙伴获批的ODM制造产能和HBM供应均无法支持全量生产；由于调查仍在进行中，Supermicro不计在内。目前Google可见的HBM4e供应仅为30万颗，这意味着按当前供应只能制造不到50万台服务器。预计到2027年末，Samsung将直接提供680万至810万颗HBM4e产能，而Micron表示其上限为380万至400万颗。如果SK Hynix没有增量供应，2028年产量无法超过1,000万颗。2029年的实际产量预计为1,200万至1,300万颗，其中约65%为HBM4e，另有150万至200万颗HBM5/5e。由于HBM4e供应受限，TPU v9将优先且专门用于Google内部数据中心建设，之后才会考虑Anthropic等外部客户的需求。</p>
+<h3>NVIDIA市场调整后，各代HBM的当前价格走势如何？HBM4的具体议价水平是多少？</h3>
+<p>专家表示，HBM3e价格非常稳定，供应充足，因为需求主要由Google、Broadcom和Marvell驱动，而非NVIDIA的大量采购。HBM4价格在2026年11月初上涨后一直持平，反映出供应紧张。相比之下，HBM4e价格可能走软：云服务商取消或削减NVIDIA Vera Rubin系统订单，预计将释放相当于市场总供应量7%至10%的货源，削弱NVIDIA此前对90%至95%采购量的控制。Samsung与SK Hynix之间仍存在15%至20%的基准价差。此前市场预计2027年HBM4 16-Hi合约价将升至1,800至2,005美元，但鉴于行业供需平衡正在变化，这一上涨趋势如今不太可能实现。</p>
+<h3>NVIDIA对市场产生影响后，HBM和DRAM的当前价格走势及预测如何？</h3>
+<p>对于HBM，在NVIDIA引发市场波动之前，专家最初的2027年价格模型为1,825美元。HBM4 48 GB最新记录的系统价格在极小批量情况下为7,050美元，而2027年起始采购价格指标约为2,280至2,300美元，但尚无供应商正式报价；最低预期价格取决于Samsung是否报价。就2027年较为现实的远期价格预期而言，HBM4 16-Hi的预期已从11月之前的接近1,800美元降至1,500至1,550美元，HBM4 12-Hi则在1,150至1,175美元左右。标准DRAM和NAND的现货价及合约价较2026年10月和11月的基准水平大幅下降：DDR4 8 Gb芯片现货价下跌15%至16%，至约39美元。DDR5 16 Gb芯片价格从10月的54美元降至目前的51.20美元现货价，较11月第二周水平下跌约5%。DDR5 32 GB从10月的2,185美元大幅降至1,365美元，跌幅37%，预计还会进一步下跌。DDR5 64 GB是最新一代服务器使用的主要规格，价格从10月初的3,300美元降至1,935美元，跌幅约41%，预计在2027年第一和第二季度累计下跌约53%。512 Gb TLC NAND晶圆价格从10月的19.39美元暴跌至12月中旬的9.38美元，跌幅超过50%。1 Tb QLC NAND晶圆价格仅在12月就下跌约10%，从约20美元降至18.02美元。另一档512 Gb TLC NAND晶圆价格在12月下跌6%，从15美元降至14美元。</p>
+<h3>哪些运营和地缘政治因素导致服务器DRAM价格大幅下跌，以及亚太地区数据中心产能调整？</h3>
+<p>专家认为，现货价格剧烈波动，尤其是面向Vera Rubin等下一代平台的高端DDR5 64 GB内存价格大幅下跌，表明大型AI服务器采购承诺正在大幅削减。过去，新兴云服务商积极采购GPU库存。然而，美国正在出台的出口管制和远程访问政策正限制中国终端用户访问位于美国境外的集群，降低了新兴云服务商在海外部署Vera Rubin等先进架构的意愿。近期运营评估显示，马来西亚和泰国等主要区域枢纽的数据中心工作负载中，超过70%来自中国大陆。随着访问限制实施，这70%对应的产能面临闲置风险，压低了GB200和H200基础设施的租赁价格。由于现有库存已形成供应过剩缓冲，在这些亚太枢纽建设新数据中心已无法带来有吸引力的投资回报，因此土地开发和服务器建设随之暂停。结果，NVIDIA等主要供应商缩减服务器集成计划，使组件库存重新流入现货市场。</p>
+<h3>NVIDIA组件供应链限制缓解，是否会改善自有TPU的生产和终端市场需求？</h3>
+<p>据专家介绍，虽然NVIDIA减少组件消耗缓解了基础供应链获取压力，但不会直接扩大定制TPU的潜在客户群。被禁止部署GPU的中国实体过去从未使用过TPU。云TPU的采用仍集中于领先的前沿AI实验室，而HSBC或Goldman Sachs等传统企业机构仍几乎完全依赖标准GPU。从上游制造角度看，即使GPU配额恢复正常，TPU理论产能仍受到限制。玻璃基板、有机基板、CCL和MLCC持续短缺，限制了OEM及Google内部产线履行未完成订单承诺的能力。NVIDIA方面的压力缓解可能使供应链获取能力改善32%至35%，但履行现有待交付订单仍受限制。此外，预期中的美国监管指令可能要求将高于M8材料规格的先进PCB制造从亚太地区迁至美国本土或墨西哥近岸工厂。这类要求将使大部分订单流向TTM等供应商，而WUS和Victory Giant等传统台湾及大陆厂商则被排除在外，最终必然推高服务器成品的单位成本。针对Innolight等光模块供应商的持续限制也进一步加大了采购难度。</p>
+<p>####</p>
+<h3>未来几代加速器的架构路线图规格、定制芯片份额及ASIC合作伙伴分工如何？</h3>
+<p>专家表示，Anthropic订单份额中约95%仍用于Broadcom设计的TPU路线，仅保留少量测试数量，以评估Marvell等潜在替代方案。Anthropic仍不愿部署其他定制芯片平台。与此同时，Marvell的在研项目包括三款不同的定制设计：一款使用HBM4e的专用低端TPU/LPU型号；一款专用内存处理单元架构，旨在支持面向TPU v11而非TPU v10的下一代计算层级；以及一款高端推理加速器，其架构定型目前取决于HBM5e的实物样品交付和认证。在主机处理器层面，Google正与AMD共同开发定制服务器CPU，以满足TPU v10之后架构所需的计算密度，并取代旧有Xeon部署。Sanmina是首选ODM合作伙伴，计划制造使用这些AMD CPU的服务器。TPU v10 ASIC协同设计与集成项目的招标仍在GUC和Alchip之间待定。如果选中GUC，其主要工作范围将包括3D堆叠和chiplet集成，计算tile封装设计为次要目标。如果Alchip获得该项目，其主要任务将侧重于计算tile物理设计及定制衍生产品流片，并利用其此前在Trainium架构方面的集成经验；先进封装设计则为次要任务。</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>

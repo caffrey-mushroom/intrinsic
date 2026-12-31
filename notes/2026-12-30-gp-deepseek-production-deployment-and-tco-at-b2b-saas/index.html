@@ -1,0 +1,262 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2026.12.30 | GP | LLM | DeepSeek Production Deployment and TCO at B2B SaaS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Noto+Serif+SC:wght@500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+<style>/* Rota Slate — web track (v2 shell, approved Sep 2026).
+   Serif (Newsreader + Noto Serif SC) = titles, wordmark, big numbers, Executive Summary.
+   Sans (Inter + PingFang / Noto Sans SC) = everything read or worked with.
+   One 8px spacing grid · four type sizes · one radius · one hairline · 2px data lines.
+   Needs the fonts <link> in references/web.md. */
+:root{
+  /* canvas & text */
+  --bg:#FAF9F5; --hover:#F3F1EA; --soft:#EFEDE6; --rule:#E6E3D9;
+  --text:#141413; --muted:#5F5E59; --faint:#8A887F;
+  /* Rota data colors */
+  --slate-100:#E3E7ED; --slate-200:#C8D0DA; --slate-300:#ABB7C8; --slate-400:#90A1B6;
+  --slate-500:#7189A7; --slate-600:#5E728D; --slate-700:#4D5E74; --slate-800:#364456; --navy:#022B46;
+  --blue:#0070C0; --blue-l:#73B0DC; --red:#C00000; --red-l:#DC7373; --green:#00B050; --green-l:#73D49F;
+  --cyan:#00B0F0; --cyan-l:#73D4F7; --orange:#ED7D31; --orange-l:#F5B88E;
+  /* direction marks (arrows only, never whole numbers) */
+  --up:#1E8E4E; --down:#B42318;
+  /* type */
+  --serif:Newsreader, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", STSong, Georgia, serif;
+  --sans:Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --code:ui-monospace, "SF Mono", Menlo, monospace;
+  --fs-display:40px; --fs-title:20px; --fs-body:15px; --fs-note:12.5px;
+  /* space, shape */
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px;
+  --radius:8px; --hair:1px solid var(--rule); --line-w:2px;
+  --page-w:960px;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; } }
+:root[data-theme="dark"]{
+  --bg:#1F1E1D; --hover:#282725; --soft:#2E2D2A; --rule:#3A3935; --text:#F0EEE6; --muted:#B3B0A6; --faint:#85827A;
+  --slate-100:#2F3540; --navy:#C8D0DA; --up:#4FCB85; --down:#E07A7A; }
+
+*,*::before,*::after{box-sizing:inherit}
+html{background:var(--bg); scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:var(--fs-body); line-height:1.7;
+     -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; font-variant-numeric:tabular-nums}
+a{color:var(--slate-600); text-decoration:none} a:hover{text-decoration:underline; text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--slate-500); outline-offset:3px; border-radius:4px}
+
+/* top bar — identical on every page of a site */
+.mbar{position:sticky; top:env(safe-area-inset-top,0px); z-index:20; background:color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter:blur(8px); border-bottom:var(--hair)}
+.mbar-in{max-width:1120px; margin:0 auto; padding:0 var(--s3); height:56px; display:flex; align-items:center; gap:var(--s2)}
+.mark{display:flex; align-items:center; font-family:var(--serif); font-weight:500; font-size:19px; letter-spacing:-.005em; color:var(--text)}
+.mark:hover{text-decoration:none}
+.crumb{color:var(--muted); display:flex; align-items:center; gap:var(--s2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.crumb::before{content:""; width:1px; height:16px; background:var(--rule)}
+.mbar .sp{flex:1}
+.mstamp{font-size:var(--fs-note); color:var(--muted); white-space:nowrap}
+
+/* page & headings */
+.page{max-width:var(--page-w); margin:0 auto; padding:var(--s6) var(--s3) var(--s8)}
+h1,.ptitle{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.15; letter-spacing:-.012em; margin:0}
+h2,.sec-t{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35; margin:0}
+h3{font-family:var(--sans); font-weight:600; font-size:var(--fs-body); margin:var(--s3) 0 0}
+.psub,.lede{color:var(--muted); margin:var(--s1) 0 0; max-width:72ch}
+.sec{margin-top:var(--s6); padding-top:var(--s3); border-top:var(--hair)}
+.note,.meta,.cap{font-size:var(--fs-note); color:var(--muted); line-height:1.6; margin:4px 0 0}
+
+/* prose — Claude-reply / Bear rhythm, sans */
+.prose{margin-top:var(--s2)}
+.prose p{margin:0 0 .9em; max-width:72ch}
+.prose ul,.prose ol{margin:0 0 1em; padding-left:1.3em; max-width:72ch}
+.prose li{margin:.35em 0} .prose li::marker{color:var(--faint)}
+.prose strong,.prose b{font-weight:600}
+.prose blockquote{margin:1.2em 0; padding-left:var(--s2); border-left:2px solid var(--slate-300); color:var(--muted)}
+.prose mark{background:var(--slate-100); color:inherit; padding:0 .15em; border-radius:3px}
+.prose code{font-family:var(--code); font-size:.86em; background:var(--soft); padding:.1em .4em; border-radius:4px}
+
+/* Executive Summary — the one serif paragraph */
+.summary{font-family:var(--serif); font-size:var(--fs-title); line-height:1.6; margin:var(--s4) 0 0; padding-left:var(--s3); border-left:2px solid var(--slate-500); max-width:68ch}
+
+/* big numbers: no boxes, hairline above and below the row */
+.kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-top:var(--s4); padding:var(--s3) 0; border-top:var(--hair); border-bottom:var(--hair)}
+.kpi .l{font-size:var(--fs-note); color:var(--muted)}
+.kpi .v{font-family:var(--serif); font-weight:500; font-size:var(--fs-display); line-height:1.1; letter-spacing:-.015em; margin-top:var(--s1); font-variant-numeric:lining-nums tabular-nums; white-space:nowrap}
+.kpi .n,.kpi .d{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.ar{font-size:.8em; margin-right:3px} .ar.up{color:var(--up)} .ar.down{color:var(--down)}
+.kpi .v .ar{font-size:.42em; vertical-align:.38em; margin-right:6px}
+
+/* tables */
+.tbl,.tbl-wrap{overflow-x:auto; margin-top:var(--s2)}
+table.t,table.rota{border-collapse:collapse; width:100%}
+table.t th,table.rota th{font-size:var(--fs-note); font-weight:600; color:var(--muted); text-align:right; padding:var(--s1) 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t td,table.rota td{font-size:13.5px; text-align:right; padding:10px 12px; border-bottom:var(--hair); white-space:nowrap}
+table.t th:first-child,table.t td:first-child,table.rota th:first-child,table.rota td:first-child{text-align:left; padding-left:0}
+table.t tr:hover td,table.rota tr:hover td{background:var(--hover)}
+tr.key td{font-weight:600}
+td.rate{color:var(--muted); font-style:italic} td.pct{font-style:italic}
+tr.dim td{color:var(--faint)}
+
+/* charts sit on the canvas, no frame */
+figure.chart{margin:var(--s6) 0 0; padding-top:var(--s3); border-top:var(--hair)}
+figure.chart .title{font-family:var(--serif); font-weight:500; font-size:var(--fs-title); line-height:1.35}
+figure.chart svg{display:block; width:100%; height:auto; overflow:visible}
+figure.chart figcaption{font-size:var(--fs-note); color:var(--muted); margin-top:var(--s1)}
+.card{padding-top:var(--s3); margin-top:var(--s6); border-top:var(--hair)}  /* legacy class: section, not a box */
+
+/* loading: skeleton until data is in, then everything appears at once */
+.sk{display:block; background:var(--soft); border-radius:var(--radius); animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){.sk{animation:none}}
+body.loading [data-live]{visibility:hidden}
+body:not(.loading) .sk-wrap{display:none}
+
+@media (max-width:760px){
+  :root{--fs-display:32px}
+  .mbar-in{padding:0 var(--s2); gap:12px} .mstamp{display:none}
+  .page{padding:var(--s4) var(--s2) var(--s6)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:var(--s3)}
+  .kpi .v{white-space:normal}
+}
+.fu{list-style:none; padding-left:0 !important}
+.fu li{padding:var(--s2) 0; border-bottom:var(--hair); margin:0}
+.fu li:last-child{border-bottom:0}
+.fu .why{display:block; font-size:var(--fs-note); color:var(--muted); margin-top:2px}
+</style><style>
+.tags{font-family:var(--sans); font-size:13.5px; color:var(--slate-500); margin:6px 0 2px; letter-spacing:.01em; word-spacing:.35em}
+.orig{font-size:var(--fs-note); color:var(--muted); margin:var(--s1) 0 0}
+.backrow{max-width:var(--page-w); margin:0 auto; padding:var(--s3) var(--s3) 0}
+.back{font-size:var(--fs-body); color:var(--muted)}
+.back:hover{color:var(--text); text-decoration:none}
+.body{margin-top:var(--s4); padding-top:var(--s3); border-top:var(--hair)}
+.body h2{margin:var(--s4) 0 var(--s1)} .body h2:first-child{margin-top:0}
+.body h3{margin:var(--s3) 0 var(--s1)}
+.body p{margin:0 0 .9em}
+.body p.qq{font-weight:600; margin-top:var(--s3)}
+.body ul,.body ol{margin:0 0 1em; padding-left:1.3em} .body li{margin:.35em 0} .body li::marker{color:var(--faint)}
+.body b{font-weight:600}
+.body img{display:block; max-width:100%; height:auto; margin:var(--s2) 0}
+.body .tbl{margin:var(--s2) 0}
+table.t.wrap td, table.t.wrap th{white-space:normal; text-align:left; vertical-align:top}
+@media (max-width:760px){.backrow{padding:var(--s2) var(--s2) 0}}
+</style><style>
+.tldr{margin-top:var(--s3); padding:var(--s2) var(--s3); background:var(--soft); border-left:3px solid var(--slate-400); border-radius:var(--radius)}
+.tldr .tl{font-family:var(--sans); font-size:13px; font-weight:600; letter-spacing:.04em; color:var(--muted); margin:0 0 6px}
+.tldr ol{margin:0; padding-left:1.3em} .tldr li{margin:.3em 0; line-height:1.65} .tldr li::marker{color:var(--faint)}
+</style></head><body>
+<div class="backrow"><a class="back" href="../" aria-label="返回 Notes">←&#8201;返回</a></div>
+<main class="page">
+<h1>2026.12.30 | GP | LLM | DeepSeek Production Deployment and TCO at B2B SaaS</h1>
+<p class="orig">原标题：DeepSeek Enterprise Adoption: B2B SaaS CTO Discusses Production Use, Costs, and Risks</p>
+<p class="tags">#deepseek #llm #aws #tco #open-weights</p>
+<p class="meta">GuidePoint · 2026-12-30</p>
+<section class="tldr" aria-label="核心摘要"><p class="tl">核心摘要</p><ol>
+<li>一家服务金融、保险与医疗等受监管行业的 B2B SaaS 公司 CTO 披露，因担忧数据存储与回传中国的合规风险，公司完全在 AWS Bedrock（托管首选）及 SageMaker（用于 Bedrock 尚未支持的 V4 等最新模型）上部署 DeepSeek，并在延迟与稳定性上优于 OpenAI 和 Anthropic 原生接口。</li>
+<li>目前 DeepSeek 约占公司总 LLM Token 用量的 20% 与 AI 模型及推理预算的 10%，预计到 2027 年底其 Token 用量将翻倍且预算占比升至 20%；按 AWS 全口径计算，DeepSeek 运行成本及 Unit Economics 均比 OpenAI 或 Anthropic 低/高出 3-4 倍。</li>
+<li>模型评测表明，DeepSeek 在文档撰写、摘要、数据提取分析、研究及内部知识助手上已与美国 Frontier 闭源模型基本持平，且输出质量显著超越 Meta Llama、NVIDIA Nemotron 和 Mistral，但在端到端 SDLC 软件工程（对比 Claude Code 的多 Agent 协同与工具集成）和外部客服场景仍有明显差距。</li>
+<li>为避免敏感数据因路由失误流入 DeepSeek，公司未采用 OpenRouter 等动态路由，而是在应用层硬编码划分工作负载，并利用 AWS 子账户体系按模型家族归集全口径云资源成本。</li>
+<li>从商业 ROI 来看，采用 DeepSeek 并非为了获取与闭源厂商议价的筹码，短期对公司整体毛利率的影响也不超过 1-2 个百分点（因 AI 功能收入占传统 SaaS 盘子仍小），其核心价值在于让有限的 AI 预算能够支持更多内部增效与创收功能。</li>
+<li>专家预计未来 3-5 年开源权重模型将逐步取代闭源模型，且 2027 年美国 Frontier 厂商降价仍难以抹平 3-4 倍的成本优势；但 DeepSeek 在美企拓展中面临地缘监管与合规（如 DHS 限制涉政业务）及 OpenAI/Anthropic 禁止模型蒸馏（Distillation）后能力迭代能否持续的两大核心风险。</li>
+</ol></section>
+<div class="body">
+<p>Viewpoint:</p>
+<p>C-Suite</p>
+<p>Moderator: Elfy Yin (EY)</p>
+<div class="tbl"><table class="t wrap"><tbody><tr><td>Dec 29, 2026</td><td>18 Min Read</td></tr></tbody></table></div>
+<p>Neeraj Gupta (NG), Chief Technology Officer - Pindrop Security, Inc.</p>
+<p>SUMMARY</p>
+<p>Overview</p>
+<p>The expert, a technology executive at a B2B SaaS provider serving regulated industries, described deploying DeepSeek through AWS Bedrock and SageMaker. The company uses it for internal productivity and customer-facing product features, while limiting sensitive-data exposure because of security, compliance, and governance concerns. The discussion covered performance, hosting trade-offs, costs, alternatives, and adoption prospects.</p>
+<p>Key Insights</p>
+<p>DeepSeek is close to leading closed models for document work, extraction, analysis, research, and internal knowledge assistance. The expert sees larger gaps in software development and customer support. The expert attributes DeepSeek’s software engineering disadvantage to less mature end-to-end development workflows, integrations, and specialized capabilities, rather than context length or structured output alone. AWS-hosted DeepSeek is described as reliable and cost-effective, with latency and uptime reportedly better than the company has experienced from OpenAI or Anthropic. SageMaker offers more operational control but requires the company to manage compute, scaling, and monitoring. The company avoids automated model routing to prevent sensitive information from reaching DeepSeek accidentally. Workloads are assigned directly in application logic. The expert expects open-weight models to displace closed models over time, but considers geopolitical and regulatory exposure the key risk for DeepSeek. Restrictions on model distillation could also affect future performance. A viable US open-weight alternative with comparable quality could prompt a switch. The expert emphasized that adoption is driven by stretching AI budgets to cover more use cases, rather than negotiating leverage or margin expansion.</p>
+<p>Competitive Landscape</p>
+<p>Model or provider</p>
+<p>Position described by the expert</p>
+<p>DeepSeek</p>
+<p>Strong quality for several routine and analytical tasks, with a substantial cost advantage. Adoption is constrained by data-governance and geopolitical concerns.</p>
+<p>OpenAI and Anthropic</p>
+<p>Considered more expensive, with strong frontier capabilities. Anthropic is viewed as particularly capable in software engineering workflows.</p>
+<p>Google</p>
+<p>Included among frontier providers that DeepSeek approaches on several tested tasks.</p>
+<p>Meta Llama and NVIDIA NeMoTron</p>
+<p>Improved, but company evaluations found their output quality below DeepSeek’s.</p>
+<p>Mistral</p>
+<p>Included in an open-weight comparison; no specific performance conclusion was provided.</p>
+<p>AWS Bedrock and SageMaker</p>
+<p>Bedrock is preferred for managed operations; SageMaker is used when models are unavailable through Bedrock and allows greater infrastructure control.</p>
+<p>12/31/2026 at 05:54 AM UTC</p>
+<p>Quantitative Insights</p>
+<p>Metric</p>
+<p>DeepSeek share of LLM token volume</p>
+<p>Reported figure or outlook</p>
+<p>Approximately 20%</p>
+<p>Expected DeepSeek token volume growth</p>
+<p>The expert expects it to double</p>
+<p>DeepSeek share of AI inference/model budget</p>
+<p>Approximately 10%</p>
+<p>Expected budget share by the end of 2027</p>
+<p>20%</p>
+<p>Cost versus OpenAI or Anthropic</p>
+<p>Estimated at 3–4 times less expensive</p>
+<p>Reported unit economics versus Anthropic</p>
+<p>3–4 times better at the company’s scale</p>
+<p>Gross-margin impact</p>
+<p>Estimated at no more than 1–2 percentage points</p>
+<p>Expected shift to open-weight models</p>
+<p>Potential replacement of closed-weight models over the next 3–5 years</p>
+<p>The company has not calculated a precise token-volume threshold at which DeepSeek becomes cheaper after including operational overhead.</p>
+<p>GP: This interview is designed to take roughly 30 minutes. To maintain response quality and depth, submissions with completion times or detail well below 25 minutes may be subject to adjusted compensation.</p>
+<p>EXPERT: I agree.</p>
+<p>GP: Please briefly share your background, your US industry vertical, and the scope and scale of the AI deployments you currently oversee.</p>
+<p>EXPERT: Hi, I'm the CTO at a B2B SaaS company. I'm in the technology industry. I've been working in the technology industry for 25-plus years. We serve large customers in the regulated industries, including financial, insurance, healthcare, retail, and other industries. As the CTO, I'm responsible for AI transformation for both internal as well as customer-facing product feature use cases. I'm responsible for all the AI deployments throughout the company for all the departments. And I have visibility for the global deployments.</p>
+<p>GP: Where are you running DeepSeek models, for example, R1, V3, 4.4, in production today? And what specific limitations in your prior stack did they address?</p>
+<p>EXPERT: Since we serve the customers in the regulated industry, and there are security compliance and the governance concerns with using DeepSeek models in their own hosted environment because their private policy mentions that they store and process the data in China, we are running DeepSeek models in the AWS environment. We are using them with both AWS Bedrock and the AWS SageMaker. Not all the models are available in the Bedrock, which is their managed service. So depending on the model, we are using AWS Bedrock and AWS SageMaker, and then we are primarily using them from a cost economics perspective. Their model performance is fairly close to the</p>
+<p>12/31/2026 at 05:54 AM UTC</p>
+<p>frontier models from, say, Anthropic and the OpenAI, but these models and the token cost is very expensive. We can get the similar things done at a fraction of the cost of what we pay to Anthropic and OpenAI. So that has been our primary motivation for running these models.</p>
+<p>GP: What are the concrete production workloads where you use DeepSeek today, and which of those are internal productivity use cases versus customer-facing, revenue-generating features?</p>
+<p>EXPERT: We are using DeepSeek models for both internal as well as external use cases. Internal use cases is around the productivity and efficiency. For our employees, for example, the document authoring, document summarization, data analysis, custom report generation. So those things, the things that are to be done repeatedly, and you can verify the output, DeepSeek models work really well. We have started to experiment with the DeepSeek models, even for software engineering use cases, hoping to replace Claude Code and OpenAI Codex with the DeepSeek models. In terms of the customer-facing models, we have built some features which do the summarization of the content, which also do some of the translation or finding the words, essentially some kind of search capabilities, which are part of our customer-facing or correlating information from multiple sources to provide a more concrete answer. So those are customer-facing revenue-generating features where we are using DeepSeek models for.</p>
+<p>GP: Over the past 12 months, roughly what share of your organization's total LLM token volume went to DeepSeek, cloud-hosted and self-hosted combined, and by what percentage do you expect your DeepSeek token volume to grow or decline in 2027?</p>
+<p>EXPERT: We introduced DeepSeek models at scale in 2026, so I would say roughly 20% of our total LLM token volume went to DeepSeek because we could not share any sensitive data information with the DeepSeek because of security, compliance, and governance concern. As we are scaling both internal as well as customer-facing features with the DeepSeek, I expect to double our LLM token volume to DeepSeek, and I expect our token volume will shift from closed-weight to open-weight models, with DeepSeek getting the majority of it. So, very significant growth in 2027 for the DeepSeek models.</p>
+<p>GP: How are your team hosting DeepSeek in production today, and what are the main engineering trade-offs across latency, scaling, and SLA reliability?</p>
+<p>EXPERT: We are hosting DeepSeek in AWS environment today. We are using both Bedrock and the SageMaker, and the reason we are using these 2 are because some of the latest models, especially the V4 models, are not available in the Bedrock environment, which is their managed services. So we're essentially using compute with the SageMaker for those V4 models. Our preference is to use Bedrock for all the models. We are waiting for all of the latest models to become available there. I think with these models being hosted in AWS, we don't have concerns about the security, compliance, and governance because of the terms and conditions that we signed with the AWS, and because of the AWS scale, we have not run into any issues with the scaling, latency, performance, or the reliability. I think we get the best of the both worlds, where we get the benefit from our relationship with AWS, and they is the number 1 hyperscaler, and the DeepSeek models. I would say that DeepSeek models hosted in AWS environment, they provide us better latency, scalin ang, and uptime than Anthropic or OpenAI have been provided in an their own environment.</p>
+<p>GP: For the SageMaker hosted V4 deployments specifically, what operational differences have you observed versus Bedrock in throughput stability, cold starts, and the engineering or DevOps effort required to maintain the service?</p>
+<p>EXPERT: I like to think of it as a managed service versus non-managed services, and with the SageMaker, essentially we are managing the pipeline, we are managing the compute directly. So, in terms of scaling, the monitoring, the observability, that we have to take care of it ourselves. In terms of, our DevOps/SRE team are maintaining that service. And given that we are not really paying a lot of attention in terms of running it optimally, it also ends up wasting some</p>
+<p>12/31/2026 at 05:54 AM UTC</p>
+<p>of our compute capacity. Whereas the Bedrock managed service, right? So an AWS is more experienced, more knowledge than managing their services. So it is more efficient that way. So I think the primary difference for us is with the SageMaker, we have to maintain it ourselves, and we can also influence the latency, the performance, the uptime by kind of putting more compute, more powerful machines, and other things. Whereas Bedrock is kind of more of a black box for us.</p>
+<p>GP: Based on your own production testing, where have the latest DeepSeek models caught up to US frontier closed models, OpenAI, Anthropic, Google, and where do meaningful gaps remain?</p>
+<p>EXPERT: So in our experience, the DeepSeek models have caught up, or they are very close to the frontier models coming from OpenAI, Anthropic, and Google are around the document authoring, the document summarization, the data extraction, the data analysis, complex research tasks. I think they are very close, if not at par, with the frontier US frontier model. I think the places where they are making decent progress, but they are still not there, are around the software engineering, which is where Claude Code is doing really, really well. I think there is still gap there. I would also say in terms of the customer support, is also there is a meaningful gap today. So I think software engineering, customer support, which is kind of external facing, there is still a meaningful a gap. But when it comes to say internal knowledge assistant, again, I think this is at par. We have not tried some of the more advanced capabilities, but based on what we have tried, I think they are very close on some of the capabilities. But software engineering and the customer support is, that's where the meaningful gaps are.</p>
+<p>GP: Focusing on production reliability, what differences have you observed between DeepSeek and the US frontier models in complex software engineering workflows, particularly multi-step tool calling, long context adherence, and consistent structured JSON output?</p>
+<p>EXPERT: So if we look at Claude Code, essentially what they have done really well is they have automated the entire engineering software development lifecycle, essentially converting into an AI-driven software development lifecycle. What it means is that Claude Code can spin up multiple agents that can perform the tasks in parallel, and then they can combine the output from these agents. And they have kind of really refined their models in terms of the planning, the design, the architecture, the coding, the testing, the DevOps, and the code reviews, the pull request reviews. So I think 1 place where they have done really well is looking at all these different phases of software development lifecycle and have optimized built models for those specific things and the ability to kind of integrate with many of the tools that are being used by the software developers, for example, supporting multiple IDEs, multiple ticketing tools, multiple CI/CD systems, so make it easier for engineers to continue to use their own system, existing system. I think, in terms of the DeepSeek, I think some of those integrations are missing, some of those customizations, tuning for some of these phases of software development lifecycle is missing. It's not really about the context window size or the multiple repositories or the JSON output. It's about kind of really thinking about SDLC end-to-end and tuning the models for different phases and the ability to call multiple agents, different sub-agents for different phases.</p>
+<p>GP: How does DeepSeek stack up against US Open-weight alternatives such as Meta Llama and NVIDIA NeMoTron for your engineering team?</p>
+<p>EXPERT: We actually did a trial of open-weight models, so we compared Meta Llama, NVIDIA Nemotron, we did DeepSeek, and I believe we also did Mistral. And then the reason, to be honest, we did this comparison or the benchmarking was because we wanted to use US-based models again because of security, compliance, and governance reasons, and we are also trying to go after the government sector where the DeepSeek models are a big no-no because of the DHS regulation. So, we were very interested to see if Meta Llama or NVIDIA Nemotron, which are the 2 leading open-weight models, and what we found out is that these 2 models have improved, but they really don't stack up against DeepSeek, so we decided to stay with DeepSeek. Nemotron, I think it's relatively new. We were very interested, given that it's coming from NVIDIA, and then they may have tuned it for their chips. But in terms of the</p>
+<p>12/31/2026 at 05:54 AM UTC</p>
+<p>performance, in terms of the accuracy, in terms of the quality, there is a big gap between US open-weight models versus DeepSeek.</p>
+<p>GP: Could you walk me through how DeepSeek compared with Llama and NeMoTron on reasoning quality per dollar and serving efficiency, including any differences you saw in fine-tuning effort and compatibility with your existing developer tooling, evaluation frameworks, and observability stack?</p>
+<p>EXPERT: So for us, the number one thing with any of these models is the model quality, meaning the output of the model. How does it compare for the tasks that we are trying to complete, both internal as well as external? And if we don't see the quality of these models, or if we have to go and issue 10 more prompts to kind of fix it, then it's kind of not really worth the effort, right? So, even when we looked at the benchmarks for these models on Hugging Face and other sites, there was a big gap there. But in terms of our own benchmarks, we essentially had an eval. We ran the same test across these models, and the quality of the output was very different across these models. So we didn't really go for the reasoning for the metric around reasoning quality per dollar or per serving efficiency. We are not hosting any of these models in our own data center. So whether we pick Llama or Nemotron or DeepSeek, we end up hosting these models in AWS anyway. So... I suspect that the hosting cost is not going to be dramatically different.</p>
+<p>GP: What internal production gates, such as accuracy floors, TTFT, TPS latency ceilings, and blended cost caps per million tokens, must DeepSeek clear before moving from pilot to full production traffic?</p>
+<p>EXPERT: We are using DeepSeek today in production. Obviously, we have different use cases for our products, so they're not being used for all the use cases, but they are being used for some of the use cases. When it comes to accuracy or latency, their performance is fairly close to the frontier models. Their cost per million token is much better than OpenAI or Anthropic. So for us, it's not really about the accuracy or the latency or the blended cost. I mean, the cost is important. That's why we are using them. So if DeepSeek was a US open-weight model, we would be using it for pretty much all or most of our use cases in production. But it being a Chinese model, and even though it is being hosted in AWS, we don't have the fear of the data being transmitted to China and stored there. There are still questions about the data provenance, how the model is being trained, how the model or the data that the model is being trained on is being censored. So, to summarize, our concerns are still around security, compliance, and the governance instead of accuracy, latency, or the cost.</p>
+<p>GP: Roughly what percentage of your total AI model and inference compute budget is allocated to DeepSeek today, and by what percentage do you expect that budget allocation to shift in 2027?</p>
+<p>EXPERT: We are roughly spending around 10% of our total AI model and inference compute budget on DeepSeek. And we are pretty bullish on DeepSeek. We expect it to double from 10% to 20% by the end of 2027.</p>
+<p>GP: Once you include GPU spend, inference tuning, vLLM/cGLang, quantization, fine-tuning, and ML ops headcount, how much fully loaded TCO does DeepSeek actually save versus US closed APIs?</p>
+<p>EXPERT: I'm not sure how to compare the TCO, but I would say that if I compare the fully loaded cost of us using DeepSeek models in AWS versus using OpenAI or Anthropic models directly, I think I can say that Anthropic and OpenAI come out to be about 3 to 4 times more expensive.</p>
+<p>GP: For the SageMaker hosted deployments, which cost optimization measures are you actually using today, such as quantization, vLLM, or cGLang, KV cache tuning, or separate prefill decode? And at roughly what monthly token volume does DeepSeek become clearly cheaper than discounted OpenAI or Anthropic APIs after accounting for AWS GPU capacity and the supporting ML ops effort?</p>
+<p>12/31/2026 at 05:54 AM UTC</p>
+<p>EXPERT: What we have done is we have created a sub account in AWS for our DeepSeek spend. So all of our compute, storage, networking, EC2, GPU, all of those costs are within that AWS sub account. So the way we have done it is we have a master account and we have created different sub accounts for different models or different families of models. And that way it allows us to, because sometimes it's very hard to compare the cost of 1 provider versus the other. So we are essentially looking at overall cost holistically, and what's the value we are driving from it. And we did not calculate the threshold at which DeepSeek becomes cheaper because essentially there has to be a volume. But since we gradually went from the POC to the pilot to the production, we didn't really go and do a detailed analysis of the threshold, especially after including the engineering effort around DevOps.</p>
+<p>GP: How are you pairing DeepSeek with US Frontier closed models inside a multi-model routing setup?</p>
+<p>EXPERT: We are keeping them separate. We are not mixing and matching. We are not using a routing mechanism to route the request to DeepSeek or the US Frontier closed models. What we have essentially done is we have different use cases, and we have decided to use DeepSeek for certain use cases and Frontier models for other use cases, and we have coded it directly in our application in our workflows so that there is no mishap. The reason we have not used something like OpenRouter or a routing mechanism is because we don't want accidentally, either by our mistake or by a router mistake, for sensitive data to land up in the DeepSeek.</p>
+<p>GP: Within those hard-coded use case splits, can you quantify how assigning a workload to DeepSeek rather than a frontier model affects output accuracy, latency, and unit economics in practice?</p>
+<p>EXPERT: I would say that the output accuracy is fairly close to the frontier models. It is still not at par, and it's hard to compare because the DeepSeek comes up with a new model, it's at par, but the Claude then releases the model next week, and then OpenAI releases the model following week. So it's hard to compare, but I would say it's fairly close, if not at par, in terms of latency, especially with the SageMaker, we have a lot of control. I feel the latency is better than what we have been getting from Anthropic or OpenAI. And the unit economics at our scale, we are seeing 3 to 4 times better than what we are paying to Anthropic.</p>
+<p>GP: From a commercial ROI perspective, has DeepSeek primarily expanded AI gross margins and unlocked new high- volume features, or functioned mainly as pricing leverage in closed-model renewals?</p>
+<p>EXPERT: We deeply believe in open-weight models, so we expect that in the next 3 to 5 years, we will replace all of our closed-weight models with the open-weight models. I think the primary concern is that we don't have really viable open-weight models which are based in the US so that we can feel comfortable with them. Most of the open-weight models are coming from Chinese companies. So, we do believe in open-weight models. We are using Chinese model thes because US-based models are not available. But if there is a viable alternative, or if there is a model the as good as DeepSeek, we will consider switching from DeepSeek to that model again, just because of regulatory pressure. We are looking at DeepSeek to manage our cost better because we have a limited AI budget, and we want to implement AI for more use cases. So it's less about the gross margin, but it's about, hey, we want to transform many other parts of the business, but we are limited by the availability of AI budget, and DeepSeek allows us to use that budget more effectively and cover more use cases. So it's not really about the pricing leverage for the renewals.</p>
+<p>GP: To put a number on the ROI, after moving the applicable workloads to DeepSeek, what approximate gross margin improvement in percentage points, if any, have you seen on the relevant SaaS or AI-enabled offerings?</p>
+<p>EXPERT: We are still early in the AI journey. AI-induced or AI-assisted revenue is still a small fraction of our overall revenue because we have a traditional software product. For the last couple of years, we have been introducing AI features to the product, which is kind of an add-on. So, this is still kind of coming up. I don't think it has made more than 1 or 2 percentage point difference. Again, just because the AI feature contribution revenue is still fairly small.</p>
+<p>12/31/2026 at 05:54 AM UTC</p>
+<p>GP: Looking to 2027, as US Frontier Labs cut prices on mini and fast tiers, will DeepSeek gain broader US Enterprise share or settle into niche workloads? And what is the most underappreciated technical or commercial risk?</p>
+<p>EXPERT: I do expect DeepSeek to gain broader US Enterprise share. You will see more US Enterprises deploying and either self-hosting these models, or they will be hosting them in one of the hyperscalers. I don't see US Enterprises using their managed API, which essentially uses their remote infrastructure. So, I do expect US Enterprises to have more adoption of DeepSeek either by self-hosting them or by using a third party, say AWS, GCP based, and others. Because the US Frontier Labs will cut the prices, but their gap is pretty big, and I doubt if US Frontier Labs will be able to cut prices so much that they become more affordable than DeepSeek. And I think it's the geopolitical risk. I think that's the biggest risk. Another, I think, in terms of the technical risk, both OpenAI and Anthropic are restricting companies from distilling from their models, which DeepSeek has been known to do that from the frontier models. So one of the things that will be interesting to see in 2027, as the US frontier labs prohibit other labs from distilling information from their models, how does DeepSeek model performance hold up?</p>
+<p>GP: How important do you expect customer-specific fine-tuning or RL on DeepSeek's open weights to be in sustaining its cost performance advantage over cheaper US closed model mini and fast tiers in 2027?</p>
+<p>EXPERT: The customer-specific fine-tuning will be important for the large enterprise customers, especially for the customers who are self-hosting these models. These are typically going to be the companies that have a sizable technical team, have ML and data science teams, which can go and experiment in eval different weights. For many of the small to mid-sized enterprises that lack the sophistication to tune the models, I think the default DeepSeek's weights would be fine. So I think it is kind of mixed for a class of large enterprise customers, which are more technically forward, have MLOps and data science teams. It will be important for them to do customer-specific fine- tuning, but for many of the other enterprise customers, including us, we are going to be using the default model because that's what we use, even with the closed models.</p>
+<p>GP: Thanks for taking the time to participate in this consultation.</p>
+<p>DISCLAIMER: The statements or opinions expressed today are those of the Advisor and not Guidepoint, who disclaims all liability for the content provided. The Advisor may not disclose material nonpublic or confidential information or any information that would cause the Advisor to breach any duty or obligations. Guidepoint is not a registered investment advisor and the information provided is not intended to constitute investment advice.</p>
+<p>12/31/2026 at 05:54 AM UTC</p>
+</div>
+</main>
+<script src="../back.js" defer></script>
+</body></html>
